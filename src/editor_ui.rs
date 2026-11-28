@@ -14,14 +14,20 @@ use crate::edit::{Background, Editor, Kind, Pt, Rect, RedactStyle, Shape, pt};
 use crate::render::{self, Format, PRESETS};
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, AssetSource, Bounds, BoxShadow, FocusHandle, FontWeight, Hsla, KeyDownEvent,
+    Animation, AnimationExt, AnyElement, App, AssetSource, Bounds, BoxShadow, FocusHandle, FontWeight, Hsla, KeyDownEvent,
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ObjectFit, Pixels, Point,
     RenderImage, ScrollWheelEvent, SharedString, TitlebarOptions, Window, WindowBounds,
     WindowControlArea, WindowOptions, canvas, div, fill, img, linear_color_stop, linear_gradient,
     point, px, rgb, rgba, size, svg,
 };
 use image::{Frame, RgbaImage};
-use std::{borrow::Cow, cell::Cell, rc::Rc, sync::Arc, time::Duration};
+use std::{
+    borrow::Cow,
+    cell::Cell,
+    rc::Rc,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 // edit.here "Alloy" dark theme tokens.
 pub(crate) const BG: u32 = 0x171719; // neutral-1: header and stage
@@ -150,8 +156,33 @@ enum Probe {
 }
 const PROBES: usize = 6;
 
-/// The project's home, opened by the header's GitHub button.
+/// The project's home, opened by the header's GitHub button and the star reminder.
 const REPOSITORY_URL: &str = "https://github.com/Microck/enquadre";
+
+/// Copies and saves (across sessions) before the one-time star reminder may show.
+const STAR_AFTER: u32 = 5;
+/// How long the editor must sit without input before the reminder shows.
+const STAR_IDLE: Duration = Duration::from_secs(10);
+
+/// How long until the one-time GitHub star reminder may show: `None` when it never will (fewer
+/// than `STAR_AFTER` copies and saves, or already answered), zero when it is due. It waits for
+/// `STAR_IDLE` after the last input, so it never interrupts a task.
+fn star_wait(exports: u32, answered: bool, last_input: Instant, now: Instant) -> Option<Duration> {
+    (exports >= STAR_AFTER && !answered)
+        .then(|| STAR_IDLE.saturating_sub(now.saturating_duration_since(last_input)))
+}
+
+/// The star reminder's state in this editor. `exports` and `answered` mirror the settings file,
+/// where every editor process shares them.
+struct Star {
+    exports: u32,
+    answered: bool,
+    showing: bool,
+    /// The last pointer press, drag, key or button use.
+    last_input: Instant,
+    /// A timer is waiting to show the reminder (`arm_star`).
+    armed: bool,
+}
 
 macro_rules! bundled {
     ($dir:literal: $($name:literal),* $(,)?) => {
@@ -164,7 +195,7 @@ const ICONS: &[(&str, &[u8])] = bundled!["icons":
     "crop.svg", "delete.svg", "download.svg", "flip.svg", "forward.svg", "frame.svg",
     "github.svg", "highlight.svg", "image.svg", "keyboard.svg", "logo.svg",
     "maximize.svg", "minus.svg", "pen.svg", "pixels.svg", "plus.svg", "rectangle.svg",
-    "redact.svg", "redo.svg", "reset.svg", "rotate.svg", "select.svg", "spotlight.svg", "scan-text.svg", "step.svg", "text.svg",
+    "redact.svg", "redo.svg", "reset.svg", "rotate.svg", "select.svg", "spotlight.svg", "scan-text.svg", "star.svg", "step.svg", "text.svg",
     "tick.svg", "transparency.svg", "undo.svg",
 ];
 
@@ -265,6 +296,10 @@ enum Action {
     Shortcuts,
     /// Opens the project's GitHub page in the browser.
     Repository,
+    /// The star reminder's Star on GitHub: opens the project page and answers the reminder.
+    StarGitHub,
+    /// The star reminder's No thanks or close: answers it without opening anything.
+    StarDismiss,
     Zoom(i32),
     Fit,
     Actual,
@@ -337,8 +372,9 @@ pub struct EditorView {
     /// timers from earlier copies.
     copied: Option<(usize, &'static str)>,
     copies: usize,
-    /// Pending OCR may write only if no newer clipboard request or image replacement occurred.
+    /// Pending OCR may write only if no newer clipboard request occurred.
     copy_request: usize,
+    star: Star,
 }
 
 impl EditorView {
@@ -346,6 +382,18 @@ impl EditorView {
         let focus = cx.focus_handle();
         focus.focus(window);
         let prefs = hooks.prefs.clone().unwrap_or_default();
+        let saved = crate::settings::load();
+        // Closing the window from its frame while the star reminder shows answers it, like No
+        // thanks. Escape and the header's close button go through `close` instead.
+        let this = cx.weak_entity();
+        window.on_window_should_close(cx, move |_, cx| {
+            let _ = this.update(cx, |this, _| {
+                if this.star.showing {
+                    this.answer_star();
+                }
+            });
+            true
+        });
         let mut view = Self {
             model: Editor::new(image),
             name,
@@ -376,9 +424,90 @@ impl EditorView {
             copied: None,
             copies: 0,
             copy_request: 0,
+            star: Star {
+                exports: saved.exports,
+                answered: saved.star_answered,
+                showing: false,
+                last_input: Instant::now(),
+                armed: false,
+            },
         };
         view.load_prefs(&prefs);
+        view.arm_star(cx);
         view
+    }
+
+    // ---- star reminder -------------------------------------------------------------------------
+
+    /// Notes user input, which postpones the star reminder by `STAR_IDLE`.
+    fn input(&mut self) {
+        self.star.last_input = Instant::now();
+    }
+
+    /// Starts waiting for the star reminder if it may show and no wait is running. The wait
+    /// sleeps until the editor has been idle for `STAR_IDLE` (sleeping again after any input,
+    /// or while a text or drag is unfinished), then shows the card.
+    fn arm_star(&mut self, cx: &mut Context<Self>) {
+        let star = &self.star;
+        if star.armed || star.showing || star_wait(star.exports, star.answered, star.last_input, Instant::now()).is_none() {
+            return;
+        }
+        self.star.armed = true;
+        cx.spawn(async move |this, cx| {
+            loop {
+                let wait = this.update(cx, |this, cx| {
+                    let star = &this.star;
+                    let busy = this.typing.is_some() || !matches!(this.drag, Drag::None);
+                    match star_wait(star.exports, star.answered, star.last_input, Instant::now()) {
+                        Some(wait) if wait.is_zero() && busy => Some(STAR_IDLE),
+                        Some(wait) if !wait.is_zero() => Some(wait),
+                        due => {
+                            this.star.armed = false;
+                            this.star.showing = due.is_some();
+                            cx.notify();
+                            None
+                        }
+                    }
+                });
+                match wait {
+                    Ok(Some(wait)) => cx.background_executor().timer(wait).await,
+                    _ => break,
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// Counts a successful copy or save toward the star reminder. The count lives in the
+    /// settings so every editor, now and later, adds to the same total.
+    fn exported(&mut self, cx: &mut Context<Self>) {
+        if self.star.answered {
+            return;
+        }
+        let star = &mut self.star;
+        let _ = crate::settings::update(|saved| {
+            saved.exports = saved.exports.saturating_add(1);
+            star.exports = saved.exports;
+            // Another editor may have answered meanwhile.
+            star.answered = saved.star_answered;
+        });
+        self.arm_star(cx);
+    }
+
+    /// Records the reminder as answered (starred, declined, or closed while showing), so it
+    /// never shows again in any editor.
+    fn answer_star(&mut self) {
+        self.star.showing = false;
+        self.star.answered = true;
+        let _ = crate::settings::update(|saved| saved.star_answered = true);
+    }
+
+    /// Closes the editor window, answering the star reminder if it shows.
+    fn close(&mut self, window: &mut Window) {
+        if self.star.showing {
+            self.answer_star();
+        }
+        window.remove_window();
     }
 
     /// Shows `label` in the Copy button for a moment.
@@ -459,21 +588,22 @@ impl EditorView {
         }
     }
 
-    /// Replaces the image (Ctrl+V or a dropped file) with a fresh document.
-    fn replace_image(&mut self, image: RgbaImage, name: SharedString, window: &mut Window, cx: &mut Context<Self>) {
-        self.copy_request += 1;
-        self.copied = None;
-        self.model = Editor::new(image);
-        self.name = name;
-        self.selected = None;
-        self.typing = None;
+    /// Adds a pasted or dropped picture as an image layer around `center` (oriented space),
+    /// selected and ready to move with the Select tool.
+    fn add_layer(&mut self, pixels: RgbaImage, center: Pt, window: &mut Window, cx: &mut Context<Self>) {
+        self.finish_text();
         self.drag = Drag::None;
-        self.zoom = None;
-        self.pan = Point::default();
-        if matches!(self.tool, Tool::Crop | Tool::Frame) {
-            self.tool = Tool::Arrow;
-        }
-        self.changed(window, cx);
+        self.selected = Some(self.model.add_layer(pixels, center));
+        self.set_tool(Tool::Select, window, cx);
+    }
+
+    /// The center of the part of the image the stage shows, in oriented space: where a pasted
+    /// picture goes, so it lands in view even when zoomed in.
+    fn visible_center(&self, window: &Window) -> Pt {
+        let viewport = window.viewport_size();
+        let (bounds, _) = self.layout(viewport, window.scale_factor());
+        let stage = Bounds::from_corners(point(px(0.), px(HEADER)), point(viewport.width, viewport.height));
+        self.to_work(bounds, stage.intersect(&bounds).center())
     }
 
     // ---- document helpers ------------------------------------------------------------------
@@ -661,6 +791,7 @@ impl EditorView {
     // ---- pointer ---------------------------------------------------------------------------
 
     fn press(&mut self, event: &MouseDownEvent, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        self.input();
         self.focus.focus(window);
         self.format_menu = false;
         self.picker = None;
@@ -745,6 +876,9 @@ impl EditorView {
 
     fn drag_to(&mut self, position: Point<Pixels>, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let p = self.to_work(bounds, position);
+        if !matches!(self.drag, Drag::None) {
+            self.input();
+        }
         match self.drag {
             Drag::None => return,
             Drag::Slider(probe) => {
@@ -766,7 +900,7 @@ impl EditorView {
                     | Kind::Highlight(r)
                     | Kind::Redact(r, ..)
                     | Kind::Spotlight(r) => *r = Rect::spanning(start, p),
-                    Kind::Text(..) | Kind::Step(..) => {}
+                    Kind::Text(..) | Kind::Step(..) | Kind::Image(..) => {}
                 }
                 self.model.set_oriented(index, &shape);
             }
@@ -931,16 +1065,19 @@ impl EditorView {
     // ---- actions -------------------------------------------------------------------------------
 
     fn apply(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
+        self.input();
         if !matches!(action, Action::FormatMenu | Action::SetFormat(_) | Action::Quality(_)) {
             self.format_menu = false;
         }
         match action {
             Action::Tool(tool) => return self.set_tool(tool, window, cx),
+            // An image on the clipboard becomes a layer; anything else does nothing.
             Action::Paste => {
-                match (self.hooks.paste)(cx) {
-                    Some(image) => return self.replace_image(image, crate::protocol::CLIPBOARD.into(), window, cx),
-                    None => return,
+                if let Some(image) = (self.hooks.paste)(cx) {
+                    let center = self.visible_center(window);
+                    self.add_layer(image, center, window, cx);
                 }
+                return;
             }
             Action::Copy | Action::Save => {
                 if matches!(action, Action::Copy) {
@@ -950,8 +1087,11 @@ impl EditorView {
                 self.finish_text();
                 let image = self.model.render(false);
                 let save = matches!(action, Action::Save).then_some(self.format);
-                if (self.hooks.output)(image, save, window, cx) && save.is_none() {
-                    self.confirm("Copied", cx);
+                if (self.hooks.output)(image, save, window, cx) {
+                    if save.is_none() {
+                        self.confirm("Copied", cx);
+                    }
+                    self.exported(cx);
                 }
             }
             Action::CopyText => {
@@ -994,6 +1134,11 @@ impl EditorView {
             }
             Action::Shortcuts => self.shortcuts = !self.shortcuts,
             Action::Repository => cx.open_url(REPOSITORY_URL),
+            Action::StarGitHub => {
+                cx.open_url(REPOSITORY_URL);
+                self.answer_star();
+            }
+            Action::StarDismiss => self.answer_star(),
             Action::Quality(step) => {
                 let _ = crate::settings::update(|saved| {
                     saved.quality = (i16::from(saved.quality) + i16::from(step)).clamp(10, 100) as u8;
@@ -1137,6 +1282,7 @@ impl EditorView {
     }
 
     fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        self.input();
         let stroke = &event.keystroke;
         let key = stroke.key.as_str();
         let (ctrl, shift) = (stroke.modifiers.control || stroke.modifiers.platform, stroke.modifiers.shift);
@@ -1180,7 +1326,7 @@ impl EditorView {
             } else if self.selected.is_some() {
                 self.selected = None;
             } else {
-                window.remove_window();
+                self.close(window);
                 return;
             }
             return self.changed(window, cx);
@@ -1479,11 +1625,11 @@ impl EditorView {
                 .child(icon_svg(icon, 14., SUBTLE))
                 // Windows handles these areas through hit testing; clicks reach this listener
                 // only on other platforms.
-                .on_click(move |_, window, _| match area {
-                    WindowControlArea::Close => window.remove_window(),
+                .on_click(cx.listener(move |this, _, window, _| match area {
+                    WindowControlArea::Close => this.close(window),
                     WindowControlArea::Max => window.zoom_window(),
                     _ => window.minimize_window(),
-                })
+                }))
         };
         div()
             .id("header")
@@ -1741,7 +1887,7 @@ impl EditorView {
         let kind = selected.map(|s| &s.kind);
         let mut items: Vec<AnyElement> = Vec::new();
         let colored = match kind {
-            Some(Kind::Redact(..) | Kind::Spotlight(_)) => false,
+            Some(Kind::Redact(..) | Kind::Spotlight(_) | Kind::Image(..)) => false,
             Some(_) => true,
             None => matches!(
                 self.tool,
@@ -1995,6 +2141,92 @@ impl EditorView {
             )
     }
 
+    /// The one-time GitHub star reminder. Its buttons are plain click targets, not focusable
+    /// controls, so it never takes keyboard focus. It fades and rises in once.
+    fn star_card(&self, cx: &Context<Self>) -> impl IntoElement {
+        let button = |id: &'static str, action: Action| {
+            div()
+                .id(id)
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(8.))
+                .cursor_pointer()
+                .on_click(cx.listener(move |this, _, window, cx| this.apply(action, window, cx)))
+        };
+        let text = |size: f32| div().text_size(px(size)).line_height(px(size * 1.45));
+        let actions = div()
+            .w_full()
+            .mt(px(6.))
+            .flex()
+            .justify_end()
+            .gap(px(8.))
+            .child(
+                button("star-no", Action::StarDismiss)
+                    .h(px(30.))
+                    .px(px(12.))
+                    .text_size(px(13.))
+                    .text_color(rgb(SUBTLE))
+                    .hover(|s| s.bg(rgba(HOVER)).text_color(rgb(TEXT)))
+                    .active(|s| s.bg(rgba(PRESSED)))
+                    .child("No thanks"),
+            )
+            .child(
+                // The Save button's burgundy style.
+                button("star-yes", Action::StarGitHub)
+                    .h(px(30.))
+                    .px(px(12.))
+                    .border_1()
+                    .border_color(rgba(EDGE))
+                    .bg(linear_gradient(
+                        180.,
+                        linear_color_stop(rgb(BUTTON_TOP), 0.),
+                        linear_color_stop(rgb(BUTTON_BOTTOM), 1.),
+                    ))
+                    .text_size(px(13.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(rgb(TEXT))
+                    .hover(|s| s.bg(rgb(BUTTON_HOVER)))
+                    .active(|s| s.bg(rgb(BUTTON_PRESSED)))
+                    .child("Star on GitHub"),
+            );
+        panel()
+            .id("star")
+            .relative()
+            .w(px(320.))
+            .flex_col()
+            .items_start()
+            .gap(px(6.))
+            .p(px(16.))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(icon_svg("star.svg", 16., ACCENT))
+                    .child(text(14.).font_weight(FontWeight::SEMIBOLD).child("Enjoying enquadre?")),
+            )
+            .child(text(13.).text_color(rgb(SUBTLE)).child(
+                "If it saves you time, a star on GitHub helps other people find it. This is the only time enquadre will ask.",
+            ))
+            .child(actions)
+            .child(
+                button("star-close", Action::StarDismiss)
+                    .absolute()
+                    .top(px(10.))
+                    .right(px(10.))
+                    .size(px(24.))
+                    .rounded(px(6.))
+                    .hover(|s| s.bg(rgba(HOVER)))
+                    .child(icon_svg("close.svg", 12., SUBTLE)),
+            )
+            .with_animation(
+                "star-in",
+                Animation::new(Duration::from_millis(200)).with_easing(gpui::ease_out_quint()),
+                |card, t| card.opacity(t).top(px(8. * (1. - t))),
+            )
+    }
+
     /// Selection outline and handles, crop frame, and the text caret, drawn over the image.
     fn overlays(&self, bounds: Bounds<Pixels>) -> Vec<AnyElement> {
         let mut out = Vec::new();
@@ -2086,7 +2318,7 @@ impl EditorView {
             ]),
             ("Edit", &[
                 ("Undo / redo", "Ctrl+Z · Ctrl+Y"), ("Copy image", "Ctrl+C"), ("Copy text (OCR)", "Ctrl+Shift+C"), ("Save", "Ctrl+S"),
-                ("Paste a new image", "Ctrl+V"),
+                ("Paste an image as a layer", "Ctrl+V"),
                 ("Delete selection", "Del"), ("Duplicate", "Ctrl+D"), ("Forward / backward", "Ctrl+] · Ctrl+["),
                 ("Nudge (Shift: 10 px)", "Arrows"), ("Rotate / flip / reset", "] · F · 0"),
                 ("Finish crop or text", "Enter · Esc"),
@@ -2368,10 +2600,12 @@ impl Render for EditorView {
             .text_size(px(14.))
             .when(cursor_cross, |s| s.cursor_crosshair())
             .on_key_down(cx.listener(Self::key))
-            // Dropping an image file replaces the capture, like Ctrl+V.
-            .on_drop(cx.listener(|this, paths: &gpui::ExternalPaths, window, cx| {
-                if let Some((image, path)) = paths.paths().iter().find_map(|path| Some((image::open(path).ok()?, path))) {
-                    this.replace_image(image.to_rgba8(), crate::protocol::file_name(path).into(), window, cx);
+            // Dropping an image file adds it as a layer at the drop point, like Ctrl+V.
+            .on_drop(cx.listener(move |this, paths: &gpui::ExternalPaths, window, cx| {
+                if let Some(image) = paths.paths().iter().find_map(|path| image::open(path).ok()) {
+                    this.input();
+                    let at = this.to_work(bounds, window.mouse_position());
+                    this.add_layer(image.to_rgba8(), at, window, cx);
                 }
             }))
             .on_mouse_down(
@@ -2412,6 +2646,7 @@ impl Render for EditorView {
                 s.child(div().absolute().top(px(HEADER - 6.)).right(px(150.)).child(self.format_menu(cx)))
             })
             .child(div().absolute().right(px(12.)).bottom(px(12.)).child(self.zoom_pill(zoom, scale, cx)))
+            .when(self.star.showing, |s| s.child(div().absolute().left(px(12.)).bottom(px(12.)).child(self.star_card(cx))))
             .when(self.shortcuts, |s| s.child(self.shortcuts_panel(cx)))
     }
 }
@@ -2455,4 +2690,23 @@ pub fn preview(image: RgbaImage, name: String, output: std::path::PathBuf) {
         .expect("editor window opens");
         cx.activate(true);
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn star_reminder_waits_for_five_exports_and_ten_idle_seconds() {
+        let start = Instant::now();
+        let later = |secs: u64| start + Duration::from_secs(secs);
+        // Too few copies and saves: never, however idle.
+        assert_eq!(star_wait(4, false, start, later(60)), None);
+        // Enough: it waits out the rest of the idle time after the last input.
+        assert_eq!(star_wait(5, false, start, later(3)), Some(Duration::from_secs(7)));
+        assert_eq!(star_wait(5, false, start, later(10)), Some(Duration::ZERO));
+        assert_eq!(star_wait(12, false, start, later(90)), Some(Duration::ZERO));
+        // Answered once: never again.
+        assert_eq!(star_wait(50, true, start, later(60)), None);
+    }
 }

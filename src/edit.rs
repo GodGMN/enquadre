@@ -13,6 +13,7 @@
 
 use crate::render;
 use image::RgbaImage;
+use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct Pt {
@@ -134,6 +135,42 @@ pub enum Kind {
     Spotlight(Rect),
     /// A numbered step marker: a filled disc with its number, centered on the point.
     Step(Pt, u32),
+    /// A pasted or dropped picture stretched over the box. Its pixels are stored in source
+    /// orientation, like the capture, so the layer turns and flips with the image.
+    Image(Rect, Layer),
+}
+
+/// An image layer's pixels, shared by every undo step and duplicate that shows them. Two layers
+/// are equal when they share the same pixels, which keeps [`Editor::commit`]'s comparison cheap.
+#[derive(Clone)]
+pub struct Layer(pub Arc<RgbaImage>);
+
+impl PartialEq for Layer {
+    fn eq(&self, other: &Layer) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl std::fmt::Debug for Layer {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "Layer({}x{})", self.0.width(), self.0.height())
+    }
+}
+
+/// Largest share of the visible image's width and height a new image layer takes.
+pub const LAYER_FIT: f32 = 0.6;
+
+/// Where a new image layer of `size` pixels goes inside `area` (the visible part of the image,
+/// in oriented space): centered on `center`, scaled down (never up) to [`LAYER_FIT`] of the
+/// area, and moved as needed to sit wholly inside it. Whole pixels, so an unscaled paste stays
+/// sharp.
+pub fn layer_rect(size: (u32, u32), area: Rect, center: Pt) -> Rect {
+    let (w, h) = (size.0.max(1) as f32, size.1.max(1) as f32);
+    let k = (LAYER_FIT * area.w / w).min(LAYER_FIT * area.h / h).min(1.);
+    let (w, h) = ((w * k).round().max(1.), (h * k).round().max(1.));
+    let x = (center.x - w / 2.).round().min(area.right() - w).max(area.x);
+    let y = (center.y - h / 2.).round().min(area.bottom() - h).max(area.y);
+    Rect { x, y, w, h }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -161,6 +198,7 @@ impl Shape {
             Kind::Redact(r, style, strength) => Kind::Redact(rect(r), *style, *strength),
             Kind::Spotlight(r) => Kind::Spotlight(rect(r)),
             Kind::Step(at, n) => Kind::Step(f(*at), *n),
+            Kind::Image(r, layer) => Kind::Image(rect(r), layer.clone()),
         };
         Shape { kind, ..self.clone() }
     }
@@ -174,12 +212,14 @@ impl Shape {
         7. + self.size * 2.
     }
 
-    /// The box this shape resizes by: rect shapes and text. Arrows resize by their ends.
+    /// The box this shape resizes by: rect shapes and image layers. Arrows resize by their ends.
     pub fn rect(&self) -> Option<Rect> {
         match &self.kind {
-            Kind::Rectangle(r) | Kind::Highlight(r) | Kind::Redact(r, ..) | Kind::Spotlight(r) => {
-                Some(*r)
-            }
+            Kind::Rectangle(r)
+            | Kind::Highlight(r)
+            | Kind::Redact(r, ..)
+            | Kind::Spotlight(r)
+            | Kind::Image(r, _) => Some(*r),
             _ => None,
         }
     }
@@ -221,7 +261,7 @@ impl Shape {
                 }
             }
             Kind::Rectangle(r) => grow(*r),
-            Kind::Highlight(r) | Kind::Redact(r, ..) | Kind::Spotlight(r) => *r,
+            Kind::Highlight(r) | Kind::Redact(r, ..) | Kind::Spotlight(r) | Kind::Image(r, _) => *r,
             Kind::Step(at, _) => {
                 let r = self.step_radius();
                 Rect { x: at.x - r, y: at.y - r, w: 2. * r, h: 2. * r }
@@ -241,7 +281,7 @@ impl Shape {
             Kind::Rectangle(r) => r.contains(p, reach) && !inset(*r, reach).contains(p, 0.),
             Kind::Text(..) => self.bounds().contains(p, tolerance),
             Kind::Step(at, _) => distance(p, *at, *at) <= self.step_radius() + tolerance,
-            Kind::Highlight(r) | Kind::Redact(r, ..) | Kind::Spotlight(r) => {
+            Kind::Highlight(r) | Kind::Redact(r, ..) | Kind::Spotlight(r) | Kind::Image(r, _) => {
                 r.contains(p, tolerance)
             }
         }
@@ -267,11 +307,22 @@ impl Shape {
     }
 
     /// Moves handle `index` (from [`Shape::handles`]) to `p`, keeping a box's opposite corner fixed.
+    /// Image layers keep their aspect ratio, so a picture never stretches.
     pub fn drag_handle(&mut self, index: usize, fixed: Pt, p: Pt) {
         match &mut self.kind {
             Kind::Arrow(a, b) => *(if index == 0 { a } else { b }) = p,
             Kind::Rectangle(r) | Kind::Highlight(r) | Kind::Redact(r, ..) | Kind::Spotlight(r) => {
                 *r = Rect::spanning(fixed, p);
+            }
+            Kind::Image(r, _) => {
+                // The box's own ratio is the oriented picture's ratio, and every resize keeps
+                // it. The corner follows whichever axis the pointer pulls further; the 4 px
+                // floor keeps the ratio from collapsing at zero size.
+                let aspect = r.w / r.h;
+                let (dx, dy) = (p.x - fixed.x, p.y - fixed.y);
+                let w = dx.abs().max(dy.abs() * aspect).max(4.);
+                let h = w / aspect;
+                *r = Rect::spanning(fixed, pt(fixed.x + w.copysign(dx), fixed.y + h.copysign(dy)));
             }
             Kind::Pen(_) | Kind::Text(..) | Kind::Step(..) => {}
         }
@@ -571,6 +622,20 @@ impl Editor {
             .find(|&i| self.oriented(i).hit(p, tolerance))
     }
 
+    /// Adds `pixels` on top as an image layer, placed by [`layer_rect`] in the visible image
+    /// around `center` (oriented space), as one undo step. Returns the layer's index.
+    pub fn add_layer(&mut self, pixels: RgbaImage, center: Pt) -> usize {
+        let rect = layer_rect(pixels.dimensions(), self.layout(false).visible, center);
+        let (orient, doc) = (self.orient(), self.doc());
+        // Stored like the capture: turned back to source orientation, so the layer shows
+        // upright now and follows later turns and flips.
+        let layer = Layer(Arc::new(render::unoriented(&pixels, doc.turns, doc.flip)));
+        let shape = Shape { kind: Kind::Image(rect, layer), color: [0; 3], size: 0. };
+        self.edit().shapes.push(shape.map(|p| orient.inv(p)));
+        self.commit();
+        self.doc().shapes.len() - 1
+    }
+
     /// Composes the document into the output image used by the preview, Copy and Save.
     pub fn render(&self, uncropped: bool) -> RgbaImage {
         let framed = !uncropped && self.doc().frame.enabled;
@@ -631,6 +696,62 @@ mod tests {
         editor.commit();
         editor.undo();
         assert!(!editor.can_undo());
+    }
+
+    #[test]
+    fn layers_shrink_to_fit_and_stay_inside_the_visible_image() {
+        let area = Rect { x: 0., y: 0., w: 1000., h: 500. };
+        // Small pictures keep their size, centered on the point.
+        assert_eq!(layer_rect((100, 50), area, pt(500., 250.)), Rect { x: 450., y: 225., w: 100., h: 50. });
+        // Large ones shrink to 60% of the tighter axis, keeping their ratio.
+        assert_eq!(layer_rect((2000, 500), area, pt(500., 250.)), Rect { x: 200., y: 175., w: 600., h: 150. });
+        // A drop near a corner slides back inside, here inside a crop.
+        let crop = Rect { x: 100., y: 100., w: 200., h: 200. };
+        assert_eq!(layer_rect((50, 50), crop, pt(0., 290.)), Rect { x: 100., y: 250., w: 50., h: 50. });
+    }
+
+    #[test]
+    fn image_layer_resizes_without_stretching() {
+        let pixels = Layer(Arc::new(RgbaImage::new(4, 2)));
+        let mut shape = Shape {
+            kind: Kind::Image(Rect { x: 0., y: 0., w: 40., h: 20. }, pixels),
+            color: [0; 3],
+            size: 0.,
+        };
+        let fixed = shape.handles()[0];
+        shape.drag_handle(2, fixed, pt(100., 30.));
+        assert_eq!(shape.rect(), Some(Rect { x: 0., y: 0., w: 100., h: 50. }));
+        // Pulled up and left past the anchor, the box flips over it at the same ratio.
+        shape.drag_handle(2, fixed, pt(-10., -60.));
+        assert_eq!(shape.rect(), Some(Rect { x: -120., y: -60., w: 120., h: 60. }));
+    }
+
+    #[test]
+    fn image_layer_shows_upright_and_turns_with_the_image() {
+        let mut editor = Editor::new(RgbaImage::from_pixel(40, 20, image::Rgba([90, 90, 90, 255])));
+        editor.edit().rotate((40., 20.));
+        editor.commit();
+        // A 2 x 1 picture, red then blue, added after the turn.
+        let mut pixels = RgbaImage::new(2, 1);
+        pixels.put_pixel(0, 0, image::Rgba([255, 0, 0, 255]));
+        pixels.put_pixel(1, 0, image::Rgba([0, 0, 255, 255]));
+        let index = editor.add_layer(pixels, pt(10., 20.));
+        let out = editor.render(false);
+        assert_eq!(out.dimensions(), (20, 40));
+        assert_eq!(*out.get_pixel(9, 20), image::Rgba([255, 0, 0, 255]));
+        assert_eq!(*out.get_pixel(10, 20), image::Rgba([0, 0, 255, 255]));
+        // A duplicate shares the pixels; the undo history never copies them.
+        let copy = editor.doc().shapes[index].clone();
+        assert_eq!(copy, editor.doc().shapes[index]);
+        // Another quarter turn carries the layer along: red now sits above blue.
+        editor.edit().rotate((20., 40.));
+        editor.commit();
+        let out = editor.render(false);
+        assert_eq!(*out.get_pixel(19, 9), image::Rgba([255, 0, 0, 255]));
+        assert_eq!(*out.get_pixel(19, 10), image::Rgba([0, 0, 255, 255]));
+        editor.undo();
+        editor.undo();
+        assert!(editor.doc().shapes.is_empty());
     }
 
     #[test]
