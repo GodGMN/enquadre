@@ -17,7 +17,7 @@
 <meta name="page-type" content="software">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400..500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/system.css">
 <link rel="stylesheet" href="assets/ui/cards.css">
 <link rel="stylesheet" href="assets/motion/motion.css">
@@ -50,9 +50,29 @@
   .brand-icon { width: 28px; height: 28px; border-radius: 7px; }
   /* the frame: a desktop wallpaper in the logo's burgundy */
   .hero--centred .hero__window { background: radial-gradient(90% 120% at 15% 0%, #5a1d33 0, transparent 60%), radial-gradient(80% 120% at 100% 100%, #3a1a26 0, transparent 55%), #1c1418; }
-  /* a real screenshot of the capture screen (rendered by enquadre under Xvfb), whole above the frame's fade */
-  .hero--centred .hero__window > .shot { width: min(900px, calc(100% - 2 * var(--s-6))); height: auto; object-fit: contain; border-radius: 10px; box-shadow: 0 16px 48px rgb(0 0 0 / .45); }
-  @media (max-width: 639px) { .hero--centred .hero__window > .shot { height: auto; width: calc(100% - 2 * var(--s-4)); max-width: none; } }
+  /* The capture screen, rebuilt from the app's own drawing code (src/chrome.rs, src/win/overlay.rs):
+     the desktop at 90% brightness, a 1px #e07a95 outline just outside the selection, the size badge
+     above its top-left corner and the action bar under its bottom-right corner. Drawn at 1000 x 322
+     and fitted to the frame by the script at the end of the page. */
+  .hero--centred .hero__window > .cap { width: min(980px, calc(100% - 2 * var(--s-6))); height: calc(322px * var(--k, 1)); overflow: hidden; }
+  .cap__desk { position: relative; width: 1000px; height: 322px; transform: translateX(var(--x, 0px)) scale(var(--k, 1)); transform-origin: 0 0; overflow: hidden;
+    border-radius: 10px; background: #faf9fa; color: #18181b; font: 400 14px/1 "Inter", system-ui, sans-serif; box-shadow: 0 16px 48px rgb(0 0 0 / .45); }
+  .cap__page { position: absolute; inset: 0; padding: 22px 82px; }
+  .cap__title { font: 600 20px/1 "Inter", system-ui, sans-serif; margin: 0; letter-spacing: -0.01em; }
+  .cap__table { position: absolute; left: 82px; top: 80px; width: 836px; border: 1px solid #e4e1e5; border-radius: 8px; overflow: hidden; background: #fff; }
+  .cap__table div { display: grid; grid-template-columns: 228px 1fr; height: 45px; align-items: center; border-top: 1px solid #ebe9ec; }
+  .cap__table div:first-child { height: 46px; border-top: 0; background: #f2f0f2; font-weight: 600; }
+  .cap__table span { padding: 0 12px; }
+  .cap__table span + span { border-left: 1px solid #ebe9ec; height: 100%; display: flex; align-items: center; }
+  .cap__sel { position: absolute; left: 82px; top: 80px; width: 836px; height: 182px; outline: 1px solid #e07a95; box-shadow: 0 0 0 2000px rgb(0 0 0 / .098); }
+  .cap__panel { position: absolute; background: linear-gradient(#2e2e31, #1f1f22); border: 1px solid #80808a33;
+    box-shadow: 0 2px 6px rgb(0 0 0 / .2), 0 6px 12px rgb(0 0 0 / .28); color: #fafafa; }
+  .cap__badge { left: 81px; top: 50px; height: 24px; padding: 0 8px; border-radius: 7px; display: flex; align-items: center;
+    font: 400 12px/1 "JetBrains Mono", ui-monospace, monospace; color: #ababb4; }
+  .cap__bar { right: 81px; top: 270px; display: flex; gap: 2px; padding: 3px; border-radius: 12px; }
+  .cap__bar span { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 15px 0 14px; border-radius: 8px; font: 500 14px/1 "Inter", system-ui, sans-serif; }
+  .cap__bar span:first-child { background: linear-gradient(#a43459, #8d264a); box-shadow: inset 0 0 0 1px #80808a33; }
+  .cap__bar svg { width: 16px; height: 16px; flex: none; }
   /* the measurements: a table that can race. Each time bar is clipped to its share of the slowest
      tool (250 ms); a race replays the clip from empty at the tool's measured speed. */
   .bench { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
@@ -89,7 +109,6 @@
   .speed input { position: absolute; opacity: 0; pointer-events: none; }
   .speed label:has(input:checked) { background: var(--surface); color: var(--ink); }
   .speed label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .bench-note { margin-top: var(--s-4); color: var(--muted); font-size: 14px; }
   /* reduced motion: no race; the table already shows the results */
   @media (prefers-reduced-motion: reduce) { .race-bar { display: none; } }
   /* a phone: no download column, the screen icon goes */
@@ -137,7 +156,18 @@
         <div class="btn-row"><a class="btn btn--primary" href="#download">Download enquadre<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="/docs/">Read the docs</a></div>
       </div>
       <div class="hero__window">
-        <img class="ly-piece shot" src="/shots/capture.webp" width="900" height="288" alt="The enquadre capture screen: the top of a table selected on a docs page, its size shown above it and Copy, Save and Edit under it">
+        <div class="ly-piece cap" role="img" aria-label="The enquadre capture screen: part of a page selected, its size shown above it and Copy, Save and Edit under it">
+          <div class="cap__desk" aria-hidden="true">
+            <div class="cap__page"><div class="cap__title">Capture</div></div>
+            <div class="cap__table"><div><span>Key</span><span>Action</span></div><div><span>Drag</span><span>Select a region</span></div><div><span>Click</span><span>Select the window under the pointer</span></div><div><span>Enter</span><span>Copy the selection</span></div><div><span>Tab, Space</span><span>Move between Copy, Save and Edit, and press the focused one</span></div></div>
+            <div class="cap__sel"></div>
+            <div class="cap__panel cap__badge">836 × 182</div>
+            <div class="cap__panel cap__bar"><span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M7.5 14.5C7.5 11.2002 7.5 9.55025 8.52513 8.52513C9.55025 7.5 11.2002 7.5 14.5 7.5C17.7998 7.5 19.4497 7.5 20.4749 8.52513C21.5 9.55025 21.5 11.2002 21.5 14.5C21.5 17.7998 21.5 19.4497 20.4749 20.4749C19.4497 21.5 17.7998 21.5 14.5 21.5C11.2002 21.5 9.55025 21.5 8.52513 20.4749C7.5 19.4497 7.5 17.7998 7.5 14.5Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"/><path d="M7.5 16.5C6.10355 16.5 5.40533 16.5 4.84402 16.3036C3.83866 15.9518 3.0482 15.1613 2.69641 14.156C2.5 13.5947 2.5 12.8964 2.5 11.5V9.5C2.5 6.20017 2.5 4.55025 3.52513 3.52513C4.55025 2.5 6.20017 2.5 9.5 2.5H11.5C12.8964 2.5 13.5947 2.5 14.156 2.69641C15.1613 3.0482 15.9518 3.83866 16.3036 4.84402C16.5 5.40533 16.5 6.10355 16.5 7.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"/></svg>
+Copy</span><span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M2.99969 17.0002C2.99969 17.9302 2.99969 18.3952 3.10192 18.7767C3.37932 19.8119 4.18796 20.6206 5.22324 20.898C5.60474 21.0002 6.06972 21.0002 6.99969 21.0002L16.9997 21.0002C17.9297 21.0002 18.3947 21.0002 18.7762 20.898C19.8114 20.6206 20.6201 19.8119 20.8975 18.7767C20.9997 18.3952 20.9997 17.9302 20.9997 17.0002" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"/><path d="M16.4998 11.5002C16.4998 11.5002 13.1856 16.0002 11.9997 16.0002C10.8139 16.0002 7.49976 11.5002 7.49976 11.5002M11.9997 15.0002V3.00016" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"/></svg>
+Save</span><span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M6 22V13.6944C6 12.1287 6 11.3459 6.21454 10.6077C6.42908 9.86948 6.84589 9.21812 7.6795 7.91542L10.3359 3.76419C11.0885 2.58806 11.4648 2 12 2C12.5352 2 12.9115 2.58806 13.6641 3.76419L16.3205 7.91542C17.1541 9.21812 17.5709 9.86948 17.7855 10.6077C18 11.3459 18 12.1287 18 13.6944V22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"/><path d="M7 11C7.63152 11.3231 8.4887 11.9732 9.28009 11.9991C10.2988 12.0324 10.9868 11.1372 12 11.1372C13.0132 11.1372 13.7012 12.0324 14.7199 11.9991C15.5113 11.9732 16.3685 11.3231 17 11" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"/><path d="M12 12L12 22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"/><path d="M10 5H14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"/></svg>
+Edit</span></div>
+          </div>
+        </div>
       </div>
     </div></div>
   </section>
@@ -162,11 +192,9 @@
           <tr><td>Flameshot 15.0</td><td><span class="time"><span class="track"><span class="fill" style="--v:105.3"></span></span><span class="ms" data-ms="105.3">105 ms</span><span class="screen" aria-hidden="true"></span></span></td><td>6.1 MB</td><td class="hide-sm">19.1 MB</td></tr>
           <tr><td>ShareX 22.5</td><td><span class="time"><span class="track"><span class="fill" style="--v:112.4"></span></span><span class="ms" data-ms="112.4">112 ms</span><span class="screen" aria-hidden="true"></span></span></td><td>23.4 MB</td><td class="hide-sm">168 MB</td></tr>
           <tr><td>Lightshot 5.5</td><td><span class="time"><span class="track"><span class="fill" style="--v:140.4"></span></span><span class="ms" data-ms="140.4">140 ms</span><span class="screen" aria-hidden="true"></span></span></td><td>6.8 MB</td><td class="hide-sm">2.8 MB</td></tr>
-          <tr><td>Snip &amp; Sketch</td><td><span class="time"><span class="track"><span class="fill" style="--v:224.3"></span></span><span class="ms" data-ms="224.3">224 ms</span><span class="screen" aria-hidden="true"></span></span></td><td>starts on demand</td><td class="hide-sm">built in</td></tr>
           <tr><td>Greenshot 1.3</td><td><span class="time"><span class="track"><span class="fill" style="--v:250.2"></span></span><span class="ms" data-ms="250.2">250 ms</span><span class="screen" aria-hidden="true"></span></span></td><td>12.0 MB</td><td class="hide-sm">4.0 MB</td></tr>
         </tbody>
       </table>
-      <p class="bench-note">Median of 20 presses on a Ryzen 5 5600X with a GTX 1660 Super, Windows 10, November 2026. <a href="/docs/benchmarks/">Read the method and the raw numbers</a></p>
     </div>
   </section>
 </main>
@@ -203,6 +231,30 @@
   </div>
 </footer>
 
+<script>
+  // Fits the drawn capture screen (1000 x 322) into the frame: as large as fits above the frame's
+  // fading foot, centred. On a phone it stays readable instead, cropped from the left so the
+  // action bar keeps its place at the right.
+  (() => {
+    const cap = document.querySelector('.cap');
+    const frame = cap.parentElement;
+    const fit = () => {
+      const width = cap.clientWidth;
+      const room = frame.clientHeight * 0.82 - cap.offsetTop;
+      let k = Math.min(1, width / 1000, room / 322);
+      let x = (width - 1000 * k) / 2;
+      if (width < 600) {
+        // 0.75 keeps the bar's labels at a readable 10 px; the page's empty right margin (70 px) is cut.
+        k = Math.min(0.75, room / 322);
+        x = width - 930 * k;
+      }
+      cap.style.setProperty('--k', k);
+      cap.style.setProperty('--x', `${x}px`);
+    };
+    new ResizeObserver(fit).observe(frame);
+    fit();
+  })();
+</script>
 <script>
   // The race: every bar starts empty at the same moment and fills at its tool's measured speed
   // (times the chosen slowdown), its time counting up, until that tool's capture screen would be

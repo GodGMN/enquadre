@@ -4,7 +4,7 @@
 #   powershell -File bench\windows.ps1 -Tools <dir> -Latency <enquadre-bench-latency.exe> -Out <results.json>
 #
 # Each tool starts alone, with its default settings and default shortcut, from a portable copy in
-# <dir> (Lightshot and Snip & Sketch from where Windows installs them). After 200 s (20 s to start, 180 s idle), its
+# <dir> (Lightshot from where it is installed). After 200 s (20 s to start, 180 s idle), its
 # memory is sampled every 5 s for 60 s (Task Manager's "Memory" column: the private working set,
 # summed over its processes). Then the latency tool presses its shortcut 21 times. The tool is
 # stopped before the next one starts, so no two tools hold the same shortcut.
@@ -22,8 +22,7 @@ $suite = @(
   @{ Name = 'ShareX';    Exe = "$Tools\ShareX\ShareX.exe"; Args = '-silent'; Procs = @('ShareX'); Keys = 'ctrl+snapshot' },
   @{ Name = 'Greenshot'; Exe = "$Tools\Greenshot\Greenshot.exe"; Procs = @('Greenshot'); Keys = 'snapshot' },
   @{ Name = 'Flameshot'; Exe = (Get-ChildItem "$Tools\flameshot" -Recurse -Filter flameshot.exe | Select-Object -First 1).FullName; Procs = @('flameshot'); Keys = 'snapshot' },
-  @{ Name = 'Lightshot'; Exe = 'C:\Program Files (x86)\Skillbrains\lightshot\Lightshot.exe'; Procs = @('Lightshot'); Keys = 'delete' },
-  @{ Name = 'Snip & Sketch'; Exe = $null; Procs = @(); Keys = 'win+shift+s' }
+  @{ Name = 'Lightshot'; Exe = 'C:\Program Files (x86)\Skillbrains\lightshot\Lightshot.exe'; Procs = @('Lightshot'); Keys = 'delete' }
 )
 
 function Version($path) { if ($path) { (Get-Item $path).VersionInfo.ProductVersion } }

@@ -11,7 +11,6 @@ These numbers come from one Windows PC, measured on 28 November 2026 with the sc
 | Flameshot 15.0.0 | 105 ms | 232 ms | 6.1 MB | 19.1 MB |
 | ShareX 22.5.0 | 112 ms | 182 ms | 23.4 MB | 168 MB |
 | Lightshot 5.5.0.4 | 140 ms | 80 ms | 6.8 MB | 2.8 MB |
-| Snip & Sketch (Windows 10) | 224 ms | 116 ms | starts on demand | built in |
 | Greenshot 1.3.328 | 250 ms | 713 ms | 12.0 MB | 4.0 MB |
 
 ## The machine
@@ -36,7 +35,6 @@ Each tool ran alone, with its default settings, from a fresh start:
 ## Notes on single tools
 
 - **Lightshot** was timed on Delete, the key it was bound to on this PC. The key does not change the timing.
-- **Snip & Sketch** is built into Windows and starts its process when you press Win+Shift+S, so it uses no memory at idle. One of its 21 presses was not detected.
 - **Greenshot** used 6.5 MB at idle in one run and 12.0 MB in another, because .NET programs release memory over time. The table shows the later run, which is the one its timings come from.
 - **ShareX** opens a welcome window on its first start. The script closes it before the idle period, as a new user would.
 
