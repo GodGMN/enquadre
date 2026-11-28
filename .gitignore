@@ -10,6 +10,7 @@
 !/assets/**
 !/.github/assets/*.png
 !/docs-site/public/*.png
+!/docs-site/public/logos/*.png
 !/docs-site/app/*.png
 
 # Docs site build output.

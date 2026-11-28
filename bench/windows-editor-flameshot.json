@@ -1,0 +1,58 @@
+{
+    "machine":  {
+                    "os":  "Microsoft Windows 10 Pro 10.0.19045.0",
+                    "cpu":  "AMD Ryzen 5 5600X 6-Core Processor",
+                    "gpu":  "NVIDIA GeForce GTX 1660 SUPER",
+                    "date":  "2026-11-28"
+                },
+    "results":  [
+                    {
+                        "tool":  "Flameshot",
+                        "version":  "15.0.0",
+                        "disk_mb":  95,
+                        "idle_mb":  5.9,
+                        "first_ms":  null,
+                        "median_ms":  {
+
+                                      },
+                        "editor_mb":  34.5,
+                        "after_close_mb":  34.5,
+                        "misses":  4,
+                        "runs":  [
+                                     {
+                                         "idle_mb":  5.9
+                                     },
+                                     {
+                                         "run":  0,
+                                         "window":  "frame change",
+                                         "editor_mb":  34.5,
+                                         "after_mb":  34.5,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  1,
+                                         "window":  "frame change",
+                                         "editor_mb":  35.7,
+                                         "after_mb":  35.7,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  2,
+                                         "miss":  "no capture screen"
+                                     },
+                                     {
+                                         "run":  3,
+                                         "miss":  "no capture screen"
+                                     },
+                                     {
+                                         "run":  4,
+                                         "miss":  "no capture screen"
+                                     },
+                                     {
+                                         "run":  5,
+                                         "miss":  "no capture screen"
+                                     }
+                                 ]
+                    }
+                ]
+}

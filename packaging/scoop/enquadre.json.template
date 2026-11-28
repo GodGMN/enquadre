@@ -7,6 +7,10 @@
     "64bit": {
       "url": "https://github.com/Microck/enquadre/releases/download/v@VERSION@/enquadre-@VERSION@-windows-x64-portable.zip",
       "hash": "@SHA256_WINDOWS_X64@"
+    },
+    "arm64": {
+      "url": "https://github.com/Microck/enquadre/releases/download/v@VERSION@/enquadre-@VERSION@-windows-arm64-portable.zip",
+      "hash": "@SHA256_WINDOWS_ARM64@"
     }
   },
   "shortcuts": [["Enquadre.exe", "Enquadre"]],
@@ -17,6 +21,9 @@
     "architecture": {
       "64bit": {
         "url": "https://github.com/Microck/enquadre/releases/download/v$version/enquadre-$version-windows-x64-portable.zip"
+      },
+      "arm64": {
+        "url": "https://github.com/Microck/enquadre/releases/download/v$version/enquadre-$version-windows-arm64-portable.zip"
       }
     }
   }

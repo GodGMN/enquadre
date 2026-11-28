@@ -135,7 +135,8 @@ const QUALITY_DOWN: usize = 49;
 const QUALITY_UP: usize = 50;
 const COPY_TEXT: usize = 51;
 const FIT_ALL: usize = 52;
-const CONTROLS: usize = 53;
+const REPOSITORY: usize = 53;
+const CONTROLS: usize = 54;
 
 /// Draggable widgets whose painted bounds map pointer positions to values.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -149,6 +150,9 @@ enum Probe {
 }
 const PROBES: usize = 6;
 
+/// The project's home, opened by the header's GitHub button.
+const REPOSITORY_URL: &str = "https://github.com/Microck/enquadre";
+
 macro_rules! bundled {
     ($dir:literal: $($name:literal),* $(,)?) => {
         &[$(($name, include_bytes!(concat!("../assets/", $dir, "/", $name)) as &[u8])),*]
@@ -158,7 +162,7 @@ macro_rules! bundled {
 const ICONS: &[(&str, &[u8])] = bundled!["icons":
     "arrow.svg", "backward.svg", "black.svg", "blur.svg", "chevron.svg", "close.svg", "copy.svg",
     "crop.svg", "delete.svg", "download.svg", "flip.svg", "forward.svg", "frame.svg",
-    "highlight.svg", "image.svg", "keyboard.svg", "logo.svg",
+    "github.svg", "highlight.svg", "image.svg", "keyboard.svg", "logo.svg",
     "maximize.svg", "minus.svg", "pen.svg", "pixels.svg", "plus.svg", "rectangle.svg",
     "redact.svg", "redo.svg", "reset.svg", "rotate.svg", "select.svg", "spotlight.svg", "scan-text.svg", "step.svg", "text.svg",
     "tick.svg", "transparency.svg", "undo.svg",
@@ -259,6 +263,8 @@ enum Action {
     /// Steps JPEG quality by this many points (saved for every editor).
     Quality(i8),
     Shortcuts,
+    /// Opens the project's GitHub page in the browser.
+    Repository,
     Zoom(i32),
     Fit,
     Actual,
@@ -987,6 +993,7 @@ impl EditorView {
                 self.focus.focus(window);
             }
             Action::Shortcuts => self.shortcuts = !self.shortcuts,
+            Action::Repository => cx.open_url(REPOSITORY_URL),
             Action::Quality(step) => {
                 let _ = crate::settings::update(|saved| {
                     saved.quality = (i16::from(saved.quality) + i16::from(step)).clamp(10, 100) as u8;
@@ -1493,6 +1500,7 @@ impl EditorView {
             .child(brand)
             .child(file)
             .child(div().flex_1())
+            .child(self.icon_button(REPOSITORY, "github.svg", Action::Repository, ("enquadre on GitHub", None), true, cx))
             .child(self.icon_button(KEYS, "keyboard.svg", Action::Shortcuts, ("Keyboard shortcuts", Some("?")), true, cx))
             .child(self.icon_button(COPY_TEXT, "scan-text.svg", Action::CopyText, ("Copy text (OCR)", Some("Ctrl+Shift+C")), true, cx))
             .child(self.icon_button(UNDO, "undo.svg", Action::Undo, ("Undo", Some("Ctrl+Z")),

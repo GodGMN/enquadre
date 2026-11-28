@@ -1,5 +1,5 @@
 ; Per-user installer for Enquadre (no admin rights), built by the release workflow:
-;   makensis -DVERSION=<x.y.z> -DEXE=<Enquadre.exe> -DLICENSE=<LICENSE> -DICON=<enquadre.ico> -DOUTPUT=<Setup.exe> installer.nsi
+;   makensis -DVERSION=<x.y.z> -DARCH=<x64|arm64> -DEXE=<Enquadre.exe> -DLICENSE=<LICENSE> -DICON=<enquadre.ico> -DOUTPUT=<Setup.exe> installer.nsi
 ; The portable zip holds the same Enquadre.exe; settings live in %LOCALAPPDATA%\Enquadre either way
 ; and are kept on uninstall.
 Unicode true
@@ -38,6 +38,13 @@ Function .onInit
     MessageBox MB_OK|MB_ICONSTOP "Enquadre requires 64-bit Windows."
     Abort
   ${EndIf}
+  ; The Arm64 build runs only on Windows on Arm; x64 Windows needs the x64 installer.
+  !if "${ARCH}" == "arm64"
+    ${IfNot} ${IsNativeARM64}
+      MessageBox MB_OK|MB_ICONSTOP "This installer is for Windows on Arm. Download the x64 installer instead."
+      Abort
+    ${EndIf}
+  !endif
   ${IfNot} ${AtLeastWin10}
     MessageBox MB_OK|MB_ICONSTOP "Enquadre requires Windows 10 or newer."
     Abort

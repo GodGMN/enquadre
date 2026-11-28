@@ -1,6 +1,6 @@
 [package]
 name = "enquadre"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Lightweight screenshot tool for Windows, macOS and Linux: select, annotate, copy"
 license = "MIT"
@@ -79,15 +79,17 @@ opt-level = 1
 [profile.release.package.enquadre]
 strip = "symbols"
 
-[profile.windows-release]
+# The packaged builds on every platform (release.yml): smaller downloads, same speed where it
+# matters. `cargo build --release` stays the quick local build.
+[profile.dist]
 inherits = "release"
 # Whole-program optimization removes unused codec code and duplicate embedded fonts.
 lto = "fat"
-# One codegen unit per crate reduced the compressed Windows installer.
+# One codegen unit per crate shrinks the compressed downloads a little more.
 codegen-units = 1
 # Dependencies account for most of the executable.
 opt-level = "z"
 
-[profile.windows-release.package.enquadre]
+[profile.dist.package.enquadre]
 # Keep the capture and editor code faster while fitting the installer size target.
 opt-level = "s"

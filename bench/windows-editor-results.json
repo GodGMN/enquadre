@@ -1,0 +1,426 @@
+{
+    "machine":  {
+                    "os":  "Microsoft Windows 10 Pro 10.0.19045.0",
+                    "cpu":  "AMD Ryzen 5 5600X 6-Core Processor",
+                    "gpu":  "NVIDIA GeForce GTX 1660 SUPER",
+                    "date":  "2026-11-28"
+                },
+    "results":  [
+                    {
+                        "tool":  "enquadre",
+                        "version":  "0.1.0",
+                        "disk_mb":  16.6,
+                        "idle_mb":  1.2,
+                        "first_ms":  111.9,
+                        "median_ms":  116.4,
+                        "editor_mb":  37.9,
+                        "after_close_mb":  3.8,
+                        "misses":  0,
+                        "runs":  [
+                                     {
+                                         "idle_mb":  1.2
+                                     },
+                                     {
+                                         "run":  0,
+                                         "ms":  111.9,
+                                         "window":  "Enquadre.exe/Zed::Window",
+                                         "editor_mb":  34.3,
+                                         "after_mb":  3.6,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  1,
+                                         "ms":  119.5,
+                                         "window":  "Enquadre.exe/Zed::Window",
+                                         "editor_mb":  39.2,
+                                         "after_mb":  3.8,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  2,
+                                         "ms":  131.3,
+                                         "window":  "Enquadre.exe/Zed::Window",
+                                         "editor_mb":  38.2,
+                                         "after_mb":  3.8,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  3,
+                                         "ms":  113.0,
+                                         "window":  "Enquadre.exe/Zed::Window",
+                                         "editor_mb":  35.1,
+                                         "after_mb":  4.0,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  4,
+                                         "ms":  111.9,
+                                         "window":  "Enquadre.exe/Zed::Window",
+                                         "editor_mb":  34.9,
+                                         "after_mb":  4.0,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  5,
+                                         "ms":  116.4,
+                                         "window":  "Enquadre.exe/Zed::Window",
+                                         "editor_mb":  38.0,
+                                         "after_mb":  3.8,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  6,
+                                         "ms":  116.3,
+                                         "window":  "Enquadre.exe/Zed::Window",
+                                         "editor_mb":  37.9,
+                                         "after_mb":  4.0,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  7,
+                                         "ms":  225.4,
+                                         "window":  "Enquadre.exe/Zed::Window",
+                                         "editor_mb":  35.0,
+                                         "after_mb":  3.9,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  8,
+                                         "ms":  125.2,
+                                         "window":  "Enquadre.exe/Zed::Window",
+                                         "editor_mb":  38.5,
+                                         "after_mb":  4.0,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  9,
+                                         "ms":  123.2,
+                                         "window":  "Enquadre.exe/Zed::Window",
+                                         "editor_mb":  38.3,
+                                         "after_mb":  3.8,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  10,
+                                         "ms":  116.0,
+                                         "window":  "Enquadre.exe/Zed::Window",
+                                         "editor_mb":  37.8,
+                                         "after_mb":  3.2,
+                                         "closed":  true
+                                     }
+                                 ]
+                    },
+                    {
+                        "tool":  "ShareX",
+                        "version":  "22.5.0",
+                        "disk_mb":  516.7,
+                        "idle_mb":  87.7,
+                        "first_ms":  779.5,
+                        "median_ms":  286.5,
+                        "editor_mb":  207.1,
+                        "after_close_mb":  179,
+                        "misses":  0,
+                        "runs":  [
+                                     {
+                                         "idle_mb":  87.7
+                                     },
+                                     {
+                                         "run":  0,
+                                         "ms":  779.5,
+                                         "window":  "ShareX.exe/Avalonia-60445003-7e7e-495f-9bc6-e5866757cc2a",
+                                         "editor_mb":  192.6,
+                                         "after_mb":  157.9,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  1,
+                                         "ms":  270.3,
+                                         "window":  "ShareX.exe/Avalonia-5f2d310f-42ec-489a-ab0d-7908aa105fb1",
+                                         "editor_mb":  190.5,
+                                         "after_mb":  154.8,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  2,
+                                         "ms":  395.6,
+                                         "window":  "ShareX.exe/Avalonia-ebc73128-ada8-45b9-b270-97d14a053d3d",
+                                         "editor_mb":  192.3,
+                                         "after_mb":  176.8,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  3,
+                                         "ms":  289.3,
+                                         "window":  "ShareX.exe/Avalonia-dc860e95-53a8-4fed-82f0-cff53ee415bd",
+                                         "editor_mb":  207.1,
+                                         "after_mb":  192.9,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  4,
+                                         "ms":  290.2,
+                                         "window":  "ShareX.exe/Avalonia-6765b0f0-6b27-480f-9a6e-c0999b295b5f",
+                                         "editor_mb":  217.0,
+                                         "after_mb":  179.0,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  5,
+                                         "ms":  405.6,
+                                         "window":  "ShareX.exe/Avalonia-5ff70e31-c837-49b0-b732-416555e83eac",
+                                         "editor_mb":  210.7,
+                                         "after_mb":  175.9,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  6,
+                                         "ms":  278.6,
+                                         "window":  "ShareX.exe/Avalonia-41ac72fe-0bc8-4723-84fb-b88378c2e5f9",
+                                         "editor_mb":  187.2,
+                                         "after_mb":  174.5,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  7,
+                                         "ms":  286.5,
+                                         "window":  "ShareX.exe/Avalonia-0e091fd5-8845-4cac-a2d9-dd438d7b0a61",
+                                         "editor_mb":  197.9,
+                                         "after_mb":  188.6,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  8,
+                                         "ms":  266.9,
+                                         "window":  "ShareX.exe/Avalonia-cf13fa0b-dcd2-4837-b848-35b41268d80d",
+                                         "editor_mb":  229.4,
+                                         "after_mb":  199.8,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  9,
+                                         "ms":  256.8,
+                                         "window":  "ShareX.exe/Avalonia-cedafc5f-fc25-4182-a99f-d34517d5cd23",
+                                         "editor_mb":  215.0,
+                                         "after_mb":  199.2,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  10,
+                                         "ms":  296.1,
+                                         "window":  "ShareX.exe/Avalonia-3ff2de21-f9f7-4b38-9471-19b8f4036bf8",
+                                         "editor_mb":  210.5,
+                                         "after_mb":  200.4,
+                                         "closed":  true
+                                     }
+                                 ]
+                    },
+                    {
+                        "tool":  "ShareX 21",
+                        "version":  "21.0.0",
+                        "disk_mb":  516.5,
+                        "idle_mb":  37.9,
+                        "first_ms":  373.4,
+                        "median_ms":  176,
+                        "editor_mb":  192.5,
+                        "after_close_mb":  188.6,
+                        "misses":  0,
+                        "runs":  [
+                                     {
+                                         "idle_mb":  37.9
+                                     },
+                                     {
+                                         "run":  0,
+                                         "ms":  373.4,
+                                         "window":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "editor_mb":  77.0,
+                                         "after_mb":  87.0,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  1,
+                                         "ms":  172.2,
+                                         "window":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "editor_mb":  119.7,
+                                         "after_mb":  112.7,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  2,
+                                         "ms":  174.1,
+                                         "window":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "editor_mb":  145.0,
+                                         "after_mb":  137.4,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  3,
+                                         "ms":  175.9,
+                                         "window":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "editor_mb":  167.4,
+                                         "after_mb":  149.1,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  4,
+                                         "ms":  218.0,
+                                         "window":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "editor_mb":  185.3,
+                                         "after_mb":  167.9,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  5,
+                                         "ms":  177.5,
+                                         "window":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "editor_mb":  192.5,
+                                         "after_mb":  188.6,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  6,
+                                         "ms":  174.4,
+                                         "window":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "editor_mb":  219.7,
+                                         "after_mb":  214.5,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  7,
+                                         "ms":  199.0,
+                                         "window":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "editor_mb":  239.1,
+                                         "after_mb":  228.7,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  8,
+                                         "ms":  183.4,
+                                         "window":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "editor_mb":  259.7,
+                                         "after_mb":  240.0,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  9,
+                                         "ms":  176.0,
+                                         "window":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "editor_mb":  269.2,
+                                         "after_mb":  261.1,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  10,
+                                         "ms":  189.1,
+                                         "window":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "editor_mb":  288.8,
+                                         "after_mb":  275.0,
+                                         "closed":  true
+                                     }
+                                 ]
+                    },
+                    {
+                        "tool":  "Greenshot",
+                        "version":  "1.3.328+a771a8c7c1",
+                        "disk_mb":  9.4,
+                        "idle_mb":  22.2,
+                        "first_ms":  1622.4,
+                        "median_ms":  1649.3,
+                        "editor_mb":  50.1,
+                        "after_close_mb":  49.3,
+                        "misses":  0,
+                        "runs":  [
+                                     {
+                                         "idle_mb":  22.2
+                                     },
+                                     {
+                                         "run":  0,
+                                         "ms":  1622.4,
+                                         "window":  "Greenshot.exe/WindowsForms10.Window.8.app.0.c4edf4_r8_ad1",
+                                         "editor_mb":  48.2,
+                                         "after_mb":  46.9,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  1,
+                                         "ms":  1666.2,
+                                         "window":  "Greenshot.exe/WindowsForms10.Window.8.app.0.c4edf4_r8_ad1",
+                                         "editor_mb":  49.5,
+                                         "after_mb":  48.8,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  2,
+                                         "ms":  1664.0,
+                                         "window":  "Greenshot.exe/WindowsForms10.Window.8.app.0.c4edf4_r8_ad1",
+                                         "editor_mb":  49.8,
+                                         "after_mb":  49.1,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  3,
+                                         "ms":  1624.1,
+                                         "window":  "Greenshot.exe/WindowsForms10.Window.8.app.0.c4edf4_r8_ad1",
+                                         "editor_mb":  49.7,
+                                         "after_mb":  49.0,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  4,
+                                         "ms":  1649.3,
+                                         "window":  "Greenshot.exe/WindowsForms10.Window.8.app.0.c4edf4_r8_ad1",
+                                         "editor_mb":  50.0,
+                                         "after_mb":  49.3,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  5,
+                                         "ms":  1626.3,
+                                         "window":  "Greenshot.exe/WindowsForms10.Window.8.app.0.c4edf4_r8_ad1",
+                                         "editor_mb":  50.1,
+                                         "after_mb":  49.3,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  6,
+                                         "ms":  1681.5,
+                                         "window":  "Greenshot.exe/WindowsForms10.Window.8.app.0.c4edf4_r8_ad1",
+                                         "editor_mb":  50.1,
+                                         "after_mb":  49.3,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  7,
+                                         "ms":  1659.7,
+                                         "window":  "Greenshot.exe/WindowsForms10.Window.8.app.0.c4edf4_r8_ad1",
+                                         "editor_mb":  50.3,
+                                         "after_mb":  49.6,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  8,
+                                         "ms":  1641.8,
+                                         "window":  "Greenshot.exe/WindowsForms10.Window.8.app.0.c4edf4_r8_ad1",
+                                         "editor_mb":  50.4,
+                                         "after_mb":  49.6,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  9,
+                                         "ms":  1631.8,
+                                         "window":  "Greenshot.exe/WindowsForms10.Window.8.app.0.c4edf4_r8_ad1",
+                                         "editor_mb":  50.4,
+                                         "after_mb":  49.6,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  10,
+                                         "ms":  1693.4,
+                                         "window":  "Greenshot.exe/WindowsForms10.Window.8.app.0.c4edf4_r8_ad1",
+                                         "editor_mb":  50.4,
+                                         "after_mb":  49.6,
+                                         "closed":  true
+                                     }
+                                 ]
+                    }
+                ]
+}

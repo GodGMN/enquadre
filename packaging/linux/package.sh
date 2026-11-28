@@ -33,7 +33,7 @@ trap 'rm -r "$temp"' EXIT
 
 # Stage: the binary, its license, and the desktop entry, icon and AppStream data under share/.
 stage=$temp/$name
-install -Dm755 "$root/target/release/Enquadre" "$stage/Enquadre"
+install -Dm755 "$root/target/dist/Enquadre" "$stage/Enquadre"
 install -Dm644 "$root/LICENSE" "$stage/LICENSE"
 install -Dm644 "$root/packaging/linux/$app_id.desktop" "$stage/share/applications/$app_id.desktop"
 install -Dm644 "$root/packaging/linux/$app_id.metainfo.xml" "$stage/share/metainfo/$app_id.metainfo.xml"

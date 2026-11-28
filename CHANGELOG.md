@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### 0.1.1
+
+- Smaller downloads on every platform: the Windows installer is now 2.5 MB.
+- Windows on Arm builds: a native Arm64 installer and portable zip.
+- A GitHub button in the editor's header opens the project page.
+
 ### 0.1.0 (first release)
 
 - Capture a region or the window under the pointer from a tray shortcut on Windows, macOS, X11 and Wayland, with a magnifier and pixel-exact keyboard nudging.

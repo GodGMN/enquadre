@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds Enquadre.app and enquadre-<version>-macos-<arch>.dmg for one architecture, signing and
 # notarizing when credentials are present. Used by the release workflow; runs on any Mac with
-# Xcode, after `cargo build --release --target <aarch64|x86_64>-apple-darwin`.
+# Xcode, after `cargo build --profile dist --target <aarch64|x86_64>-apple-darwin`.
 #
 #   packaging/macos/bundle.sh <version> <arm64|x64>
 #
@@ -20,7 +20,7 @@ out=$root/dist/macos
 app=$out/Enquadre.app
 rm -rf "$out" && mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 
-cp "$root/target/$target/release/Enquadre" "$app/Contents/MacOS/Enquadre"
+cp "$root/target/$target/dist/Enquadre" "$app/Contents/MacOS/Enquadre"
 cp "$root/LICENSE" "$app/Contents/Resources/LICENSE"
 sed "s/VERSION/$version/g" "$root/packaging/macos/Info.plist" > "$app/Contents/Info.plist"
 

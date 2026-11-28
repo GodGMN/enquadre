@@ -1,7 +1,7 @@
 # Tests and builds Enquadre for every push to main and every pull request. Pushing a `v*` tag
 # whose version matches Cargo.toml also packages every platform and publishes a GitHub release:
 #
-#   windows x64     enquadre-<v>-windows-x64-Setup.exe, enquadre-<v>-windows-x64-portable.zip
+#   windows         enquadre-<v>-windows-{x64,arm64}-Setup.exe, enquadre-<v>-windows-{x64,arm64}-portable.zip
 #   macos           enquadre-<v>-macos-arm64.dmg, enquadre-<v>-macos-x64.dmg
 #   linux           enquadre-<v>-linux-{amd64,arm64}.{AppImage,flatpak,tar.gz}
 #   all             enquadre-<v>-source.tar.gz, SHA256SUMS.txt, Scoop and Homebrew manifests
@@ -51,7 +51,18 @@ jobs:
 
   windows:
     needs: version
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            arch: x64
+          # Native Arm64 for Snapdragon PCs, built on GitHub's Windows on Arm runner.
+          - runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
       VERSION: ${{ needs.version.outputs.version }}
@@ -59,27 +70,27 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-      - run: rustup toolchain install stable --profile minimal
+      - run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo test --profile windows-release --locked
-      - run: cargo build --profile windows-release --locked --target x86_64-pc-windows-msvc
+      - run: cargo test --profile dist --locked
+      - run: cargo build --profile dist --locked --target ${{ matrix.target }}
       - name: Installer and portable zip
         shell: pwsh
         run: |
-          $prefix = "enquadre-$env:VERSION-windows-x64"
-          $exe = (Resolve-Path target/x86_64-pc-windows-msvc/windows-release/Enquadre.exe).Path
+          $prefix = "enquadre-$env:VERSION-windows-${{ matrix.arch }}"
+          $exe = (Resolve-Path target/${{ matrix.target }}/dist/Enquadre.exe).Path
           New-Item -ItemType Directory dist, portable | Out-Null
           Copy-Item $exe portable/
           Copy-Item LICENSE portable/LICENSE.txt
           Compress-Archive portable/* "dist/$prefix-portable.zip"
           if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) { choco install nsis -y --no-progress }
           $env:PATH += ";${env:ProgramFiles(x86)}\NSIS"
-          makensis -V3 "-DVERSION=$env:VERSION" "-DEXE=$exe" "-DLICENSE=$((Resolve-Path LICENSE).Path)" `
+          makensis -V3 "-DVERSION=$env:VERSION" "-DARCH=${{ matrix.arch }}" "-DEXE=$exe" "-DLICENSE=$((Resolve-Path LICENSE).Path)" `
             "-DICON=$((Resolve-Path assets/logo/enquadre.ico).Path)" "-DOUTPUT=$PWD\dist\$prefix-Setup.exe" `
             packaging/windows/installer.nsi
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: release-windows
+          name: release-windows-${{ matrix.arch }}
           path: dist/*
           if-no-files-found: error
 
@@ -105,8 +116,8 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo test --release --locked
-      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - run: cargo test --profile dist --locked
+      - run: cargo build --profile dist --locked --target ${{ matrix.target }}
       - name: Bundle, sign and notarize
         # Only release tags sign and notarize; other builds stay ad-hoc signed and fast.
         env:
@@ -165,8 +176,8 @@ jobs:
           cp -r "$src" "$RUNNER_TEMP/xattr-0.2.3"
           sed -i 's/::libc::ENOATTR;/::libc::ENODATA;/' "$RUNNER_TEMP/xattr-0.2.3/src/sys/mod.rs"
           echo "XATTR=--config patch.crates-io.xattr.path=\"$RUNNER_TEMP/xattr-0.2.3\"" >> "$GITHUB_ENV"
-      - run: cargo test --release $XATTR
-      - run: cargo build --release $XATTR
+      - run: cargo test --profile dist $XATTR
+      - run: cargo build --profile dist $XATTR
       - run: packaging/linux/package.sh "$VERSION" ${{ matrix.arch }}
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -199,6 +210,7 @@ jobs:
           (cd dist && sha256sum -- * > SHA256SUMS.txt)
           sum() { awk -v f="$1" '$2 == f { print $1 }' dist/SHA256SUMS.txt; }
           sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHA256_WINDOWS_X64@/$(sum "enquadre-$VERSION-windows-x64-portable.zip")/" \
+            -e "s/@SHA256_WINDOWS_ARM64@/$(sum "enquadre-$VERSION-windows-arm64-portable.zip")/" \
             packaging/scoop/enquadre.json.template > dist/enquadre.json
           sed -e "s/@VERSION@/$VERSION/g" \
             -e "s/@SHA256_MACOS_ARM64@/$(sum "enquadre-$VERSION-macos-arm64.dmg")/" \

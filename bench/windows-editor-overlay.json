@@ -1,0 +1,116 @@
+{
+    "machine":  {
+                    "os":  "Microsoft Windows 10 Pro 10.0.19045.0",
+                    "cpu":  "AMD Ryzen 5 5600X 6-Core Processor",
+                    "gpu":  "NVIDIA GeForce GTX 1660 SUPER",
+                    "date":  "2026-11-28"
+                },
+    "results":  [
+                    {
+                        "tool":  "Flameshot",
+                        "version":  "15.0.0",
+                        "disk_mb":  95,
+                        "idle_mb":  6.2,
+                        "first_ms":  null,
+                        "median_ms":  {
+
+                                      },
+                        "editor_mb":  {
+
+                                      },
+                        "after_close_mb":  {
+
+                                           },
+                        "misses":  6,
+                        "runs":  [
+                                     {
+                                         "idle_mb":  6.2
+                                     },
+                                     {
+                                         "run":  0,
+                                         "miss":  "no capture screen"
+                                     },
+                                     {
+                                         "run":  1,
+                                         "miss":  "no capture screen"
+                                     },
+                                     {
+                                         "run":  2,
+                                         "miss":  "no capture screen"
+                                     },
+                                     {
+                                         "run":  3,
+                                         "miss":  "no capture screen"
+                                     },
+                                     {
+                                         "run":  4,
+                                         "miss":  "no capture screen"
+                                     },
+                                     {
+                                         "run":  5,
+                                         "miss":  "no capture screen"
+                                     }
+                                 ]
+                    },
+                    {
+                        "tool":  "Lightshot",
+                        "version":  "1, 0, 0, 1",
+                        "disk_mb":  4.1,
+                        "idle_mb":  6.4,
+                        "first_ms":  null,
+                        "median_ms":  {
+
+                                      },
+                        "editor_mb":  31.5,
+                        "after_close_mb":  6.8,
+                        "misses":  0,
+                        "runs":  [
+                                     {
+                                         "idle_mb":  6.4
+                                     },
+                                     {
+                                         "run":  0,
+                                         "window":  "/",
+                                         "editor_mb":  31.5,
+                                         "after_mb":  6.8,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  1,
+                                         "window":  "/",
+                                         "editor_mb":  31.5,
+                                         "after_mb":  6.8,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  2,
+                                         "window":  "/",
+                                         "editor_mb":  31.5,
+                                         "after_mb":  6.8,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  3,
+                                         "window":  "/",
+                                         "editor_mb":  31.5,
+                                         "after_mb":  6.8,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  4,
+                                         "window":  "/",
+                                         "editor_mb":  31.6,
+                                         "after_mb":  6.9,
+                                         "closed":  true
+                                     },
+                                     {
+                                         "run":  5,
+                                         "window":  "/",
+                                         "editor_mb":  31.6,
+                                         "after_mb":  6.9,
+                                         "closed":  true
+                                     }
+                                 ]
+                    }
+                ]
+}
