@@ -82,8 +82,8 @@
 @media (hover: hover) and (pointer: fine) { .bench-all th button:hover { color: var(--ink); } }
 
 /* the landing's link to /benchmarks/ under the race */
-.bench-more { margin-top: var(--s-5); }
-.bench-more a { color: var(--accent); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: color-mix(in oklab, var(--accent) 40%, transparent); }
+.bench-more { margin-top: var(--s-3); }
+.bench-more a { display: inline-block; padding-block: 12px; color: var(--accent); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: color-mix(in oklab, var(--accent) 40%, transparent); }
 .bench-more a:hover { text-decoration-color: currentColor; }
 
 

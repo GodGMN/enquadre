@@ -45,7 +45,6 @@
   --display-tracking-xl: -0.045em;
 }
 </style>
-<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
 <script src="/assets/backgrounds/backgrounds.js"></script>
 <style>
   :focus-visible { outline-color: var(--accent); }
@@ -54,6 +53,8 @@
   /* a data page, not a stack of screens: each section is as tall as its content */
   main > section.section { height: auto; min-height: 0; padding-bottom: var(--s-8); }
   main > section.section + section.section { padding-top: 0; }
+  footer.closing { height: auto; min-height: 0; padding-block: var(--s-8) var(--s-5); }
+  footer.closing > .wrap { grid-template-rows: auto; }
 </style>
 </head>
 <body>

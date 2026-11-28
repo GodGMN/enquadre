@@ -46,7 +46,6 @@
   --display-tracking-xl: -0.045em;
 }
 </style>
-<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
 <script src="assets/backgrounds/backgrounds.js"></script>
 <!-- page CSS: only what sits inside the hero's visual (enquadre's own capture screen, drawn as live HTML) -->
 <style>
@@ -80,6 +79,19 @@
     transform: translateY(-50%); overflow: hidden; border-radius: 10px;
     background: radial-gradient(60% 120% at 50% 50%, #3b1b2a 0%, #2a1520 60%, #1d1317 100%);
     box-shadow: 0 16px 48px rgb(0 0 0 / .45), inset 0 0 0 1px rgb(255 255 255 / .06); }
+  /* Every section after the hero is as tall as its content, with the same space between them. The kit
+     sizes each to a whole screen, which left a screen's worth of empty ground under short content. */
+  main > section.section:not(.hero), footer.closing { height: auto; min-height: 0; padding-block: clamp(80px, 9.7vw, 140px) 0; }
+  footer.closing { padding-bottom: var(--s-5); }
+  footer.closing > .wrap { grid-template-rows: auto auto; row-gap: clamp(80px, 9.7vw, 140px); }
+  /* the hero already ends on its own foot space, so the first section after it takes less */
+  main > .hero + section.section { padding-top: clamp(56px, 5.3vw, 76px); }
+  /* a phone: the hero is as tall as its words and the demo, the stage as tall as the drawn screen */
+  @media (max-width: 639px) {
+    main > .hero.hero--demo { height: auto; min-height: 0; }
+    main > .hero--demo > .wrap, main > .hero--demo > .wrap > .hero-text { height: auto; }
+    .hero--demo .hero__stage { flex: none; min-height: 0; }
+  }
   /* the downloads in the closing screen */
   .downloads { margin-top: var(--s-6); }
   .downloads .rows__links { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); }
@@ -110,7 +122,8 @@
 </header>
 
 <main id="top">
-  <section class="hero hero--product hero--demo" data-enter aria-labelledby="hero-h">
+  <!-- No entrance: the page is there on the first frame, as the capture screen is; the demo is the motion. -->
+  <section class="hero hero--product hero--demo" aria-labelledby="hero-h">
     <div class="wrap"><div class="hero-text">
       <div class="hero__head">
         <div>
@@ -179,7 +192,7 @@
   </section>
 </main>
 
-<footer class="footer closing g2" id="download" aria-labelledby="close-h">
+<footer class="footer closing" id="download" aria-labelledby="close-h">
   <div class="wrap">
     <div class="closing__cta">
       <div class="section-head">
@@ -225,7 +238,9 @@
     const fit = () => {
       const width = stage.clientWidth, height = stage.clientHeight;
       const phone = width < 600;
-      const k = phone ? Math.min(width / 760, (height - 24) / 420) : Math.min(1.25, (width - 64) / 1000, (height - 48) / 420);
+      const k = phone ? width / 760 : Math.min(1.25, (width - 64) / 1000, (height - 48) / 420);
+      // on a phone the stage is sized from the screen, not the other way round
+      stage.style.height = phone ? `${Math.round(420 * k)}px` : '';
       stage.style.setProperty('--k', k);
       stage.style.setProperty('--x', `${(width - 1000 * k) / 2}px`);
     };
