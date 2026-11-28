@@ -20,3 +20,5 @@
 /docs-site/next-env.d.ts
 /docs-site/tsconfig.tsbuildinfo
 /dist/
+/docs-site/.taste-skill/
+/docs-site/shots/
