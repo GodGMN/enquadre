@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### 0.1.2
+
+- Change the capture shortcut right in the settings window. The separate dialog is gone.
+- Paste an image or drop an image file into the editor to add it as a layer you can move and resize.
+- After a few uses, the editor asks once for a star on GitHub. Any answer is final.
+
 ### 0.1.1
 
 - Smaller downloads on every platform. The Windows installer went from 4.3 MB to 2.5 MB.
