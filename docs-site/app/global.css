@@ -5,41 +5,45 @@
 @source '../node_modules/fumadocs-ui/dist/**/*.js';
 
 :root {
-  /* Accent: the enquadre burgundy (#a43459) on light, the app's pink accent (#e07a95) on dark. */
+  /*
+   * Palette: the app's own tokens (src/chrome.rs, src/editor_ui.rs) spread over three surface
+   * steps, so the page, the sidebar and cards, and code blocks read as layers instead of one
+   * flat color. Neither theme uses pure black or pure white for a surface.
+   * Accent: the burgundy #a43459 on light, the app's pink #e07a95 on dark.
+   */
   color-scheme: light;
 
-  --color-fd-background: #ffffff;
-  --color-fd-foreground: #111111;
+  --color-fd-background: #faf9fa;
+  --color-fd-foreground: #18181b;
   --color-fd-card: #ffffff;
   --color-fd-popover: #ffffff;
-  --color-fd-muted: #f5f5f5;
-  --color-fd-muted-foreground: #555555;
-  --color-fd-border: #e5e5e5;
-  --color-fd-accent: #fbecf1;
-  --color-fd-accent-foreground: #a43459;
+  --color-fd-muted: #f2f0f2;
+  --color-fd-muted-foreground: #5c5c66;
+  --color-fd-border: #e4e1e5;
+  --color-fd-accent: #f6e7ec;
+  --color-fd-accent-foreground: #8d264a;
   --color-fd-primary: #a43459;
   --color-fd-primary-foreground: #ffffff;
   --color-fd-ring: #a43459;
-  --color-fd-secondary: #f5f5f5;
+  --color-fd-secondary: #f2f0f2;
 }
 
 .dark {
-  /* The app's own tokens (src/chrome.rs, src/editor_ui.rs): panel, text, quiet text, hairline, accent. */
   color-scheme: dark;
 
-  --color-fd-background: #111113;
+  --color-fd-background: #131315;
   --color-fd-foreground: #fafafa;
-  --color-fd-card: #171719;
-  --color-fd-popover: #171719;
-  --color-fd-muted: #171719;
+  --color-fd-card: #19191c;
+  --color-fd-popover: #1d1d20;
+  --color-fd-muted: #1f1f23;
   --color-fd-muted-foreground: #ababb4;
   --color-fd-border: #2a2a2e;
   --color-fd-accent: #3a1a26;
   --color-fd-accent-foreground: #fafafa;
   --color-fd-primary: #e07a95;
-  --color-fd-primary-foreground: #111113;
+  --color-fd-primary-foreground: #131315;
   --color-fd-ring: #e07a95;
-  --color-fd-secondary: #171719;
+  --color-fd-secondary: #1f1f23;
 }
 
 ::selection {
@@ -63,12 +67,8 @@
 }
 
 #nd-sidebar {
-  background-color: #ffffff;
-  border-color: transparent;
-}
-
-.dark #nd-sidebar {
-  background-color: #111113;
+  background-color: var(--color-fd-card);
+  border-color: var(--color-fd-border);
 }
 
 /* The app's primary button: burgundy with white text in both themes, lighter on hover. */
