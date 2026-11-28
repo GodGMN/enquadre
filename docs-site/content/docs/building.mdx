@@ -3,7 +3,7 @@ title: Building
 description: Build Enquadre from source and preview the editor on Linux.
 ---
 
-Enquadre is one Rust crate. Install Rust with rustup, then:
+Enquadre is one Rust crate. Install Rust with rustup, then run:
 
 ```sh
 git clone https://github.com/Microck/enquadre.git
@@ -14,7 +14,7 @@ cargo test --release
 
 ## Windows
 
-Use the x64 MSVC toolchain and the Windows SDK. GPUI's dependencies are large, so point `CARGO_TARGET_DIR` at a drive with room. The build links the C runtime statically.
+Use the x64 MSVC toolchain and the Windows SDK. The GPUI dependencies are large, so set `CARGO_TARGET_DIR` to a drive with free space. The build links the C runtime statically.
 
 ```powershell
 $env:CARGO_TARGET_DIR = 'D:\enquadre-build'
@@ -23,11 +23,16 @@ cargo build --release --locked --target x86_64-pc-windows-msvc
 
 ## macOS
 
-Xcode's command line tools are enough. After `cargo build --release --target aarch64-apple-darwin` (or `x86_64-apple-darwin`), `packaging/macos/bundle.sh <version> <arm64|x64>` builds `Enquadre.app` and its disk image, and signs and notarizes them when the release secrets are present.
+The Xcode command line tools are enough.
+
+1. Build the binary with `cargo build --release --target aarch64-apple-darwin`. For Intel, use `x86_64-apple-darwin`.
+2. Run `packaging/macos/bundle.sh <version> arm64`, or `x64` for Intel. The script builds `Enquadre.app` and its disk image.
+
+When the signing variables are set, `bundle.sh` signs the app with the Developer ID certificate and notarizes the disk image. Without them, the script signs the app ad hoc. The variables are `MACOS_CERTIFICATE`, `MACOS_CERTIFICATE_PASSWORD`, `APPLE_API_KEY`, `APPLE_API_KEY_ID`, and `APPLE_API_ISSUER`.
 
 ## Linux
 
-Install the libraries GPUI and the tray need (Debian and Ubuntu names):
+Install the libraries that GPUI and the tray need. These are the Debian and Ubuntu package names:
 
 ```sh
 sudo apt-get install libxkbcommon-x11-dev libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev \
@@ -35,7 +40,7 @@ sudo apt-get install libxkbcommon-x11-dev libxcb1-dev libxcb-randr0-dev libxcb-s
   libfreetype-dev libvulkan-dev libxdo-dev libssl-dev clang
 ```
 
-GPUI 0.2.2 pulls `xattr 0.2.3`, which reads `libc::ENOATTR`; current `libc` no longer defines it on Linux, where it always equaled `ENODATA`. Patch a copy and point Cargo at it:
+GPUI 0.2.2 depends on `xattr 0.2.3`, which reads `libc::ENOATTR`. Current `libc` does not define `ENOATTR` on Linux, where it equals `ENODATA`. Patch a copy of `xattr` and point Cargo at the copy:
 
 ```sh
 cargo fetch
@@ -44,16 +49,36 @@ sed -i 's/::libc::ENOATTR;/::libc::ENODATA;/' /tmp/xattr-0.2.3/src/sys/mod.rs
 cargo build --release --config 'patch.crates-io.xattr.path="/tmp/xattr-0.2.3"'
 ```
 
-This is also why Enquadre isn't on crates.io yet: `cargo install` can't apply the patch.
+Because `cargo install` cannot apply this patch, Enquadre is not published on crates.io.
 
 ## Preview the editor on Linux
 
-`scripts/linux-preview.sh <input.png> <screenshot.png> [steps...]` builds `Enquadre --preview`, opens the image under Xvfb with Mesa's software Vulkan, runs optional xdotool steps (for example `"key 1"` or `"mousemove 100 300 mousedown 1 mousemove 300 420 mouseup 1"`, in window coordinates), and saves a screenshot. A `"shot <file.png>"` step saves an intermediate state. The script lists the packages it needs.
+`scripts/linux-preview.sh <input.png> <screenshot.png> [steps...]` opens the editor on an image and saves a screenshot of the window. The script does these things:
+
+1. It builds `Enquadre --preview`.
+2. It opens the image under Xvfb with the Mesa software Vulkan driver.
+3. It runs each optional xdotool step, such as `"key 1"` or `"mousemove 100 300 mousedown 1 mousemove 300 420 mouseup 1"`. Coordinates are in window pixels.
+4. It saves the screenshot.
+
+A `"shot <file.png>"` step saves the window at that point. The script lists the packages it needs.
 
 ## Timing
 
-`ENQUADRE_TRACE=1` prints timestamps to stderr when a shortcut arrives, the desktop is captured, and the capture screen is shown and painted.
+With `ENQUADRE_TRACE=1` set, Enquadre prints timestamps to stderr at four points: the shortcut arrives, the desktop capture finishes, the capture screen appears, and the capture screen paints.
 
 ## Releases
 
-Set the version in `Cargo.toml`, add it to `CHANGELOG.md` and the AppStream file in `packaging/linux/`, then push a matching `v<version>` tag. `.github/workflows/release.yml` refuses a tag that doesn't match `Cargo.toml`. It tests and builds every platform, packages the Windows installer and portable zip (NSIS, `packaging/windows/`), the macOS disk images, and the Linux AppImage, Flatpak and tarball (`packaging/linux/package.sh`), writes `SHA256SUMS.txt` and the Scoop and Homebrew manifests, and publishes a GitHub release.
+To publish a release:
+
+1. Set the version in `Cargo.toml`.
+2. Add the version to `CHANGELOG.md` and to the AppStream file in `packaging/linux/`.
+3. Push a tag named `v<version>`.
+
+The release workflow, `.github/workflows/release.yml`, rejects a tag that does not match `Cargo.toml`. For a matching tag, the workflow does these things:
+
+- It tests and builds Enquadre on every platform.
+- It packages the Windows installer and portable zip with NSIS from `packaging/windows/`.
+- It signs, notarizes, and packages the macOS disk images.
+- It packages the Linux AppImage, Flatpak, and tarball with `packaging/linux/package.sh`.
+- It writes `SHA256SUMS.txt`, the Scoop manifest, and the Homebrew cask.
+- It publishes a GitHub release with every file.

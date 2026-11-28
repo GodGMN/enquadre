@@ -3,8 +3,9 @@ title: enquadre
 description: A lightweight screenshot tool for Windows, macOS and Linux.
 ---
 
-Enquadre lives in your tray (the menu bar on macOS). Press a key, drag across a region or click a window, then copy it, save it, or open it in the editor to mark it up.
-It runs offline. The tray idles at about 9 MB on Windows, and the capture screen opens in under 100 ms.
+Enquadre lives in your tray, which is the menu bar on macOS. Press the shortcut and drag across a region or click a window. Then copy the capture, save it, or open it in the editor to mark it up.
+
+Enquadre runs offline. The tray idles at about 9 MB on Windows, and the capture screen opens in under 100 ms.
 
 <Cards>
   <Card title="Install" href="/docs/install/">Download the build for your system and set your shortcut.</Card>
@@ -15,5 +16,8 @@ It runs offline. The tray idles at about 9 MB on Windows, and the capture screen
 
 ## How it is built
 
-The tray process is plain native code with no UI framework loaded. The editor and the settings window are [GPUI](https://www.gpui.rs) processes started from the same executable, and they exit when you close them.
-On Windows the editor starts in the background as a capture begins, so **Edit** opens at once; Copy, Save and Escape discard it unused. On macOS and Linux the capture screen runs in that process too.
+The tray process is plain native code with no UI framework loaded. This keeps the tray small while it waits for the shortcut.
+
+The editor and the settings window are [GPUI](https://www.gpui.rs) processes that the tray starts from the same executable. Each process exits when you close its window.
+
+On Windows, the tray starts an editor process in the background when a capture begins, so **Edit** opens at once. **Copy**, **Save**, and **Escape** close that editor process unused. On macOS and Linux, the capture screen runs in the GPUI process as well.

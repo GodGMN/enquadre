@@ -3,7 +3,7 @@ title: Install
 description: Download Enquadre for Windows, macOS or Linux and pick your capture shortcut.
 ---
 
-Download the package for your system from [GitHub Releases](https://github.com/Microck/enquadre/releases/latest) and check it against the release's `SHA256SUMS.txt`.
+Download the package for your system from [GitHub Releases](https://github.com/Microck/enquadre/releases/latest). To check the download, compare its hash with the release's `SHA256SUMS.txt`.
 
 | Platform | Packages | Default shortcut |
 | --- | --- | --- |
@@ -12,28 +12,49 @@ Download the package for your system from [GitHub Releases](https://github.com/M
 | macOS 12 or later, Intel | `enquadre-<version>-macos-x64.dmg` | **Cmd+Shift+1** |
 | Linux, amd64 and arm64 | `enquadre-<version>-linux-<arch>.AppImage`, `.flatpak` or `.tar.gz` | **Super+Shift+S** |
 
-The version is in every file name, in the Windows file properties, in the macOS bundle, and at the bottom of the settings window. On macOS and Linux, `Enquadre --version` prints it.
+Every file name contains the version. The version also appears in the Windows file properties, in the macOS app bundle, and at the bottom of the settings window. On macOS and Linux, `Enquadre --version` prints the version.
 
 ## Windows
 
-Run the installer, which needs no admin rights and installs to `%LOCALAPPDATA%\Programs\Enquadre` with a Start menu entry and an uninstaller. Or extract the portable zip anywhere and run `Enquadre.exe`. Both keep settings in `%LOCALAPPDATA%\Enquadre`, and uninstalling keeps them.
-The executable is not code-signed yet, so SmartScreen may ask you to confirm the first launch.
+To install Enquadre, run `-Setup.exe`. The installer needs no admin rights. It installs to `%LOCALAPPDATA%\Programs\Enquadre` and adds a Start menu entry and an uninstaller.
 
-**Ctrl+PrtSc** is the default because Windows 11 gives the bare Print Screen key to the Snipping Tool. To use Print Screen on its own, turn off **Use the Print screen key to open screen capture** in **Settings > Accessibility > Keyboard**, then choose it in Enquadre's **Change shortcut...**.
+To run Enquadre without installing it, extract the portable zip to any folder and run `Enquadre.exe`.
+
+The installed copy and the portable copy both keep settings in `%LOCALAPPDATA%\Enquadre`. The uninstaller does not delete your settings.
+
+The Windows executable has no code signature, so SmartScreen can ask you to confirm the first launch.
+
+The default shortcut is **Ctrl+PrtSc** because Windows 11 gives the Print Screen key alone to the Snipping Tool. To use Print Screen alone:
+
+1. In Windows, open **Settings > Accessibility > Keyboard**.
+2. Turn off **Use the Print screen key to open screen capture**.
+3. In the Enquadre tray menu, choose **Change shortcut...** and press Print Screen.
 
 ## macOS
 
-Download the disk image for your Mac (arm64 for Apple silicon, x64 for Intel), open it and drag Enquadre to Applications.
-The first capture asks for **Screen Recording** permission. Until you allow it, captures show only your wallpaper. The welcome window has an **Allow...** button that opens the prompt.
+1. Download the disk image for your Mac: `arm64` for Apple silicon or `x64` for Intel.
+2. Open the disk image and drag Enquadre to Applications.
+3. Start Enquadre. In the welcome window, click **Allow...** to grant **Screen Recording** permission.
+
+Without Screen Recording permission, captures show only your wallpaper.
 
 ## Linux
 
-Make the AppImage executable and run it, install the Flatpak with `flatpak install --user ./enquadre-<version>-linux-<arch>.flatpak` and start it with `flatpak run dev.micr.enquadre`, or extract the tarball and run `Enquadre`. Packages are built on Ubuntu 24.04 (glibc 2.39). See [Linux](/docs/linux/) for the tray host, Wayland shortcuts and OCR.
+Choose one package:
+
+- **AppImage**: make the file executable, then run it.
+- **Flatpak**: install it with `flatpak install --user ./enquadre-<version>-linux-<arch>.flatpak`, then start it with `flatpak run dev.micr.enquadre`.
+- **Tarball**: extract it, then run `Enquadre`.
+
+The packages need glibc 2.39 or later, which matches Ubuntu 24.04. For the tray host, Wayland shortcuts, and OCR, see [Linux](/docs/linux/).
 
 ## First launch
 
-The first launch opens a small welcome window. Click the key caps and press a new combination to change the capture shortcut, and leave **Start at login** on so Enquadre is there after a restart. Every change saves at once.
+The first launch opens a small welcome window. Every change in the welcome window saves at once.
+
+- To change the capture shortcut, click the key caps and press a new combination.
+- To start Enquadre after a restart, leave **Start at login** on.
 
 ## Package managers
 
-Templates for Scoop and Homebrew live in [`packaging/`](https://github.com/Microck/enquadre/tree/main/packaging) and are filled in for each release.
+Each release includes a Scoop manifest (`enquadre.json`) and a Homebrew cask (`enquadre.rb`). The templates for both are in [`packaging/`](https://github.com/Microck/enquadre/tree/main/packaging).

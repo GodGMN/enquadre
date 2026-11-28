@@ -1,23 +1,29 @@
 ---
 title: Quick actions and delay
-description: Copy or save the moment you let go of the mouse, and capture menus with a countdown.
+description: Copy or save the moment you release the mouse button, and capture menus with a countdown.
 ---
 
 ## Quick copy and quick save
 
-**Quick copy** and **Quick save** in Settings act on the selection as soon as you let go of the mouse, with no Copy, Save or Edit bar. Quick save writes a timestamped PNG to your save folder without a dialog, and never overwrites an earlier file: a second capture in the same second becomes `name (2).png`.
+**Quick copy** and **Quick save** in Settings act on the selection as soon as you release the mouse button. The capture screen shows no **Copy**, **Save**, or **Edit** bar.
 
-Each one is **Off**, on the **Main shortcut**, or on a shortcut of its **Own**:
+Quick save writes a PNG with a timestamp in its name to your save folder, without a dialog. Quick save never overwrites a file. A second capture in the same second gets the name `<name> (2).png`.
 
-- **Main shortcut**: every capture copies or saves right away. With both on the main shortcut, it copies and saves.
-- **Own shortcut**: the main shortcut keeps the bar, and a second key does the quick action. The default is the main shortcut plus a modifier it doesn't use, so **Ctrl+PrtSc** gives **Ctrl+Shift+PrtSc**. Click the key caps to choose another.
+Each quick action has three modes:
 
-On Wayland, bind `--capture --copy` and `--capture --save` in your desktop's keyboard settings instead.
+| Mode | Behavior |
+| --- | --- |
+| **Off** | The quick action is not used. |
+| **Main shortcut** | Every capture copies or saves at once. If both quick actions use the main shortcut, every capture copies and saves. |
+| **Own** | The main shortcut keeps the bar, and a second shortcut does the quick action. The default second shortcut adds an unused modifier to the main shortcut, so **Ctrl+PrtSc** gives **Ctrl+Shift+PrtSc**. To choose another, click the key caps. |
+
+On Wayland, bind `--capture --copy` and `--capture --save` in your desktop's keyboard settings.
 
 ## Delay
 
-**Delay before capture** in Settings waits 1 to 10 seconds after every shortcut press, counting down by the pointer, so you can open a menu or hover a button first.
-**Delayed capture** in the tray menu does the same once, for 3, 5 or 10 seconds.
+**Delay before capture** in Settings waits 1 to 10 seconds after every shortcut press. A countdown appears next to the pointer. Use the delay to open a menu or hover over a button before the capture.
+
+**Delayed capture** in the tray menu waits once, for 3, 5, or 10 seconds.
 
 ## Show last saved file
 

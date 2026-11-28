@@ -12,12 +12,17 @@ Choose **Settings...** in the tray menu. Every change saves at once.
 | Saving | JPEG quality and the folder the save dialog opens in |
 | After capture | The command to run after every copy or save |
 
-**Include cursor** draws the pointer into captures on Windows, X11 and wlroots Wayland compositors.
-**Start with Windows** (or **Start at login**) adds Enquadre to your user's startup programs without admin rights. If you move the executable, turn it on again from the new place.
+**Include cursor** draws the pointer into captures on Windows, X11, and wlroots Wayland compositors.
+
+**Start with Windows**, named **Start at login** on macOS and Linux, adds Enquadre to the startup programs of your user account. The setting needs no admin rights. If you move the executable, turn the setting off and on again from the new location.
 
 ## Change shortcut
 
-On Windows, **Change shortcut...** opens a small dialog. Press the keys you want: it shows them as key caps and says right away if Windows or another app already owns that combination. **Enter** or **Save** applies it, **Esc** or **Cancel** keeps the current one, and **Reset to default** goes back to **Ctrl+PrtSc**.
+On Windows, **Change shortcut...** opens a small dialog. Press the keys you want. The dialog shows them as key caps and tells you at once if Windows or another app already uses that combination.
+
+- To apply the new shortcut, press **Enter** or click **Save**.
+- To keep the current shortcut, press **Esc** or click **Cancel**.
+- To go back to **Ctrl+PrtSc**, click **Reset to default**.
 
 ## The settings file
 
@@ -29,4 +34,4 @@ Settings are plain `name value` lines in `settings.txt`:
 | macOS | `~/Library/Application Support/Enquadre` |
 | Linux | `~/.config/Enquadre` |
 
-**Open settings file** in the settings window opens it in your editor. Set `ENQUADRE_SETTINGS_DIR` to use another folder.
+**Open settings file** in the settings window opens `settings.txt` in your text editor. To keep settings in another folder, set the `ENQUADRE_SETTINGS_DIR` environment variable to that folder.

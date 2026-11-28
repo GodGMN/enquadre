@@ -11,7 +11,7 @@ const features = [
   {
     title: 'Copy without the bar',
     href: '/docs/quick-actions/',
-    description: 'Quick copy and quick save act the moment you let go of the mouse, on your main shortcut or a key of their own.',
+    description: 'Quick copy and quick save act the moment you release the mouse button, on the main shortcut or on a shortcut of their own.',
   },
   {
     title: 'Mark it up',
@@ -40,7 +40,7 @@ export default function Home() {
         <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
           <a
             href="https://github.com/Microck/enquadre/releases/latest"
-            className="rounded-lg bg-fd-primary px-4 py-2 font-medium text-fd-primary-foreground"
+            className="button-primary rounded-lg px-4 py-2 font-medium"
           >
             Download
           </a>

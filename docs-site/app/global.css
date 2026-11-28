@@ -5,7 +5,7 @@
 @source '../node_modules/fumadocs-ui/dist/**/*.js';
 
 :root {
-  /* Accent: the enquadre burgundy (#a43459) on light, its lighter pink (#e07a95, the app's accent) on dark. */
+  /* Accent: the enquadre burgundy (#a43459) on light, the app's pink accent (#e07a95) on dark. */
   color-scheme: light;
 
   --color-fd-background: #ffffff;
@@ -24,21 +24,22 @@
 }
 
 .dark {
+  /* The app's own tokens (src/chrome.rs, src/editor_ui.rs): panel, text, quiet text, hairline, accent. */
   color-scheme: dark;
 
-  --color-fd-background: #000000;
-  --color-fd-foreground: #ffffff;
-  --color-fd-card: #000000;
-  --color-fd-popover: #0a0a0a;
-  --color-fd-muted: #0a0a0a;
-  --color-fd-muted-foreground: #a3a3a3;
-  --color-fd-border: #262626;
+  --color-fd-background: #111113;
+  --color-fd-foreground: #fafafa;
+  --color-fd-card: #171719;
+  --color-fd-popover: #171719;
+  --color-fd-muted: #171719;
+  --color-fd-muted-foreground: #ababb4;
+  --color-fd-border: #2a2a2e;
   --color-fd-accent: #3a1a26;
-  --color-fd-accent-foreground: #ffffff;
+  --color-fd-accent-foreground: #fafafa;
   --color-fd-primary: #e07a95;
-  --color-fd-primary-foreground: #202023;
+  --color-fd-primary-foreground: #111113;
   --color-fd-ring: #e07a95;
-  --color-fd-secondary: #0a0a0a;
+  --color-fd-secondary: #171719;
 }
 
 ::selection {
@@ -67,7 +68,23 @@
 }
 
 .dark #nd-sidebar {
-  background-color: #000000;
+  background-color: #111113;
+}
+
+/* The app's primary button: burgundy with white text in both themes, lighter on hover. */
+.button-primary {
+  background-image: linear-gradient(#a43459, #8d264a);
+  color: #ffffff;
+}
+
+.button-primary:hover {
+  background-image: none;
+  background-color: #b43e64;
+}
+
+.button-primary:active {
+  background-image: none;
+  background-color: #7d2142;
 }
 
 @layer utilities {
