@@ -14,11 +14,11 @@ cargo test --release
 
 ## Windows
 
-Use the x64 MSVC toolchain and the Windows SDK. The GPUI dependencies are large, so set `CARGO_TARGET_DIR` to a drive with free space. The build links the C runtime statically.
+Use the x64 MSVC toolchain and the Windows SDK. The GPUI dependencies are large, so set `CARGO_TARGET_DIR` to a drive with free space. The build links the C runtime statically. The installer and portable ZIP use the `windows-release` profile.
 
 ```powershell
 $env:CARGO_TARGET_DIR = 'D:\enquadre-build'
-cargo build --release --locked --target x86_64-pc-windows-msvc
+cargo build --profile windows-release --locked --target x86_64-pc-windows-msvc
 ```
 
 ## macOS

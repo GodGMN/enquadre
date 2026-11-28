@@ -78,3 +78,16 @@ opt-level = 1
 
 [profile.release.package.enquadre]
 strip = "symbols"
+
+[profile.windows-release]
+inherits = "release"
+# Whole-program optimization removes unused codec code and duplicate embedded fonts.
+lto = "fat"
+# One codegen unit per crate reduced the compressed Windows installer.
+codegen-units = 1
+# Dependencies account for most of the executable.
+opt-level = "z"
+
+[profile.windows-release.package.enquadre]
+# Keep the capture and editor code faster while fitting the installer size target.
+opt-level = "s"

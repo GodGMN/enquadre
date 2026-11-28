@@ -21,11 +21,31 @@ pub(super) struct Overlay {
     pub(super) quick: settings::QuickActions,
 }
 
+/// Dim two BGRA pixels at a time because size-optimized builds do not vectorize the byte loop.
+/// The BI_RGB blit ignores alpha, so all eight channels can use the same scale.
+fn dim_desktop(original: &[u8]) -> Vec<u8> {
+    // Four 16-bit lanes hold the products without carrying into neighboring channels.
+    const LOW_BYTES: u64 = 0x00ff_00ff_00ff_00ff;
+    fn scale(lanes: u64) -> u64 {
+        let products = lanes * 230;
+        // For these products, (x + 1 + (x >> 8)) >> 8 is exactly x / 255.
+        ((products + 0x0001_0001_0001_0001 + ((products >> 8) & LOW_BYTES)) >> 8) & LOW_BYTES
+    }
+
+    let (pairs, last_pixel) = original.as_chunks::<8>();
+    let mut blocks = Vec::with_capacity(original.len().div_ceil(8));
+    blocks.extend(pairs.iter().map(|pair| {
+        let word = u64::from_ne_bytes(*pair);
+        (scale(word & LOW_BYTES) | (scale((word >> 8) & LOW_BYTES) << 8)).to_ne_bytes()
+    }));
+    let mut dimmed = blocks.into_flattened();
+    dimmed.extend(last_pixel.iter().map(|&c| (u16::from(c) * 230 / 255) as u8));
+    dimmed
+}
+
 impl Overlay {
     pub(super) fn new(desktop: RECT, original: Vec<u8>, targets: Vec<RECT>, last: Option<RECT>, slop: i32) -> Self {
-        // The BI_RGB blit ignores byte four. Treating every byte alike lets LLVM vectorize
-        // the dim pass without first copying a whole virtual desktop.
-        let dimmed = original.iter().map(|&c| (u16::from(c) * 230 / 255) as u8).collect();
+        let dimmed = dim_desktop(&original);
         let size = (desktop.right - desktop.left, desktop.bottom - desktop.top);
         Self {
             trace_first_paint: std::cell::Cell::new(crate::tracing()),
@@ -639,4 +659,14 @@ pub(super) fn overlay_key(hwnd: HWND, key: u32) {
     if let Some((response, before)) = event {
         respond(hwnd, response, before);
     }
+}
+
+#[test]
+fn desktop_dimming_matches_each_channel_including_the_last_pixel() {
+    let mut pixels: Vec<_> = (0..=u8::MAX)
+        .flat_map(|c| [c, 255 - c, 0, c, 255, c, 255 - c, 255])
+        .collect();
+    pixels.extend_from_slice(&[17, 51, 128, 255]);
+    let expected: Vec<_> = pixels.iter().map(|&c| (u16::from(c) * 230 / 255) as u8).collect();
+    assert_eq!(dim_desktop(&pixels), expected);
 }
