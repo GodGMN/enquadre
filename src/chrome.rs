@@ -68,10 +68,9 @@ const ICONS: [(&str, &str); 3] = [
     ("pen.svg", include_str!("../assets/icons/pen.svg")),
 ];
 
-// The editor's tokens (editor_ui.rs): text, secondary text, quiet labels and the accent.
+// The editor's tokens (editor_ui.rs): text, secondary text and the accent.
 const TEXT: &str = "#fafafa";
 const SUBTLE: &str = "#ababb4";
-const QUIET: &str = "#9696a0";
 const ACCENT: &str = "#e07a95";
 /// Keyboard focus: a neutral ring that reads on the panel and on the burgundy primary button.
 const FOCUS_RING: &str = "#fafafa99";
@@ -264,115 +263,6 @@ pub fn countdown(scale: f32, seconds: u8) -> Sprite {
     sprite(&panel(w, h, 12., &body), w, h, scale, SHADOW)
 }
 
-/// The capture-shortcut dialog, in logical pixels.
-pub const DIALOG: (f32, f32) = (420., 212.);
-
-/// Dialog buttons as (x, y, w, h): Reset to default, Cancel, Save.
-pub fn dialog_buttons() -> [(f32, f32, f32, f32); 3] {
-    let (w, h) = DIALOG;
-    let y = h - 24. - 32.;
-    let save = label_width("Save", FONT).ceil() + 32.;
-    let cancel = label_width("Cancel", FONT).ceil() + 32.;
-    let reset = label_width("Reset to default", FONT).ceil() + 24.;
-    [
-        (16., y, reset, 32.),
-        (w - 24. - save - 8. - cancel, y, cancel, 32.),
-        (w - 24. - save, y, save, 32.),
-    ]
-}
-
-/// What the dialog shows: the keys as caps, whether they are new (pressed here) or the current
-/// shortcut, an inline problem if any, and button hover/focus.
-pub struct DialogState<'a> {
-    pub keys: &'a [String],
-    pub pending: bool,
-    pub problem: Option<&'a str>,
-    pub hot: Option<usize>,
-    pub focus: Option<usize>,
-    pub pressed: Option<usize>,
-    pub can_save: bool,
-}
-
-/// The capture-shortcut dialog: title, the keys as caps, a status line and Reset/Cancel/Save.
-pub fn shortcut_dialog(scale: f32, state: &DialogState) -> Sprite {
-    let (w, h) = DIALOG;
-    let mut body = format!(
-        r##"<rect width="{w}" height="{h}" fill="#171719"/>
-<text x="24" y="38" font-family="Inter" font-weight="500" font-size="16" fill="{TEXT}">Capture shortcut</text>
-<text x="24" y="60" font-family="Inter" font-size="13" fill="{SUBTLE}">Press the keys you want to use.</text>"##
-    );
-    // Key caps: new keys are lit in the accent, the current shortcut stays quiet.
-    let (fill, stroke, ink) = if state.pending {
-        ("#3a1a26", ACCENT, TEXT)
-    } else {
-        ("#2a2a2e", "#80808a33", SUBTLE)
-    };
-    let mut x = 24.;
-    for (i, key) in state.keys.iter().enumerate() {
-        if i > 0 {
-            body += &format!(r##"<text x="{}" y="102" font-family="Inter" font-size="14" fill="{QUIET}">+</text>"##, x + 1.);
-            x += 16.;
-        }
-        let cap = (label_width(key, 14.).ceil() + 20.).max(32.);
-        body += &format!(
-            r##"<rect x="{x}" y="78" width="{cap}" height="32" rx="7" fill="{fill}" stroke="{stroke}"/>
-<rect x="{x}" y="106" width="{cap}" height="4" rx="2" fill="#00000040"/>
-<text x="{}" y="99" text-anchor="middle" font-family="Inter" font-weight="500" font-size="14" fill="{ink}">{}</text>"##,
-            x + cap / 2.,
-            escape(key)
-        );
-        x += cap + 6.;
-    }
-    let (status, color) = match (state.problem, state.pending) {
-        (Some(problem), _) => (problem.to_owned(), "#ff8a8a"),
-        (None, true) => ("Enter saves  ·  Esc cancels".to_owned(), SUBTLE),
-        (None, false) => ("Current shortcut  ·  Esc closes".to_owned(), QUIET),
-    };
-    body += &format!(
-        r#"<text x="24" y="134" font-family="Inter" font-size="12" fill="{color}">{}</text>"#,
-        escape(&status)
-    );
-    for (i, (bx, by, bw, bh)) in dialog_buttons().into_iter().enumerate() {
-        let label = ["Reset to default", "Cancel", "Save"][i];
-        let primary = i == 2;
-        let enabled = !primary || state.can_save;
-        let pressed = state.pressed == Some(i) && enabled;
-        let hot = state.hot == Some(i) && enabled;
-        // Disabled Save gets its own quiet colors rather than a faded copy of the enabled one.
-        let fill = match (primary, enabled, pressed, hot) {
-            (true, false, ..) => "#3a2a30",
-            (true, true, true, _) => PRIMARY_PRESSED,
-            (true, true, false, true) => PRIMARY_HOVER,
-            (true, true, false, false) => "url(#primary)",
-            (false, _, true, _) => GHOST_PRESSED,
-            (false, _, false, true) => GHOST_HOVER,
-            (false, ..) => "none",
-        };
-        let ink = match (i, enabled) {
-            (_, false) => QUIET,
-            (0, true) => SUBTLE,
-            _ => TEXT,
-        };
-        body += &format!(
-            r##"<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" rx="8" fill="{fill}" stroke="{}"/>
-<text x="{}" y="{}" text-anchor="middle" font-family="Inter" font-weight="500" font-size="{FONT}" fill="{ink}">{label}</text>"##,
-            if primary || i == 1 { "#80808a33" } else { "none" },
-            bx + bw / 2.,
-            by + bh / 2. + 5.,
-        );
-        if state.focus == Some(i) {
-            body += &focus_ring(bx, by, bw, bh);
-        }
-    }
-    // The gradient lives in `panel`'s defs; this dialog has no panel, so define it here.
-    let defs = r##"<defs><linearGradient id="primary" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a43459"/><stop offset="1" stop-color="#8d264a"/></linearGradient></defs>"##;
-    sprite(&format!("{defs}{body}"), w, h, scale, 0.)
-}
-
-fn escape(text: &str) -> String {
-    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
-}
-
 /// JetBrains Mono advances are 0.6 em for every glyph.
 fn mono_width(text: &str, size: f32) -> f32 {
     (text.chars().count() as f32 * 0.6 * size).ceil()
@@ -507,23 +397,6 @@ mod tests {
             unpremultiply(&sprite).save(format!("{dir}/bar.png")).unwrap();
             unpremultiply(&bar(1.5, Buttons::IconOnly, None, Some(0), None)).save(format!("{dir}/bar-icons.png")).unwrap();
             unpremultiply(&badge(1.5, "934 × 583")).save(format!("{dir}/badge.png")).unwrap();
-            let keys = ["Ctrl".to_owned(), "Shift".to_owned(), "S".to_owned()];
-            for (name, pending, problem) in [
-                ("dialog-current", false, None),
-                ("dialog-new", true, None),
-                ("dialog-taken", true, Some("Ctrl+Shift+S is taken by Windows or another app.")),
-            ] {
-                let state = DialogState {
-                    keys: if pending { &keys } else { &keys[2..] },
-                    pending,
-                    problem,
-                    hot: None,
-                    focus: None,
-                    pressed: None,
-                    can_save: pending && problem.is_none(),
-                };
-                unpremultiply(&shortcut_dialog(1.5, &state)).save(format!("{dir}/{name}.png")).unwrap();
-            }
         }
     }
 }

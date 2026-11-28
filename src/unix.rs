@@ -9,8 +9,9 @@
 //! - `--select`: the capture screen (`select_ui`), fed a `Selection` on stdin. Edit turns it
 //!   into the editor in the same process.
 //! - `--editor` / `<image>` / `--open`: the editor on a handoff, a file, or a file chosen in a
-//!   dialog. `--shortcut`: the shortcut dialog.
-//! Children report copies, regions and shortcuts on stdout (`protocol::Report`) when the tray
+//!   dialog. `--settings` / `--welcome`: the settings and first-launch windows, which save
+//!   shortcuts to the settings file; the tray releases its shortcuts while they are open.
+//! Children report copies, regions and saves on stdout (`protocol::Report`) when the tray
 //! started them (`ENQUADRE_TRAY` is set); a standalone editor uses GPUI's clipboard directly.
 
 use crate::{
@@ -40,7 +41,6 @@ pub enum Launch {
     Select,
     Editor,
     Open,
-    Shortcut,
     File(PathBuf),
 }
 
@@ -100,7 +100,6 @@ pub fn run(launch: Launch) {
             }
             Err(error) => eprintln!("Could not open {}: {error}", path.display()),
         },
-        Launch::Shortcut => select_ui::run_shortcut_dialog(),
     }
 }
 
@@ -347,8 +346,8 @@ fn spawn_with_delay(args: &[&str], delay: Option<u8>) -> Option<Child> {
         .ok()
 }
 
-/// Reads a child's reports until it exits: copies go to the clipboard, regions are remembered
-/// for `monitor`, and shortcuts are registered.
+/// Reads a child's reports until it exits: copies go to the clipboard and regions are remembered
+/// for `monitor`. When the child `edits_shortcuts`, its exit registers the saved shortcuts.
 fn listen(mut child: Child, monitor: Option<String>, edits_shortcuts: bool) -> std::thread::JoinHandle<()> {
     let id = child.id();
     let stdout = child.stdout.take();
@@ -367,11 +366,6 @@ fn listen(mut child: Child, monitor: Option<String>, edits_shortcuts: bool) -> s
                     Report::Region(rect) => {
                         if let Some(name) = &monitor {
                             state().lock().unwrap().last.insert(name.clone(), rect);
-                        }
-                    }
-                    Report::Shortcut(accelerator) => {
-                        if edits_shortcuts {
-                            let _ = settings::update(|saved| saved.hotkey = Some(accelerator));
                         }
                     }
                 }
@@ -677,10 +671,6 @@ fn open_image() {
     }
 }
 
-fn change_shortcut() {
-    open_shortcut_editor("--shortcut");
-}
-
 fn open_shortcut_editor(arg: &str) {
     suspend_shortcuts();
     match spawn(&[arg]) {
@@ -819,7 +809,6 @@ enum Item {
     Magnifier,
     IconOnly,
     Login,
-    Shortcut,
     Settings,
     /// Show last saved file.
     Reveal,
@@ -847,7 +836,6 @@ fn activate(item: Item) {
             let _ = settings::update(|saved| saved.icon_only = !saved.icon_only);
         }
         Item::Login => toggle_login(),
-        Item::Shortcut => change_shortcut(),
         // The tray refreshes its checkmarks when the window closes (see `listen`).
         Item::Settings => open_shortcut_editor("--settings"),
         Item::Quit => std::process::exit(0),
@@ -881,7 +869,7 @@ fn register_shortcuts(state: &mut State, saved: settings::Settings) {
     if state.hotkey.is_none() {
         let main = saved.hotkey.clone().unwrap_or_else(|| DEFAULT_HOTKEY.to_owned());
         if register_main(state, &main).is_err() {
-            notify(&format!("The capture shortcut {} is taken now. Choose another from the tray menu.", crate::settings_ui::hotkey_label(&main)));
+            notify(&format!("The capture shortcut {} is taken now. Choose another in Settings.", crate::settings_ui::hotkey_label(&main)));
         }
     }
     let Some(manager) = state.hotkeys.as_ref() else { return };
@@ -928,13 +916,16 @@ fn start_tray() -> Option<std::fs::File> {
     let lock = single_instance()?;
     state().lock().unwrap().tray = true;
     let saved = settings::load().hotkey.unwrap_or_else(|| DEFAULT_HOTKEY.to_owned());
-    if set_hotkey(&saved).is_err() && set_hotkey(DEFAULT_HOTKEY).is_err() {
-        eprintln!("The capture shortcut is taken; choose another from the tray menu.");
-    }
+    // Wayland has no global shortcuts, so there nothing can be taken.
+    let global = state().lock().unwrap().hotkeys.is_some();
+    let taken = global && set_hotkey(&saved).is_err() && set_hotkey(DEFAULT_HOTKEY).is_err();
     register_shortcuts(&mut state().lock().unwrap(), settings::load());
     // First launch: the welcome window sets the shortcut; its exit (`listen`) registers it.
     if !settings::load().onboarded {
         open_shortcut_editor("--welcome");
+    } else if taken {
+        eprintln!("The capture shortcut is taken. Choose another in Settings.");
+        open_shortcut_editor("--settings");
     }
     Some(lock)
 }
@@ -1036,7 +1027,6 @@ mod tray {
                 check("Icon-only buttons", saved.icon_only, Item::IconOnly),
                 check("Include cursor", saved.cursor, Item::Cursor),
                 check("Start at login", starts_at_login(), Item::Login),
-                item("Change shortcut...".into(), Item::Shortcut),
                 item("Settings...".into(), Item::Settings),
                 MenuItem::Separator,
                 item("Quit".into(), Item::Quit),
@@ -1143,7 +1133,6 @@ mod tray {
         let magnifier = CheckMenuItem::new("Magnifier", true, settings::load().magnifier, None);
         let icon_only = CheckMenuItem::new("Icon-Only Buttons", true, settings::load().icon_only, None);
         let login = CheckMenuItem::new("Start at Login", true, starts_at_login(), None);
-        let shortcut = MenuItem::new("Change Shortcut…", true, None);
         let settings_file = MenuItem::new("Settings…", true, None);
         let quit = MenuItem::new("Quit Enquadre", true, None);
         let _ = menu.append_items(&[
@@ -1158,7 +1147,6 @@ mod tray {
             &icon_only,
             &cursor,
             &login,
-            &shortcut,
             &settings_file,
             &PredefinedMenuItem::separator(),
             &quit,
@@ -1176,7 +1164,6 @@ mod tray {
             (magnifier.id().clone(), Item::Magnifier),
             (icon_only.id().clone(), Item::IconOnly),
             (login.id().clone(), Item::Login),
-            (shortcut.id().clone(), Item::Shortcut),
             (settings_file.id().clone(), Item::Settings),
             (quit.id().clone(), Item::Quit),
         ];

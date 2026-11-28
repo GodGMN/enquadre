@@ -1,4 +1,5 @@
-//! The capture shortcut: registering it, naming it, and the dialog that changes it.
+//! The capture shortcuts: registering and naming them. The settings and welcome windows change
+//! them; the tray releases them while one of those is open (`begin_shortcut_edit`).
 
 use super::*;
 
@@ -81,7 +82,7 @@ pub(super) fn end_shortcut_edit() {
     let key = settings::load().shortcut.unwrap_or(DEFAULT_KEY);
     // `register` also registers the quick shortcuts, which derive from the main one.
     if !register(key) {
-        notify(&format!("The capture shortcut {} is taken. Choose another from the tray menu.", shortcut_name(key)));
+        notify(&format!("The capture shortcut {} is taken. Choose another in Settings.", shortcut_name(key)));
     }
 }
 
@@ -98,8 +99,8 @@ pub(super) fn register(key: (u32, u32)) -> bool {
     true
 }
 
-/// The keys of a shortcut as shown on key caps: modifiers in Windows' usual order, then the key.
-pub(super) fn shortcut_parts((mods, key): (u32, u32)) -> Vec<String> {
+/// A shortcut as the tray menu shows it: modifiers in Windows' usual order, then the key.
+pub(super) fn shortcut_name((mods, key): (u32, u32)) -> String {
     let mut parts: Vec<String> = [
         (MOD_CONTROL, "Ctrl"),
         (MOD_ALT, "Alt"),
@@ -127,180 +128,52 @@ pub(super) fn shortcut_parts((mods, key): (u32, u32)) -> Vec<String> {
     } else {
         format!("Key {key}")
     });
-    parts
+    parts.join("+")
 }
 
-pub(super) fn shortcut_name(shortcut: (u32, u32)) -> String {
-    shortcut_parts(shortcut).join("+")
+thread_local! {
+    /// The window procedure `forward_print_screen` replaced, and where it sends Print Screen.
+    static PRINT_SCREEN: RefCell<Option<(isize, async_channel::Sender<gpui::Keystroke>)>> = const { RefCell::new(None) };
 }
 
-pub(super) fn choose_shortcut(previous: HWND) {
-    if !idle() {
-        return;
-    }
-    APP.with(|app| {
-        let mut app = app.borrow_mut();
-        app.shortcut_initial = app.shortcut
-            .unwrap_or_else(|| settings::load().shortcut.unwrap_or(DEFAULT_KEY));
-        app.draft = None;
-        app.problem = None;
-        app.hot = None;
-    });
-    let mut p = POINT::default();
-    unsafe {
-        GetCursorPos(&mut p);
-    }
-    let hwnd = unsafe {
-        window(
-            SHORTCUT,
-            w!("Capture shortcut"),
-            WS_POPUP,
-            WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
-            centered(
-                p,
-                dip_at(p, chrome::DIALOG.0 as i32),
-                dip_at(p, chrome::DIALOG.1 as i32),
-            ),
-        )
-    };
-    if hwnd.is_null() {
-        return;
-    }
-    begin_shortcut_edit();
-    unsafe {
-        // Rounded corners on Windows 11; ignored on Windows 10.
-        let round = DWMWCP_ROUND;
-        DwmSetWindowAttribute(
-            hwnd,
-            DWMWA_WINDOW_CORNER_PREFERENCE as u32,
-            (&round as *const DWM_WINDOW_CORNER_PREFERENCE).cast(),
-            size_of::<DWM_WINDOW_CORNER_PREFERENCE>() as u32,
-        );
-    }
-    show(hwnd, previous);
+/// GPUI drops keys it has no name for, and Print Screen is one; Windows also sends it only as
+/// a key-up. So the settings and welcome windows, whose shortcut fields must be able to record
+/// it, call this once on their only window: it subclasses the window and dispatches each Print
+/// Screen key-up, with the modifiers held, as a "printscreen" key-down that
+/// `settings_ui::accelerator` understands.
+pub(crate) fn forward_print_screen(window: &gpui::Window, cx: &gpui::App) {
+    let (sender, receiver) = async_channel::unbounded();
+    let hwnd = editor_hwnd(window);
+    let previous = unsafe { SetWindowLongPtrW(hwnd, GWLP_WNDPROC, print_screen_procedure as *const () as isize) };
+    PRINT_SCREEN.with(|slot| *slot.borrow_mut() = Some((previous, sender)));
+    window
+        .spawn(cx, async move |cx| {
+            while let Ok(keystroke) = receiver.recv().await {
+                let _ = cx.update(|window, cx| window.dispatch_keystroke(keystroke, cx));
+            }
+        })
+        .detach();
 }
 
-pub(super) fn close_shortcut(hwnd: HWND) {
-    close(hwnd, true);
-    end_shortcut_edit();
-}
-
-/// Why `combo` can't be the capture shortcut, if it can't.
-fn shortcut_problem(hwnd: HWND, (mods, key): (u32, u32)) -> Option<String> {
-    let typing = (0x30..=0x5a).contains(&key)
-        || [VK_TAB, VK_RETURN, VK_SPACE, VK_BACK].contains(&(key as u16));
-    if mods == 0 && typing {
-        return Some("Add Ctrl, Alt, Shift or Win: that key is needed for typing.".to_owned());
-    }
-    // Try it under a spare id: registration is the only way to know whether Windows or another
-    // app already owns the combination.
-    unsafe {
-        if RegisterHotKey(hwnd, 99, mods | MOD_NOREPEAT, key) == 0 {
-            return Some(format!(
-                "{} is taken by Windows or another app.",
-                shortcut_name((mods, key))
-            ));
-        }
-        UnregisterHotKey(hwnd, 99);
-    }
-    None
-}
-
-pub(super) fn set_draft(hwnd: HWND, combo: (u32, u32)) {
-    let problem = shortcut_problem(hwnd, combo);
-    APP.with(|app| {
-        let mut app = app.borrow_mut();
-        app.draft = Some(combo);
-        app.problem = problem;
-    });
-    repaint(hwnd);
-}
-
-/// A key pressed in the shortcut dialog: Enter saves, Tab and Space work the buttons, and any
-/// other combination becomes the draft shortcut.
-pub(super) fn shortcut_key(hwnd: HWND, key: u32) {
-    if [VK_SHIFT, VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN].contains(&(key as u16)) {
-        return;
-    }
-    let modifiers = [
-        (VK_SHIFT, MOD_SHIFT),
-        (VK_CONTROL, MOD_CONTROL),
-        (VK_MENU, MOD_ALT),
-        (VK_LWIN, MOD_WIN),
-        (VK_RWIN, MOD_WIN),
-    ]
-    .into_iter()
-    .fold(0, |mods, (vk, flag)| mods | if held(vk) { flag } else { 0 });
-    if modifiers == 0 {
-        let focus = APP.with(|app| app.borrow().focus);
-        match key as u16 {
-            VK_RETURN => return dialog_action(hwnd, focus.unwrap_or(2)),
-            VK_TAB => return cycle_focus(hwnd, 3),
-            VK_SPACE if focus.is_some() => return dialog_action(hwnd, focus.unwrap_or(2)),
-            _ => {}
-        }
-    }
-    set_draft(hwnd, (modifiers, key));
-}
-
-/// Reset (0), Cancel (1) or Save (2).
-pub(super) fn dialog_action(hwnd: HWND, id: usize) {
-    match id {
-        0 => set_draft(hwnd, DEFAULT_KEY),
-        1 => close_shortcut(hwnd),
-        _ => {
-            let (draft, problem) = APP.with(|app| {
-                let app = app.borrow();
-                (app.draft, app.problem.clone())
-            });
-            let Some(draft) = draft.filter(|_| problem.is_none()) else {
-                return;
+unsafe extern "system" fn print_screen_procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    let previous = PRINT_SCREEN.with(|slot| {
+        let slot = slot.borrow();
+        let (previous, sender) = slot.as_ref().expect("set before the window procedure is replaced");
+        if matches!(msg, WM_KEYUP | WM_SYSKEYUP) && wp == VK_SNAPSHOT as usize {
+            let modifiers = gpui::Modifiers {
+                control: held(VK_CONTROL),
+                alt: held(VK_MENU),
+                shift: held(VK_SHIFT),
+                platform: held(VK_LWIN) || held(VK_RWIN),
+                function: false,
             };
-            if let Some(problem) = shortcut_problem(hwnd, draft) {
-                APP.with(|app| app.borrow_mut().problem = Some(problem));
-                repaint(hwnd);
-                return;
-            }
-            if let Err(error) = settings::update(|saved| saved.shortcut = Some(draft)) {
-                alert(
-                    hwnd,
-                    &format!("Could not save the shortcut. {error}"),
-                );
-                return;
-            }
-            close_shortcut(hwnd);
+            // An empty key_char: with none, GPUI would make the key's name the typed text, and
+            // the settings window's command field would insert "printscreen".
+            let key_char = Some(String::new());
+            let _ = sender.try_send(gpui::Keystroke { modifiers, key: "printscreen".into(), key_char });
         }
-    }
-}
-
-/// Mouse over the shortcut dialog's buttons.
-pub(super) fn dialog_pointer(hwnd: HWND, phase: u32, p: Point) {
-    let scale = dpi_scale(hwnd);
-    let hit = chrome::dialog_buttons().iter().position(|&(x, y, w, h)| {
-        contains(
-            rect(
-                (x * scale) as i32,
-                (y * scale) as i32,
-                (w * scale) as i32,
-                (h * scale) as i32,
-            ),
-            p,
-        )
+        *previous
     });
-    let clicked = APP.with(|app| {
-        let mut app = app.borrow_mut();
-        app.hot = hit;
-        match phase {
-            WM_LBUTTONDOWN => {
-                app.pressed = hit;
-                None
-            }
-            WM_LBUTTONUP => app.pressed.take().filter(|&id| Some(id) == hit),
-            _ => None,
-        }
-    });
-    repaint(hwnd);
-    if let Some(id) = clicked {
-        dialog_action(hwnd, id);
-    }
+    // WNDPROC is an optional function pointer, the same size as the isize GWLP_WNDPROC returned.
+    unsafe { CallWindowProcW(std::mem::transmute::<isize, WNDPROC>(previous), hwnd, msg, wp, lp) }
 }

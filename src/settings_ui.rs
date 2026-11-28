@@ -2,9 +2,9 @@
 //! editor. Every change is written to the settings file at once, so there is no Save button and
 //! nothing to lose; the tray and the next capture read the file when they need a value.
 //!
-//! The main shortcut and Start at login stay in the tray menu: they talk to the platform (hotkey
-//! registration, the Run key, LaunchAgents) rather than to the settings file. The quick-copy
-//! shortcut is saved here as plain keys; the tray registers it when this window closes.
+//! The tray releases every shortcut while this window is open, so any of them can be pressed
+//! here, and registers the saved ones when it closes. Start at login stays in the tray menu: it
+//! talks to the platform (the Run key, LaunchAgents) rather than to the settings file.
 
 use crate::editor_ui::{
     BG, EDGE, FOCUS, HOVER, MONO_FONT, PRESSED, QUIET, RAISED, SUBTLE, TEXT, UI_FONT, icon_svg,
@@ -12,15 +12,16 @@ use crate::editor_ui::{
 use crate::settings::{self, Quick, Settings, Trigger};
 use gpui::prelude::*;
 use gpui::{
-    AnimationExt, App, Bounds, ClipboardEntry, Context, FocusHandle, FontWeight, KeyDownEvent, SharedString, Window,
-    div, px, rgb, rgba, size,
+    AnimationExt, App, Bounds, ClipboardEntry, Context, Entity, FocusHandle, FontWeight, KeyDownEvent, SharedString,
+    Window, div, px, rgb, rgba, size,
 };
 
 const WIDTH: f32 = 440.;
-const HEIGHT: f32 = 740.;
+const HEIGHT: f32 = 790.;
 
 pub struct SettingsView {
     saved: Settings,
+    capture_shortcut: Entity<CaptureShortcut>,
     /// The after-capture command being typed; written to the file on every change.
     command: String,
     command_focus: FocusHandle,
@@ -142,8 +143,6 @@ impl SettingsView {
         };
         #[cfg(target_os = "linux")]
         if crate::wayland::is_session() {
-            let command = crate::desktop_capture_command(trigger);
-            let flag = if trigger == Trigger::Save { "--save" } else { "--copy" };
             return div()
                 .child(Self::row(label).child(self.segments(
                     if quick == Quick::Own { Quick::Off } else { quick },
@@ -151,17 +150,7 @@ impl SettingsView {
                     move |this, value, _, cx| this.change(|s| set(s, value), cx),
                     cx,
                 )))
-                .child(
-                    div().flex().items_center().justify_between().px(px(10.))
-                        .child(div().text_size(px(12.)).text_color(rgb(QUIET))
-                            .child(format!("Bind --capture {flag} in your desktop settings.")))
-                        .when_some(command, |row, command| row.child(
-                            Self::small_button(ids[3]).text_size(px(12.)).child("Copy command")
-                                .on_click(move |_, _, cx| {
-                                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(command.clone()));
-                                }),
-                        )),
-                );
+                .child(Self::command_hint(trigger, ids[3]));
         }
         let waiting = focus.is_focused(window);
         let keys: SharedString = if waiting {
@@ -227,6 +216,41 @@ impl SettingsView {
                             .child(keys),
                     ),
                 )
+            })
+    }
+
+    /// The capture shortcut: the field the welcome window uses too, or on Wayland, where apps
+    /// get no global shortcuts, the command to bind in the desktop's settings.
+    fn capture_row(&self) -> gpui::AnyElement {
+        #[cfg(target_os = "linux")]
+        if crate::wayland::is_session() {
+            return div()
+                .child(Self::row("Capture shortcut"))
+                .child(Self::command_hint(Trigger::Main, "capture-command"))
+                .into_any_element();
+        }
+        div().px(px(10.)).child(self.capture_shortcut.clone()).into_any_element()
+    }
+
+    /// Wayland: binding this installation's command for `trigger` in the desktop's settings
+    /// stands in for a global shortcut. A hint, and a button that copies the command.
+    #[cfg(target_os = "linux")]
+    fn command_hint(trigger: Trigger, id: &'static str) -> gpui::Div {
+        let flags = match trigger {
+            Trigger::Main => "--capture",
+            Trigger::Copy => "--capture --copy",
+            Trigger::Save => "--capture --save",
+        };
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .px(px(10.))
+            .child(div().text_size(px(12.)).text_color(rgb(QUIET)).child(format!("Bind {flags} in your desktop settings.")))
+            .when_some(crate::desktop_capture_command(trigger), |row, command| {
+                row.child(Self::small_button(id).text_size(px(12.)).child("Copy command").on_click(move |_, _, cx| {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(command.clone()));
+                }))
             })
     }
 
@@ -350,6 +374,7 @@ impl Render for SettingsView {
 
         let delay = s.delay;
         let shortcuts = Self::section("Shortcut")
+            .child(self.capture_row())
             .child(
                 Self::row("Delay before capture").child(
                     div()
@@ -519,12 +544,25 @@ pub fn run() {
             is_resizable: false,
             ..Default::default()
         };
-        let _ = cx.open_window(options, |_, cx| {
+        let _ = cx.open_window(options, |window, cx| {
+            #[cfg(windows)]
+            crate::win::forward_print_screen(window, cx);
+            #[cfg(not(windows))]
+            let _ = window;
             cx.new(|cx| {
                 let saved = settings::load();
+                // The capture shortcut saves itself; reload after each change so the quick
+                // shortcuts are checked against, and derived from, the new one.
+                let capture_shortcut = cx.new(CaptureShortcut::new);
+                cx.observe(&capture_shortcut, |this: &mut SettingsView, _, cx| {
+                    this.saved = settings::load();
+                    cx.notify();
+                })
+                .detach();
                 SettingsView {
                     command: saved.after.clone().unwrap_or_default(),
                     saved,
+                    capture_shortcut,
                     command_focus: cx.focus_handle(),
                     command_problem: None,
                     copy_keys: cx.focus_handle(),
@@ -538,6 +576,178 @@ pub fn run() {
         });
         cx.activate(true);
     });
+}
+
+// ---- capture shortcut ---------------------------------------------------------------------------
+
+/// The capture-shortcut field the settings and welcome windows share: the saved shortcut as key
+/// caps. Clicking them records, and the first full combination pressed is checked and saved at
+/// once, like the quick-shortcut fields; Enter or a click elsewhere stops recording, Escape
+/// cancels it. Both windows run while the tray has released its keys, so the current shortcut
+/// can be pressed too, and the tray registers the saved one when the window closes.
+pub struct CaptureShortcut {
+    keys: FocusHandle,
+    problem: Option<String>,
+}
+
+impl CaptureShortcut {
+    pub fn new(cx: &mut Context<Self>) -> Self {
+        CaptureShortcut { keys: cx.focus_handle(), problem: None }
+    }
+
+    fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let stroke = &event.keystroke;
+        cx.stop_propagation();
+        match stroke.key.as_str() {
+            // Nothing waits to be saved: a combination is saved as soon as it is pressed.
+            "escape" | "enter" if !stroke.modifiers.modified() => {
+                self.problem = None;
+                window.blur();
+            }
+            "shift" | "control" | "alt" | "platform" | "function" => return,
+            _ => self.save(accelerator(stroke), window),
+        }
+        cx.notify();
+    }
+
+    fn save(&mut self, keys: Result<String, String>, window: &mut Window) {
+        match keys.and_then(|keys| save_main_shortcut(&keys)) {
+            Ok(()) => {
+                self.problem = None;
+                window.blur();
+            }
+            Err(problem) => self.problem = Some(problem),
+        }
+    }
+}
+
+impl Render for CaptureShortcut {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let waiting = self.keys.is_focused(window);
+        let main = main_accelerator(&settings::load());
+        let keys: Vec<SharedString> = if waiting {
+            vec!["Press keys…".into()]
+        } else {
+            main.as_deref()
+                .map(|keys| hotkey_label(keys).split('+').map(|k| SharedString::from(k.to_owned())).collect())
+                .unwrap_or_default()
+        };
+        let mut caps = div()
+            .id("capture-keys")
+            .track_focus(&self.keys)
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .cursor_pointer()
+            .rounded(px(8.))
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.problem = None;
+                this.keys.focus(window);
+                cx.notify();
+            }))
+            .on_mouse_down_out(cx.listener(|this, _, window, cx| {
+                if this.keys.is_focused(window) {
+                    this.problem = None;
+                    window.blur();
+                    cx.notify();
+                }
+            }))
+            .on_key_down(cx.listener(Self::key));
+        for (i, key) in keys.into_iter().enumerate() {
+            if i > 0 {
+                caps = caps.child(div().text_size(px(12.)).text_color(rgb(QUIET)).child("+"));
+            }
+            caps = caps.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .h(px(30.))
+                    .min_w(px(32.))
+                    .px(px(10.))
+                    .justify_center()
+                    .rounded(px(7.))
+                    .border_1()
+                    .border_color(if waiting { rgb(crate::editor_ui::ACCENT).into() } else { rgba(EDGE) })
+                    .bg(rgb(if waiting { 0x3a1a26 } else { RAISED }))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_size(px(13.))
+                    .child(key),
+            );
+        }
+        // The way back to the default, offered once the shortcut is another. It sits on the
+        // line below, with any problem, because the welcome window has no room beside the caps.
+        let reset = main_accelerator(&Settings::default())
+            .filter(|default| !waiting && !main.as_deref().is_some_and(|main| same_accelerator(main, default)));
+        div()
+            .flex()
+            .flex_col()
+            .child(div().flex().items_center().justify_between().min_h(px(40.)).child("Capture shortcut").child(caps))
+            .when(self.problem.is_some() || reset.is_some(), |column| {
+                column.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(8.))
+                        .pb(px(4.))
+                        .text_size(px(12.))
+                        .child(div().text_color(rgb(0xff8a8a)).children(self.problem.clone()))
+                        .children(reset.map(|default| {
+                            div()
+                                .id("capture-reset")
+                                .flex_none()
+                                .px(px(6.))
+                                .py(px(2.))
+                                .rounded(px(6.))
+                                .text_color(rgb(SUBTLE))
+                                .cursor_pointer()
+                                .hover(|s| s.bg(rgba(HOVER)))
+                                .active(|s| s.bg(rgba(PRESSED)))
+                                .child(format!("Reset to {}", hotkey_label(&default)))
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.save(Ok(default.clone()), window);
+                                    cx.notify();
+                                }))
+                        })),
+                )
+            })
+    }
+}
+
+/// Checks `keys` and saves it as the capture shortcut. The tray has released its keys, so
+/// registering the candidate for a moment tells whether the system or another app holds it.
+fn save_main_shortcut(keys: &str) -> Result<(), String> {
+    if let Some(problem) = shortcut_conflict(&settings::load(), Trigger::Main, keys) {
+        return Err(problem.into());
+    }
+    let owner = if cfg!(windows) { "Windows" } else { "the system" };
+    let taken = || format!("{} is taken by {owner} or another app.", hotkey_label(keys));
+    #[cfg(windows)]
+    let saved = {
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey};
+        let key = to_virtual_key(keys).ok_or_else(taken)?;
+        let hwnd = std::ptr::null_mut(); // With no window, the registration belongs to this thread.
+        unsafe {
+            if RegisterHotKey(hwnd, 1, key.0 | MOD_NOREPEAT, key.1) == 0 {
+                return Err(taken());
+            }
+            UnregisterHotKey(hwnd, 1);
+        }
+        settings::update(|s| s.shortcut = Some(key))
+    };
+    #[cfg(not(windows))]
+    let saved = {
+        // global-hotkey can report success if its X11 worker could not connect and already exited.
+        #[cfg(target_os = "linux")]
+        x11rb::connect(None).map_err(|_| "Could not connect to X11 to check the shortcut.".to_owned())?;
+        let hotkey: global_hotkey::hotkey::HotKey = keys.parse().map_err(|_| taken())?;
+        let manager = global_hotkey::GlobalHotKeyManager::new()
+            .map_err(|_| "Could not check the global shortcut.".to_owned())?;
+        manager.register(hotkey).map_err(|_| taken())?;
+        let _ = manager.unregister(hotkey);
+        settings::update(|s| s.hotkey = Some(keys.to_owned()))
+    };
+    saved.map_err(|error| format!("Could not save the shortcut: {error}"))
 }
 
 // ---- shortcuts ----------------------------------------------------------------------------------
@@ -639,19 +849,17 @@ fn same_accelerator(left: &str, right: &str) -> bool {
     }
 }
 
+/// Why `keys` can't be the shortcut for `trigger`: it is the main shortcut, or a quick shortcut
+/// that has keys of its own.
 fn shortcut_conflict(saved: &Settings, trigger: Trigger, keys: &str) -> Option<&'static str> {
-    if main_accelerator(saved).is_some_and(|main| same_accelerator(keys, &main)) {
+    if trigger != Trigger::Main && main_accelerator(saved).is_some_and(|main| same_accelerator(keys, &main)) {
         return Some("That's the main capture shortcut.");
     }
-    let (other, mode) = if trigger == Trigger::Copy {
-        (Trigger::Save, saved.quick_save)
-    } else {
-        (Trigger::Copy, saved.quick_copy)
-    };
-    if mode == Quick::Own && quick_accelerator(saved, other).is_some_and(|other| same_accelerator(keys, &other)) {
-        return Some("That shortcut is already taken here.");
-    }
-    None
+    let taken = [(Trigger::Copy, saved.quick_copy), (Trigger::Save, saved.quick_save)]
+        .into_iter()
+        .filter(|&(other, mode)| other != trigger && mode == Quick::Own)
+        .any(|(other, _)| quick_accelerator(saved, other).is_some_and(|other| same_accelerator(keys, &other)));
+    taken.then_some("That shortcut is already taken here.")
 }
 
 #[cfg(test)]
@@ -666,8 +874,12 @@ fn reordered_quick_shortcuts_conflict_only_when_enabled() {
     assert_eq!(quick_accelerator(&saved, Trigger::Copy).as_deref(), Some("shift+ctrl+F8"));
     assert!(shortcut_conflict(&saved, Trigger::Save, "ctrl+shift+f8").is_some());
     assert!(shortcut_conflict(&saved, Trigger::Save, "ctrl+shift+F9").is_none());
+    // The capture shortcut can't take a quick shortcut's own keys, nor be refused for its own.
+    assert!(shortcut_conflict(&saved, Trigger::Main, "ctrl+shift+f8").is_some());
+    assert!(shortcut_conflict(&saved, Trigger::Main, "ctrl+F8").is_none());
     saved.quick_copy = Quick::Off;
     assert!(shortcut_conflict(&saved, Trigger::Save, "ctrl+shift+f8").is_none());
+    assert!(shortcut_conflict(&saved, Trigger::Main, "ctrl+shift+f8").is_none());
 }
 
 #[cfg(test)]

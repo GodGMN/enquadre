@@ -4,15 +4,14 @@
 //! the current key can be pressed here too. Every change is saved at once; closing the window
 //! in any way keeps the defaults.
 
-use crate::editor_ui::{ACCENT, BG, BUTTON_BOTTOM, BUTTON_HOVER, BUTTON_PRESSED, BUTTON_TOP, EDGE, HOVER, PRESSED, QUIET, RAISED, TEXT, UI_FONT, icon_svg};
+use crate::editor_ui::{ACCENT, BG, BUTTON_BOTTOM, BUTTON_HOVER, BUTTON_PRESSED, BUTTON_TOP, EDGE, HOVER, PRESSED, QUIET, TEXT, UI_FONT, icon_svg};
 #[cfg(target_os = "linux")]
-use crate::editor_ui::MONO_FONT;
-use crate::settings_ui::{accelerator, hotkey_label, main_accelerator, switch};
+use crate::editor_ui::{MONO_FONT, RAISED};
+use crate::settings_ui::{CaptureShortcut, switch};
 use crate::settings;
 use gpui::prelude::*;
 use gpui::{
-    App, Bounds, Context, FocusHandle, FontWeight, KeyDownEvent, SharedString, Window,
-    div, linear_color_stop, linear_gradient, px, rgb, rgba, size,
+    App, Bounds, Context, Entity, FontWeight, Window, div, linear_color_stop, linear_gradient, px, rgb, rgba, size,
 };
 
 const WIDTH: f32 = 400.;
@@ -29,68 +28,13 @@ enum Shortcuts {
 
 struct Welcome {
     shortcuts: Shortcuts,
-    keys: FocusHandle,
-    problem: Option<String>,
+    /// The field the settings window uses too.
+    shortcut: Entity<CaptureShortcut>,
     login: bool,
     /// Count of switch changes, so only a changed switch animates.
     flips: usize,
     #[cfg(target_os = "linux")]
     copied: bool,
-}
-
-impl Welcome {
-    /// The first full key combination pressed while the shortcut waits becomes the main
-    /// shortcut; Escape gives up. The tray registers it when this window closes.
-    fn shortcut_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let stroke = &event.keystroke;
-        cx.stop_propagation();
-        match stroke.key.as_str() {
-            "escape" if !stroke.modifiers.modified() => {
-                self.problem = None;
-                window.blur();
-            }
-            "shift" | "control" | "alt" | "platform" | "function" => return,
-            _ => match accelerator(stroke).and_then(|keys| save_main_shortcut(&keys)) {
-                Ok(()) => {
-                    self.problem = None;
-                    window.blur();
-                }
-                Err(problem) => self.problem = Some(problem),
-            },
-        }
-        cx.notify();
-    }
-}
-
-/// The tray has released its keys. Check the candidate before replacing the saved binding.
-fn save_main_shortcut(keys: &str) -> Result<(), String> {
-    let unavailable = || format!("{} is unavailable. Choose another shortcut.", hotkey_label(keys));
-    #[cfg(windows)]
-    let saved = {
-        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey};
-        let key = crate::settings_ui::to_virtual_key(keys).ok_or_else(unavailable)?;
-        let hwnd = std::ptr::null_mut(); // With no window, the registration belongs to this thread.
-        unsafe {
-            if RegisterHotKey(hwnd, 1, key.0 | MOD_NOREPEAT, key.1) == 0 {
-                return Err(unavailable());
-            }
-            UnregisterHotKey(hwnd, 1);
-        }
-        settings::update(|s| s.shortcut = Some(key))
-    };
-    #[cfg(not(windows))]
-    let saved = {
-        // global-hotkey can report success if its X11 worker could not connect and already exited.
-        #[cfg(target_os = "linux")]
-        x11rb::connect(None).map_err(|_| "Could not connect to X11 to check the shortcut.".to_owned())?;
-        let hotkey: global_hotkey::hotkey::HotKey = keys.parse().map_err(|_| unavailable())?;
-        let manager = global_hotkey::GlobalHotKeyManager::new()
-            .map_err(|_| "Could not check the global shortcut.".to_owned())?;
-        manager.register(hotkey).map_err(|_| unavailable())?;
-        let _ = manager.unregister(hotkey);
-        settings::update(|s| s.hotkey = Some(keys.to_owned()))
-    };
-    saved.map_err(|error| format!("Could not save the shortcut: {error}"))
 }
 
 fn start_at_login() -> bool {
@@ -155,61 +99,9 @@ fn button(id: &'static str, primary: bool) -> gpui::Stateful<gpui::Div> {
 }
 
 impl Render for Welcome {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let row = || div().flex().items_center().justify_between().min_h(px(40.));
-        let waiting = self.keys.is_focused(window);
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let shortcut = match self.shortcuts {
-            Shortcuts::Global => {
-                let keys: Vec<SharedString> = if waiting {
-                    vec!["Press keys…".into()]
-                } else {
-                    main_accelerator(&settings::load())
-                        .map(|keys| hotkey_label(&keys).split('+').map(|k| SharedString::from(k.to_owned())).collect())
-                        .unwrap_or_default()
-                };
-                let mut caps = div()
-                    .id("keys")
-                    .track_focus(&self.keys)
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .cursor_pointer()
-                    .rounded(px(8.))
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.problem = None;
-                        this.keys.focus(window);
-                        cx.notify();
-                    }))
-                    .on_key_down(cx.listener(Self::shortcut_key));
-                for (i, key) in keys.into_iter().enumerate() {
-                    if i > 0 {
-                        caps = caps.child(div().text_size(px(12.)).text_color(rgb(QUIET)).child("+"));
-                    }
-                    caps = caps.child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .h(px(30.))
-                            .min_w(px(32.))
-                            .px(px(10.))
-                            .justify_center()
-                            .rounded(px(7.))
-                            .border_1()
-                            .border_color(if waiting { rgb(ACCENT).into() } else { rgba(EDGE) })
-                            .bg(rgb(if waiting { 0x3a1a26 } else { RAISED }))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_size(px(13.))
-                            .child(key),
-                    );
-                }
-                div()
-                    .flex()
-                    .flex_col()
-                    .child(row().child("Capture shortcut").child(caps))
-                    .when_some(self.problem.clone(), |col, problem| {
-                        col.child(div().pb(px(4.)).text_size(px(12.)).text_color(rgb(0xff8a8a)).child(problem))
-                    })
-            }
+            Shortcuts::Global => self.shortcut.clone().into_any_element(),
             #[cfg(target_os = "linux")]
             Shortcuts::Command => {
                 let row = match crate::desktop_capture_command(settings::Trigger::Main) {
@@ -250,6 +142,7 @@ impl Render for Welcome {
                             .child("Add a shortcut in your desktop's keyboard settings with this command:"),
                     )
                     .child(row)
+                    .into_any_element()
             }
         };
 
@@ -279,7 +172,11 @@ impl Render for Welcome {
                     .flex_col()
                     .child(div().h(px(1.)).my(px(10.)).bg(rgba(0x80808a26)))
                     .child(
-                        row()
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .min_h(px(40.))
                             .gap(px(12.))
                             .child(
                                 div()
@@ -345,7 +242,8 @@ pub fn run() {
     let shortcuts = if crate::wayland::is_session() { Shortcuts::Command } else { Shortcuts::Global };
     #[cfg(not(target_os = "linux"))]
     let shortcuts = Shortcuts::Global;
-    let height = 210.;
+    // Room for the shortcut field's second line (a problem, or Reset to the default).
+    let height = 232.;
     #[cfg(target_os = "linux")]
     let height = if shortcuts == Shortcuts::Command { height + 70. } else { height };
     #[cfg(target_os = "macos")]
@@ -360,11 +258,14 @@ pub fn run() {
             is_resizable: false,
             ..Default::default()
         };
-        let _ = cx.open_window(options, |_, cx| {
+        let _ = cx.open_window(options, |window, cx| {
+            #[cfg(windows)]
+            crate::win::forward_print_screen(window, cx);
+            #[cfg(not(windows))]
+            let _ = window;
             cx.new(|cx| Welcome {
                 shortcuts,
-                keys: cx.focus_handle(),
-                problem: None,
+                shortcut: cx.new(CaptureShortcut::new),
                 login: start_at_login(),
                 flips: 0,
                 #[cfg(target_os = "linux")]
