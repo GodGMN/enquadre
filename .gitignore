@@ -1,6 +1,6 @@
 /target/
 # Screenshots taken while developing or testing can contain personal data. Only shipped
-# artwork is tracked: assets/, the README logo, and the docs site's icons.
+# artwork is tracked: assets/, the README logo, and the docs site's icons and screenshots.
 *.png
 *.jpg
 *.jpeg
@@ -11,6 +11,8 @@
 !/.github/assets/*.png
 !/docs-site/public/*.png
 !/docs-site/app/*.png
+# The landing page's screenshots: rendered by enquadre under Xvfb over the docs site, no personal data.
+!/docs-site/public/shots/*.webp
 
 # Docs site build output.
 /docs-site/node_modules/

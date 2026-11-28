@@ -50,24 +50,9 @@
   .brand-icon { width: 28px; height: 28px; border-radius: 7px; }
   /* the frame: a desktop wallpaper in the logo's burgundy */
   .hero--centred .hero__window { background: radial-gradient(90% 120% at 15% 0%, #5a1d33 0, transparent 60%), radial-gradient(80% 120% at 100% 100%, #3a1a26 0, transparent 55%), #1c1418; }
-  /* a window on the desktop, the thing being captured */
-  .cap { position: relative; border-radius: 12px; background: #1d1d21; border: 1px solid #2a2a2e; height: 250px; overflow: hidden; }
-  .cap__bar { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid #2a2a2e; color: #9696a0; font-size: 13px; }
-  .cap__bar i { width: 10px; height: 10px; border-radius: 50%; background: #3a3a40; }
-  .cap__body { display: flex; gap: 20px; padding: 18px; } .cap__body > * { flex: 1 1 0; min-width: 0; }
-  .cap__lines { display: grid; gap: 10px; align-content: start; }
-  .cap__lines span { height: 10px; border-radius: 5px; background: #2c2c32; }
-  .cap__chart { position: relative; display: flex; align-items: end; gap: 10px; height: 120px; padding: 12px; border-radius: 10px; background: #232327; }
-  .cap__chart b { flex: 1; border-radius: 4px 4px 0 0; background: #e07a95; opacity: .85; }
-  /* enquadre's capture screen over it: the selection sits on the chart, and its shadow dims the rest of the window */
-  .cap__sel { position: absolute; inset: -6px; border: 1.5px solid #e07a95; box-shadow: 0 0 0 2000px rgb(0 0 0 / .5); }
-  .cap__size { position: absolute; left: 6px; top: 6px; padding: 2px 8px; border-radius: 6px; background: #171719; color: #fafafa; font: 500 12px/20px var(--font-mono); }
-  .cap__tools { position: absolute; right: -1px; top: calc(100% + 8px); display: flex; gap: 2px; padding: 4px; border-radius: 12px; background: #171719; border: 1px solid #80808a33; box-shadow: 0 8px 24px rgb(0 0 0 / .4); }
-  .cap__tools span { height: 32px; padding: 0 12px; border-radius: 8px; display: inline-flex; align-items: center; font-size: 14px; font-weight: 500; color: #fafafa; }
-  .cap__tools .is-primary { background: linear-gradient(#a43459, #8d264a); }
-  @media (max-width: 639px) {
-    .cap { height: 210px; } .cap__body { padding: 16px; } .cap__lines { display: none; } .cap__chart { height: 90px; }
-  }
+  /* a real screenshot of the capture screen (rendered by enquadre under Xvfb), whole above the frame's fade */
+  .hero--centred .hero__window > .shot { width: min(900px, calc(100% - 2 * var(--s-6))); height: auto; object-fit: contain; border-radius: 10px; box-shadow: 0 16px 48px rgb(0 0 0 / .45); }
+  @media (max-width: 639px) { .hero--centred .hero__window > .shot { height: auto; width: calc(100% - 2 * var(--s-4)); max-width: none; } }
   /* the downloads in the closing screen */
   .downloads { margin-top: var(--s-6); }
   .downloads .rows__links { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); }
@@ -105,14 +90,8 @@
         <p class="hero__lead">Press a key, drag over a region or click a window, then copy, save or mark it up. Runs offline on Windows, macOS and Linux.</p>
         <div class="btn-row"><a class="btn btn--primary" href="#download">Download enquadre<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="/docs/">Read the docs</a></div>
       </div>
-      <div class="hero__window" role="img" aria-label="The enquadre capture screen: a region selected over a window, with Copy, Save and Edit under it">
-        <div class="ly-piece cap" aria-hidden="true">
-          <div class="cap__bar"><i></i><i></i><i></i><span>Weekly report</span></div>
-          <div class="cap__body">
-            <div class="cap__lines"><span style="width:80%"></span><span style="width:95%"></span><span style="width:60%"></span><span style="width:88%"></span><span style="width:70%"></span></div>
-            <div class="cap__chart"><b style="height:40%"></b><b style="height:65%"></b><b style="height:50%"></b><b style="height:85%"></b><b style="height:70%"></b><div class="cap__sel"><span class="cap__size">412 × 172</span><div class="cap__tools"><span class="is-primary">Copy</span><span>Save</span><span>Edit</span></div></div></div>
-          </div>
-                            </div>
+      <div class="hero__window">
+        <img class="ly-piece shot" src="/shots/capture.webp" width="900" height="288" alt="The enquadre capture screen: the top of a table selected on a docs page, its size shown above it and Copy, Save and Edit under it">
       </div>
     </div></div>
   </section>
