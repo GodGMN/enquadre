@@ -12,20 +12,22 @@ cargo build --release --locked
 cargo test --release
 ```
 
+The release packages use the `dist` profile instead of `--release`: whole-program optimization and size-focused settings make every download about 40% smaller. Build with `--profile dist` to reproduce a release binary.
+
 ## Windows
 
-Use the x64 MSVC toolchain and the Windows SDK. The GPUI dependencies are large, so set `CARGO_TARGET_DIR` to a drive with free space. The build links the C runtime statically. The installer and portable ZIP use the `windows-release` profile.
+Use the x64 MSVC toolchain and the Windows SDK. The GPUI dependencies are large, so set `CARGO_TARGET_DIR` to a drive with free space. The build links the C runtime statically.
 
 ```powershell
 $env:CARGO_TARGET_DIR = 'D:\enquadre-build'
-cargo build --profile windows-release --locked --target x86_64-pc-windows-msvc
+cargo build --release --locked --target x86_64-pc-windows-msvc
 ```
 
 ## macOS
 
 The Xcode command line tools are enough.
 
-1. Build the binary with `cargo build --release --target aarch64-apple-darwin`. For Intel, use `x86_64-apple-darwin`.
+1. Build the binary with `cargo build --profile dist --target aarch64-apple-darwin`. For Intel, use `x86_64-apple-darwin`.
 2. Run `packaging/macos/bundle.sh <version> arm64`, or `x64` for Intel. The script builds `Enquadre.app` and its disk image.
 
 When the signing variables are set, `bundle.sh` signs the app with the Developer ID certificate and notarizes the disk image. Without them, the script signs the app ad hoc. The variables are `MACOS_CERTIFICATE`, `MACOS_CERTIFICATE_PASSWORD`, `APPLE_API_KEY`, `APPLE_API_KEY_ID`, and `APPLE_API_ISSUER`.

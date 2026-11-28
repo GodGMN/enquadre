@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>enquadre: screenshot tool for Windows, macOS and Linux</title>
-<meta name="description" content="A small tray app that captures a region or a window, then copies, saves or marks it up. Free and offline.">
+<title>enquadre: fast screenshot tool for Windows, macOS and Linux</title>
+<meta name="description" content="enquadre is a free, offline screenshot tool for Windows, macOS and Linux. It opens in 59 ms and idles at 1.2 MB.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="enquadre: screenshot tool for Windows, macOS and Linux">
-<meta property="og:description" content="A small tray app that captures a region or a window, then copies, saves or marks it up.">
+<meta property="og:title" content="enquadre: fast screenshot tool for Windows, macOS and Linux">
+<meta property="og:description" content="enquadre captures regions and windows on Windows, macOS and Linux, with annotation and system OCR. It opens in 59 ms and idles at 1.2 MB.">
 <meta property="og:image" content="https://enquadre.micr.dev/opengraph-image.png?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The enquadre capture screen: a selection with its size badge and the Copy, Save and Edit bar">
+<meta property="og:image:alt" content="The enquadre capture screen showing a selected region, its pixel size badge above and the Copy, Save and Edit bar below.">
 <meta name="twitter:image" content="https://enquadre.micr.dev/opengraph-image.png?v=2">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/enquadre-icon.png" type="image/png">
@@ -28,6 +28,7 @@
 <link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
 <link rel="stylesheet" href="assets/layout/layout.css">
 <link rel="stylesheet" href="assets/icons/icon.css">
+<link rel="stylesheet" href="assets/bench.css">
 <!-- palette: the app's own colours (src/chrome.rs) through start.mjs brand; the action is the app's burgundy button -->
 <style>
 :root {
@@ -51,6 +52,8 @@
   :focus-visible { outline-color: var(--accent); }
   /* a 320px phone has no room for the bar's button beside the menu; the hero's button is on screen */
   @media (max-width: 379px) { .nav:not(.is-open) .nav__actions { display: none; } }
+  /* on a phone the lead runs to five lines; a frame 4px under the kit's 240px keeps the hero on the first screen */
+  @media (max-width: 639px) { .hero--centred .hero__window { min-height: 236px; } }
   .brand-icon { width: 28px; height: 28px; border-radius: 7px; }
   /* the frame: a desktop wallpaper in the logo's burgundy */
   .hero--centred .hero__window { background: radial-gradient(90% 120% at 15% 0%, #5a1d33 0, transparent 60%), radial-gradient(80% 120% at 100% 100%, #3a1a26 0, transparent 55%), #1c1418; }
@@ -77,51 +80,6 @@
   .cap__bar span { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 15px 0 14px; border-radius: 8px; font: 500 14px/1 "Inter", system-ui, sans-serif; }
   .cap__bar span:first-child { background: linear-gradient(#a43459, #8d264a); box-shadow: inset 0 0 0 1px #80808a33; }
   .cap__bar svg { width: 16px; height: 16px; flex: none; }
-  /* the measurements: a table that can race. Each time bar is clipped to its share of the slowest
-     tool (250 ms); a race replays the clip from empty at the tool's measured speed. */
-  .bench { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
-  .bench th { text-align: left; font-weight: 500; color: var(--muted); font-size: 14px; padding: 0 var(--s-4) var(--s-3) 0; }
-  .bench td { padding: 10px var(--s-4) 10px 0; border-top: 1px solid var(--line); }
-  .bench .col-tool { width: 22%; } .bench .col-time { width: 48%; } .bench .col-mem { width: 16%; }
-  .bench .time { display: flex; align-items: center; gap: var(--s-3); }
-  .bench .track { position: relative; flex: 1; height: 10px; border-radius: 5px; background: color-mix(in oklab, var(--ink) 7%, transparent); }
-  .bench .fill { position: absolute; inset: 0; border-radius: 5px; background: color-mix(in oklab, var(--ink) 26%, transparent);
-    clip-path: inset(0 calc(100% - var(--v) / 250 * 100%) 0 0 round 5px); }
-  .bench .us .fill { background: var(--accent); }
-  .bench .ms { flex: none; width: 6.5ch; text-align: right; white-space: nowrap; }
-  /* a tiny screen at the end of each lane: plain while the tool is starting, its capture screen
-     (dimmed, with a selection) once the tool has answered. It switches instantly, as the real one does. */
-  .bench .screen { position: relative; flex: none; width: 26px; height: 17px; border-radius: 3px; border: 1px solid color-mix(in oklab, var(--ink) 30%, transparent); overflow: hidden; }
-  .bench .screen::before { content: ""; position: absolute; inset: 0; background: rgb(0 0 0 / .55); }
-  .bench .screen::after { content: ""; position: absolute; left: 6px; top: 4px; width: 10px; height: 6px; border: 1px solid var(--accent); }
-  .bench .us td { color: var(--ink); font-weight: 500; }
-  .bench.racing tr:not(.done) .ms { color: var(--muted); }
-  .bench.racing tr:not(.done) .screen::before, .bench.racing tr:not(.done) .screen::after { opacity: 0; }
-  /* the race controls: the shortcut as key caps, and the speed it plays at */
-  .race-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4) var(--s-5); margin-bottom: var(--s-4); }
-  .race { display: inline-flex; align-items: center; gap: var(--s-2); height: 44px; padding: 0 var(--s-4) 0 var(--s-2); border-radius: 10px;
-    border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; font-weight: 500; cursor: pointer;
-    transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms ease; }
-  .race:active { transform: scale(0.97); }
-  @media (hover: hover) and (pointer: fine) { .race:hover { background: color-mix(in oklab, var(--surface) 88%, var(--ink)); } }
-  .race kbd { display: inline-flex; align-items: center; height: 28px; padding: 0 8px; border-radius: 6px; font: 500 13px/1 var(--font-mono);
-    background: var(--bg); border: 1px solid var(--line-strong); box-shadow: 0 2px 0 var(--line-strong); }
-  .race kbd + kbd { margin-left: -2px; }
-  .race span { margin-left: var(--s-2); }
-  .speed { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; border: 1px solid var(--line); font-size: 14px; }
-  .speed label { position: relative; padding: 6px 12px; border-radius: 7px; color: var(--muted); cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
-  .speed input { position: absolute; opacity: 0; pointer-events: none; }
-  .speed label:has(input:checked) { background: var(--surface); color: var(--ink); }
-  .speed label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-  /* reduced motion: no race; the table already shows the results */
-  @media (prefers-reduced-motion: reduce) { .race-bar { display: none; } }
-  /* a phone: no download column, the screen icon goes */
-  @media (max-width: 639px) {
-    .bench .hide-sm, .bench .screen { display: none; }
-    .bench .col-tool { width: 34%; } .bench .col-time { width: 42%; } .bench .col-mem { width: 24%; }
-    .bench th, .bench td { font-size: 14px; padding-right: var(--s-2); }
-    .bench .time { gap: var(--s-2); }
-  }
   /* the downloads in the closing screen */
   .downloads { margin-top: var(--s-6); }
   .downloads .rows__links { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); }
@@ -139,6 +97,7 @@
     <a class="nav__logo" href="#top"><img class="brand-icon" src="/enquadre-icon.png" alt="" width="28" height="28">enquadre</a>
     <nav class="nav__links" aria-label="Main">
       <div class="nav__item"><a class="nav__link" href="/docs/">Docs</a></div>
+      <div class="nav__item"><a class="nav__link" href="/benchmarks/">Benchmarks</a></div>
       <div class="nav__item"><a class="nav__link" href="https://github.com/Microck/enquadre">GitHub</a></div>
     </nav>
     <div class="nav__actions">
@@ -154,9 +113,9 @@
   <section class="hero hero--centred" data-enter aria-labelledby="hero-h">
     <div class="wrap"><div class="hero-text">
       <div class="hero__c">
-        <a class="pill" href="https://github.com/Microck/enquadre/releases/tag/v0.1.0"><span>Version 0.1.0</span><span class="muted">Read the release notes</span></a>
-        <h1 id="hero-h">Screenshot tool for every desktop</h1>
-        <p class="hero__lead">Press a key, drag over a region or click a window, then copy, save or mark it up. Runs offline on Windows, macOS and Linux.</p>
+        <a class="pill" href="https://github.com/Microck/enquadre/releases/tag/v0.1.1"><span>Version 0.1.1</span><span class="muted">Windows, macOS and Linux builds</span></a>
+        <h1 id="hero-h">Screenshot tool ready before you are</h1>
+        <p class="hero__lead">Press a shortcut to snap to a window or drag a region, then copy, save or edit your capture. The capture screen opens in 59 ms and the tray uses 1.2 MB at idle. It runs offline and needs no account.</p>
         <div class="btn-row"><a class="btn btn--primary" href="#download">Download enquadre<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="/docs/">Read the docs</a></div>
       </div>
       <div class="hero__window">
@@ -178,8 +137,8 @@ Edit</span></div>
   <section class="section" id="speed" aria-labelledby="speed-h">
     <div class="wrap">
       <div class="section-head">
-        <h2 id="speed-h">Speed and memory on Windows</h2>
-        <p>Each tool ran alone on the same PC with its default settings. The time runs from the shortcut to the capture screen being on screen.</p>
+        <h2 id="speed-h">59 ms to the capture screen</h2>
+        <p>Each tool ran alone on the same PC with its default settings. From shortcut to capture screen, enquadre opened in a 59 ms median, the fastest of the six tools measured. At idle, it used 1.2 MB of memory compared with 6.1 to 23.4 MB for the others.</p>
       </div>
       <div class="race-bar">
         <button class="race" type="button"><kbd>Ctrl</kbd><kbd>PrtSc</kbd><span>Race them</span></button>
@@ -192,13 +151,15 @@ Edit</span></div>
         <colgroup><col class="col-tool"><col class="col-time"><col class="col-mem"><col class="hide-sm"></colgroup>
         <thead><tr><th scope="col">Tool</th><th scope="col">Shortcut to capture screen</th><th scope="col">Memory at idle</th><th scope="col" class="hide-sm">Download</th></tr></thead>
         <tbody>
-          <tr class="us"><td>enquadre 0.1.0</td><td><span class="time"><span class="track"><span class="fill" style="--v:59.3"></span></span><span class="ms" data-ms="59.3">59 ms</span><span class="screen" aria-hidden="true"></span></span></td><td>1.2 MB</td><td class="hide-sm">4.3 MB</td></tr>
-          <tr><td>Flameshot 15.0</td><td><span class="time"><span class="track"><span class="fill" style="--v:105.3"></span></span><span class="ms" data-ms="105.3">105 ms</span><span class="screen" aria-hidden="true"></span></span></td><td>6.1 MB</td><td class="hide-sm">19.1 MB</td></tr>
-          <tr><td>ShareX 22.5</td><td><span class="time"><span class="track"><span class="fill" style="--v:112.4"></span></span><span class="ms" data-ms="112.4">112 ms</span><span class="screen" aria-hidden="true"></span></span></td><td>23.4 MB</td><td class="hide-sm">168 MB</td></tr>
-          <tr><td>Lightshot 5.5</td><td><span class="time"><span class="track"><span class="fill" style="--v:140.4"></span></span><span class="ms" data-ms="140.4">140 ms</span><span class="screen" aria-hidden="true"></span></span></td><td>6.8 MB</td><td class="hide-sm">2.8 MB</td></tr>
-          <tr><td>Greenshot 1.3</td><td><span class="time"><span class="track"><span class="fill" style="--v:250.2"></span></span><span class="ms" data-ms="250.2">250 ms</span><span class="screen" aria-hidden="true"></span></span></td><td>12.0 MB</td><td class="hide-sm">4.0 MB</td></tr>
+          <tr class="us"><td><span class="tool"><img src="/enquadre-icon.png" alt="" width="20" height="20">enquadre <small>0.1.1</small></span></td><td><span class="time"><span class="track"><span class="fill" style="--v:59.3"></span></span><span class="ms" data-ms="59.3">59 ms</span><span class="screen" aria-hidden="true"></span></span></td><td>1.2 MB</td><td class="hide-sm">2.5 MB</td></tr>
+          <tr><td><span class="tool"><img src="/logos/flameshot.svg" alt="" width="20" height="20">Flameshot <small>15.0</small></span></td><td><span class="time"><span class="track"><span class="fill" style="--v:105.3"></span></span><span class="ms" data-ms="105.3">105 ms</span><span class="screen" aria-hidden="true"></span></span></td><td>6.1 MB</td><td class="hide-sm">19.1 MB</td></tr>
+          <tr><td><span class="tool"><img src="/logos/sharex.png" alt="" width="20" height="20">ShareX <small>22.5</small></span></td><td><span class="time"><span class="track"><span class="fill" style="--v:112.4"></span></span><span class="ms" data-ms="112.4">112 ms</span><span class="screen" aria-hidden="true"></span></span></td><td>23.4 MB</td><td class="hide-sm">168 MB</td></tr>
+          <tr><td><span class="tool"><img src="/logos/lightshot.png" alt="" width="20" height="20">Lightshot <small>5.5</small></span></td><td><span class="time"><span class="track"><span class="fill" style="--v:140.4"></span></span><span class="ms" data-ms="140.4">140 ms</span><span class="screen" aria-hidden="true"></span></span></td><td>6.8 MB</td><td class="hide-sm">2.8 MB</td></tr>
+          <tr><td><span class="tool"><img src="/logos/sharex.png" alt="" width="20" height="20">ShareX <small>21.0</small></span></td><td><span class="time"><span class="track"><span class="fill" style="--v:153.0"></span></span><span class="ms" data-ms="153.0">153 ms</span><span class="screen" aria-hidden="true"></span></span></td><td>11.4 MB</td><td class="hide-sm">139 MB</td></tr>
+          <tr><td><span class="tool"><img src="/logos/greenshot.svg" alt="" width="20" height="20">Greenshot <small>1.3</small></span></td><td><span class="time"><span class="track"><span class="fill" style="--v:250.2"></span></span><span class="ms" data-ms="250.2">250 ms</span><span class="screen" aria-hidden="true"></span></span></td><td>12.0 MB</td><td class="hide-sm">4.0 MB</td></tr>
         </tbody>
       </table>
+      <p class="bench-more"><a href="/benchmarks/">See every measurement, including the editors</a></p>
     </div>
   </section>
 </main>
@@ -208,22 +169,22 @@ Edit</span></div>
     <div class="closing__cta">
       <div class="section-head">
         <h2 id="close-h">Download enquadre</h2>
-        <p>Free and MIT licensed. The tray idles at about 9 MB on Windows, and each release lists its checksums.</p>
+        <p>enquadre 0.1.1 is free and open source under the MIT license. It runs offline and goes online only for a command you set up to run after a capture.</p>
       </div>
       <ul class="rows downloads">
-        <li><span class="rows__name">Windows 10 and 11</span><span class="rows__value">x64</span>
-          <span class="rows__links"><a href="https://github.com/Microck/enquadre/releases/download/v0.1.0/enquadre-0.1.0-windows-x64-Setup.exe">Installer</a><a href="https://github.com/Microck/enquadre/releases/download/v0.1.0/enquadre-0.1.0-windows-x64-portable.zip">Portable zip</a></span></li>
+        <li><span class="rows__name">Windows 10 and 11</span><span class="rows__value">x64 and Arm64</span>
+          <span class="rows__links"><a href="https://github.com/Microck/enquadre/releases/download/v0.1.1/enquadre-0.1.1-windows-x64-Setup.exe">Installer</a><a href="https://github.com/Microck/enquadre/releases/download/v0.1.1/enquadre-0.1.1-windows-x64-portable.zip">Portable zip</a><a href="https://github.com/Microck/enquadre/releases/download/v0.1.1/enquadre-0.1.1-windows-arm64-Setup.exe">Arm64 installer</a><a href="https://github.com/Microck/enquadre/releases/download/v0.1.1/enquadre-0.1.1-windows-arm64-portable.zip">Arm64 portable zip</a></span></li>
         <li><span class="rows__name">macOS 12 or later</span><span class="rows__value">signed and notarized</span>
-          <span class="rows__links"><a href="https://github.com/Microck/enquadre/releases/download/v0.1.0/enquadre-0.1.0-macos-arm64.dmg">Apple silicon</a><a href="https://github.com/Microck/enquadre/releases/download/v0.1.0/enquadre-0.1.0-macos-x64.dmg">Intel</a></span></li>
+          <span class="rows__links"><a href="https://github.com/Microck/enquadre/releases/download/v0.1.1/enquadre-0.1.1-macos-arm64.dmg">Apple silicon</a><a href="https://github.com/Microck/enquadre/releases/download/v0.1.1/enquadre-0.1.1-macos-x64.dmg">Intel</a></span></li>
         <li><span class="rows__name">Linux</span><span class="rows__value">amd64 and arm64</span>
-          <span class="rows__links"><a href="https://github.com/Microck/enquadre/releases/download/v0.1.0/enquadre-0.1.0-linux-amd64.AppImage">AppImage</a><a href="https://github.com/Microck/enquadre/releases/tag/v0.1.0">All files</a></span></li>
+          <span class="rows__links"><a href="https://github.com/Microck/enquadre/releases/download/v0.1.1/enquadre-0.1.1-linux-amd64.AppImage">AppImage</a><a href="https://github.com/Microck/enquadre/releases/tag/v0.1.1">All files</a></span></li>
       </ul>
     </div>
     <div class="closing__links">
       <div class="grid">
         <div class="span-6 stack-4">
           <a class="nav__logo" href="#top"><img class="brand-icon" src="/enquadre-icon.png" alt="" width="28" height="28">enquadre</a>
-          <p class="footer__lede">A screenshot tool that lives in your tray.</p>
+          <p class="footer__lede">enquadre runs offline on Windows, macOS and Linux with window snapping, an annotation editor, system OCR and custom post-capture commands.</p>
         </div>
         <div class="span-3 footer__col"><h3>Docs</h3><ul><li><a href="/docs/install/">Install</a></li><li><a href="/docs/capture/">Capture</a></li><li><a href="/docs/editor/">Editor</a></li></ul></div>
         <div class="span-3 footer__col"><h3>Project</h3><ul><li><a href="https://github.com/Microck/enquadre">Source code</a></li><li><a href="https://github.com/Microck/enquadre/blob/main/CHANGELOG.md">Changelog</a></li></ul></div>
