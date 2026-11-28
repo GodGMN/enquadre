@@ -53,21 +53,51 @@
   /* a real screenshot of the capture screen (rendered by enquadre under Xvfb), whole above the frame's fade */
   .hero--centred .hero__window > .shot { width: min(900px, calc(100% - 2 * var(--s-6))); height: auto; object-fit: contain; border-radius: 10px; box-shadow: 0 16px 48px rgb(0 0 0 / .45); }
   @media (max-width: 639px) { .hero--centred .hero__window > .shot { height: auto; width: calc(100% - 2 * var(--s-4)); max-width: none; } }
-  /* the measurements: one table, the shortcut time drawn as a bar against the slowest (250 ms) */
+  /* the measurements: a table that can race. Each time bar is clipped to its share of the slowest
+     tool (250 ms); a race replays the clip from empty at the tool's measured speed. */
   .bench { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
   .bench th { text-align: left; font-weight: 500; color: var(--muted); font-size: 14px; padding: 0 var(--s-4) var(--s-3) 0; }
-  .bench td { padding: var(--s-3) var(--s-4) var(--s-3) 0; border-top: 1px solid var(--line); }
-  .bench .col-tool { width: 24%; } .bench .col-time { width: 44%; } .bench .col-mem { width: 18%; }
-  .bench .bar { display: inline-block; height: 10px; width: calc(var(--v) / 250 * (100% - 72px)); border-radius: 5px; background: color-mix(in oklab, var(--ink) 22%, transparent); margin-right: var(--s-3); vertical-align: middle; }
+  .bench td { padding: 10px var(--s-4) 10px 0; border-top: 1px solid var(--line); }
+  .bench .col-tool { width: 22%; } .bench .col-time { width: 48%; } .bench .col-mem { width: 16%; }
+  .bench .time { display: flex; align-items: center; gap: var(--s-3); }
+  .bench .track { position: relative; flex: 1; height: 10px; border-radius: 5px; background: color-mix(in oklab, var(--ink) 7%, transparent); }
+  .bench .fill { position: absolute; inset: 0; border-radius: 5px; background: color-mix(in oklab, var(--ink) 26%, transparent);
+    clip-path: inset(0 calc(100% - var(--v) / 250 * 100%) 0 0 round 5px); }
+  .bench .us .fill { background: var(--accent); }
+  .bench .ms { flex: none; width: 6.5ch; text-align: right; white-space: nowrap; }
+  /* a tiny screen at the end of each lane: plain while the tool is starting, its capture screen
+     (dimmed, with a selection) once the tool has answered. It switches instantly, as the real one does. */
+  .bench .screen { position: relative; flex: none; width: 26px; height: 17px; border-radius: 3px; border: 1px solid color-mix(in oklab, var(--ink) 30%, transparent); overflow: hidden; }
+  .bench .screen::before { content: ""; position: absolute; inset: 0; background: rgb(0 0 0 / .55); }
+  .bench .screen::after { content: ""; position: absolute; left: 6px; top: 4px; width: 10px; height: 6px; border: 1px solid var(--accent); }
   .bench .us td { color: var(--ink); font-weight: 500; }
-  .bench .us .bar { background: var(--accent); }
-  .bench-note { margin-top: var(--s-5); color: var(--muted); font-size: 14px; }
-  /* a phone: no download column, the bar above its number */
+  .bench.racing tr:not(.done) .ms { color: var(--muted); }
+  .bench.racing tr:not(.done) .screen::before, .bench.racing tr:not(.done) .screen::after { opacity: 0; }
+  /* the race controls: the shortcut as key caps, and the speed it plays at */
+  .race-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4) var(--s-5); margin-bottom: var(--s-4); }
+  .race { display: inline-flex; align-items: center; gap: var(--s-2); height: 44px; padding: 0 var(--s-4) 0 var(--s-2); border-radius: 10px;
+    border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; font-weight: 500; cursor: pointer;
+    transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms ease; }
+  .race:active { transform: scale(0.97); }
+  @media (hover: hover) and (pointer: fine) { .race:hover { background: color-mix(in oklab, var(--surface) 88%, var(--ink)); } }
+  .race kbd { display: inline-flex; align-items: center; height: 28px; padding: 0 8px; border-radius: 6px; font: 500 13px/1 var(--font-mono);
+    background: var(--bg); border: 1px solid var(--line-strong); box-shadow: 0 2px 0 var(--line-strong); }
+  .race kbd + kbd { margin-left: -2px; }
+  .race span { margin-left: var(--s-2); }
+  .speed { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; border: 1px solid var(--line); font-size: 14px; }
+  .speed label { position: relative; padding: 6px 12px; border-radius: 7px; color: var(--muted); cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
+  .speed input { position: absolute; opacity: 0; pointer-events: none; }
+  .speed label:has(input:checked) { background: var(--surface); color: var(--ink); }
+  .speed label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .bench-note { margin-top: var(--s-4); color: var(--muted); font-size: 14px; }
+  /* reduced motion: no race; the table already shows the results */
+  @media (prefers-reduced-motion: reduce) { .race-bar { display: none; } }
+  /* a phone: no download column, the screen icon goes */
   @media (max-width: 639px) {
-    .bench .hide-sm { display: none; }
-    .bench .col-tool { width: 34%; } .bench .col-time { width: 40%; } .bench .col-mem { width: 26%; }
+    .bench .hide-sm, .bench .screen { display: none; }
+    .bench .col-tool { width: 34%; } .bench .col-time { width: 42%; } .bench .col-mem { width: 24%; }
     .bench th, .bench td { font-size: 14px; padding-right: var(--s-2); }
-    .bench .bar { display: block; width: calc(var(--v) / 250 * 100%); margin: 0 0 6px; }
+    .bench .time { gap: var(--s-2); }
   }
   /* the downloads in the closing screen */
   .downloads { margin-top: var(--s-6); }
@@ -117,16 +147,23 @@
         <h2 id="speed-h">Speed and memory on Windows</h2>
         <p>Each tool ran alone on the same PC with its default settings. The time runs from the shortcut to the capture screen being on screen.</p>
       </div>
+      <div class="race-bar">
+        <button class="race" type="button"><kbd>Ctrl</kbd><kbd>PrtSc</kbd><span>Race them</span></button>
+        <div class="speed" role="radiogroup" aria-label="Race speed">
+          <label><input type="radio" name="race-speed" value="6" checked>6&times; slower</label>
+          <label><input type="radio" name="race-speed" value="1">Real speed</label>
+        </div>
+      </div>
       <table class="bench">
         <colgroup><col class="col-tool"><col class="col-time"><col class="col-mem"><col class="hide-sm"></colgroup>
         <thead><tr><th scope="col">Tool</th><th scope="col">Shortcut to capture screen</th><th scope="col">Memory at idle</th><th scope="col" class="hide-sm">Download</th></tr></thead>
         <tbody>
-          <tr class="us"><td>enquadre 0.1.0</td><td class="time"><span class="bar" style="--v:59.3"></span>59 ms</td><td>1.2 MB</td><td class="hide-sm">4.3 MB</td></tr>
-          <tr><td>Flameshot 15.0</td><td class="time"><span class="bar" style="--v:105.3"></span>105 ms</td><td>6.1 MB</td><td class="hide-sm">19.1 MB</td></tr>
-          <tr><td>ShareX 22.5</td><td class="time"><span class="bar" style="--v:112.4"></span>112 ms</td><td>23.4 MB</td><td class="hide-sm">168 MB</td></tr>
-          <tr><td>Lightshot 5.5</td><td class="time"><span class="bar" style="--v:140.4"></span>140 ms</td><td>6.8 MB</td><td class="hide-sm">2.8 MB</td></tr>
-          <tr><td>Snip &amp; Sketch</td><td class="time"><span class="bar" style="--v:224.3"></span>224 ms</td><td>starts on demand</td><td class="hide-sm">built in</td></tr>
-          <tr><td>Greenshot 1.3</td><td class="time"><span class="bar" style="--v:250.2"></span>250 ms</td><td>12.0 MB</td><td class="hide-sm">4.0 MB</td></tr>
+          <tr class="us"><td>enquadre 0.1.0</td><td><span class="time"><span class="track"><span class="fill" style="--v:59.3"></span></span><span class="ms" data-ms="59.3">59 ms</span><span class="screen" aria-hidden="true"></span></span></td><td>1.2 MB</td><td class="hide-sm">4.3 MB</td></tr>
+          <tr><td>Flameshot 15.0</td><td><span class="time"><span class="track"><span class="fill" style="--v:105.3"></span></span><span class="ms" data-ms="105.3">105 ms</span><span class="screen" aria-hidden="true"></span></span></td><td>6.1 MB</td><td class="hide-sm">19.1 MB</td></tr>
+          <tr><td>ShareX 22.5</td><td><span class="time"><span class="track"><span class="fill" style="--v:112.4"></span></span><span class="ms" data-ms="112.4">112 ms</span><span class="screen" aria-hidden="true"></span></span></td><td>23.4 MB</td><td class="hide-sm">168 MB</td></tr>
+          <tr><td>Lightshot 5.5</td><td><span class="time"><span class="track"><span class="fill" style="--v:140.4"></span></span><span class="ms" data-ms="140.4">140 ms</span><span class="screen" aria-hidden="true"></span></span></td><td>6.8 MB</td><td class="hide-sm">2.8 MB</td></tr>
+          <tr><td>Snip &amp; Sketch</td><td><span class="time"><span class="track"><span class="fill" style="--v:224.3"></span></span><span class="ms" data-ms="224.3">224 ms</span><span class="screen" aria-hidden="true"></span></span></td><td>starts on demand</td><td class="hide-sm">built in</td></tr>
+          <tr><td>Greenshot 1.3</td><td><span class="time"><span class="track"><span class="fill" style="--v:250.2"></span></span><span class="ms" data-ms="250.2">250 ms</span><span class="screen" aria-hidden="true"></span></span></td><td>12.0 MB</td><td class="hide-sm">4.0 MB</td></tr>
         </tbody>
       </table>
       <p class="bench-note">Median of 20 presses on a Ryzen 5 5600X with a GTX 1660 Super, Windows 10, November 2026. <a href="/docs/benchmarks/">Read the method and the raw numbers</a></p>
@@ -166,6 +203,48 @@
   </div>
 </footer>
 
+<script>
+  // The race: every bar starts empty at the same moment and fills at its tool's measured speed
+  // (times the chosen slowdown), its time counting up, until that tool's capture screen would be
+  // on screen. Linear, because it is time passing. Pressing again restarts it from zero.
+  (() => {
+    const section = document.getElementById('speed');
+    const table = section.querySelector('.bench');
+    const rows = [...table.querySelectorAll('tbody tr')];
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    let runs = [];
+    section.querySelector('.race').addEventListener('click', () => {
+      if (reduce.matches) return;
+      const slow = Number(section.querySelector('input[name="race-speed"]:checked').value);
+      runs.forEach((run) => run.cancel());
+      runs = [];
+      table.classList.add('racing');
+      const start = performance.now();
+      let left = rows.length;
+      for (const row of rows) {
+        const ms = row.querySelector('.ms');
+        const v = Number(ms.dataset.ms);
+        row.classList.remove('done');
+        const end = `inset(0 ${100 - v / 2.5}% 0 0 round 5px)`;
+        const run = row.querySelector('.fill').animate(
+          [{ clipPath: 'inset(0 100% 0 0 round 5px)' }, { clipPath: end }],
+          { duration: v * slow, easing: 'linear' });
+        runs.push(run);
+        const tick = (now) => {
+          if (run.playState !== 'running') return;
+          ms.textContent = `${Math.max(0, Math.min(Math.round((now - start) / slow), Math.round(v)))} ms`;
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+        run.finished.then(() => {
+          ms.textContent = `${Math.round(v)} ms`;
+          row.classList.add('done');
+          if (--left === 0) table.classList.remove('racing');
+        }, () => {});
+      }
+    });
+  })();
+</script>
 <script type="module" src="assets/system.js"></script>
 <script type="module" src="assets/motion/motion.js"></script>
 <script type="module" src="assets/layout/layout.js"></script>
