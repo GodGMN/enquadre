@@ -1,0 +1,42 @@
+# Benchmarks enquadre against other screenshot tools on a GitHub-hosted Windows VM, on demand.
+# bench/windows.ps1 does the measuring; bench/latency is its shortcut-to-capture-screen timer.
+name: bench
+
+on:
+  workflow_dispatch:
+    inputs:
+      smoke:
+        description: Only check that the VM can be measured (desktop session, screen capture)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - name: Build the latency timer
+        run: cargo build --release --manifest-path bench/latency/Cargo.toml
+      - name: Desktop session and screen capture
+        shell: pwsh
+        run: |
+          query user 2>&1
+          Get-CimInstance Win32_VideoController | Select-Object Name, CurrentHorizontalResolution, CurrentVerticalResolution, CurrentRefreshRate | Format-List
+          $ProgressPreference = 'SilentlyContinue'
+          New-Item -ItemType Directory tools | Out-Null
+          Invoke-WebRequest https://github.com/Microck/enquadre/releases/download/v0.1.0/enquadre-0.1.0-windows-x64-portable.zip -OutFile e.zip
+          Expand-Archive e.zip tools/enquadre
+          $settings = Join-Path $env:RUNNER_TEMP settings; New-Item -ItemType Directory $settings | Out-Null
+          Set-Content (Join-Path $settings settings.txt) 'onboarded on'
+          $env:ENQUADRE_SETTINGS_DIR = $settings
+          Start-Process tools/enquadre/Enquadre.exe
+          Start-Sleep 15
+          Get-Process Enquadre | Select-Object Id, SessionId, WorkingSet64 | Format-Table
+          bench/latency/target/release/enquadre-bench-latency.exe ctrl+snapshot 5 1500
