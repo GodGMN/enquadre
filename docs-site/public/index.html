@@ -29,6 +29,7 @@
 <link rel="stylesheet" href="assets/layout/layout.css">
 <link rel="stylesheet" href="assets/icons/icon.css">
 <link rel="stylesheet" href="assets/bench.css">
+<link rel="stylesheet" href="assets/footer.css">
 <link rel="stylesheet" href="assets/hero-demo.css">
 <!-- palette: the app's own colours (src/chrome.rs) through start.mjs brand; the action is the app's burgundy button -->
 <style>
@@ -178,33 +179,38 @@
   </section>
 </main>
 
-<footer class="footer closing" id="download" aria-labelledby="close-h">
+<footer class="footer closing g2" id="download" aria-labelledby="close-h">
   <div class="wrap">
     <div class="closing__cta">
       <div class="section-head">
         <h2 id="close-h">Download enquadre</h2>
         <p>Free and open source under the MIT license.</p>
       </div>
+      <div class="btn-row"><a class="btn btn--primary" href="https://github.com/Microck/enquadre/releases/latest">Latest release</a></div>
       <ul class="rows downloads">
-        <li><span class="rows__name">Windows 10 and 11</span><span class="rows__value">x64 and Arm64</span>
-          <span class="rows__links"><a href="https://github.com/Microck/enquadre/releases/download/v0.1.1/enquadre-0.1.1-windows-x64-Setup.exe">Installer</a><a href="https://github.com/Microck/enquadre/releases/download/v0.1.1/enquadre-0.1.1-windows-x64-portable.zip">Portable zip</a><a href="https://github.com/Microck/enquadre/releases/download/v0.1.1/enquadre-0.1.1-windows-arm64-Setup.exe">Arm64 installer</a><a href="https://github.com/Microck/enquadre/releases/download/v0.1.1/enquadre-0.1.1-windows-arm64-portable.zip">Arm64 portable zip</a></span></li>
+        <li><span class="rows__name">Windows 10 and 11</span><span class="rows__value">x64</span>
+          <span class="rows__links"><a href="https://github.com/Microck/enquadre/releases/download/v0.1.1/enquadre-0.1.1-windows-x64-Setup.exe">Installer</a><a href="https://github.com/Microck/enquadre/releases/download/v0.1.1/enquadre-0.1.1-windows-x64-portable.zip">Portable zip</a></span></li>
+        <li><span class="rows__name">Windows on Arm</span><span class="rows__value">Arm64</span>
+          <span class="rows__links"><a href="https://github.com/Microck/enquadre/releases/download/v0.1.1/enquadre-0.1.1-windows-arm64-Setup.exe">Installer</a><a href="https://github.com/Microck/enquadre/releases/download/v0.1.1/enquadre-0.1.1-windows-arm64-portable.zip">Portable zip</a></span></li>
         <li><span class="rows__name">macOS 12 or later</span><span class="rows__value">signed and notarized</span>
           <span class="rows__links"><a href="https://github.com/Microck/enquadre/releases/download/v0.1.1/enquadre-0.1.1-macos-arm64.dmg">Apple silicon</a><a href="https://github.com/Microck/enquadre/releases/download/v0.1.1/enquadre-0.1.1-macos-x64.dmg">Intel</a></span></li>
         <li><span class="rows__name">Linux</span><span class="rows__value">amd64 and arm64</span>
           <span class="rows__links"><a href="https://github.com/Microck/enquadre/releases/download/v0.1.1/enquadre-0.1.1-linux-amd64.AppImage">AppImage</a><a href="https://github.com/Microck/enquadre/releases/tag/v0.1.1">All files</a></span></li>
       </ul>
     </div>
-    <div class="closing__links">
-      <div class="grid">
-        <div class="span-6 stack-4">
-          <a class="nav__logo" href="#top"><img class="brand-icon" src="/enquadre-icon.png" alt="" width="28" height="28">enquadre</a>
-        </div>
-        <div class="span-3 footer__col"><h3>Docs</h3><ul><li><a href="/docs/install/">Install</a></li><li><a href="/docs/capture/">Capture</a></li><li><a href="/docs/editor/">Editor</a></li></ul></div>
-        <div class="span-3 footer__col"><h3>Project</h3><ul><li><a href="https://github.com/Microck/enquadre">Source code</a></li><li><a href="https://github.com/Microck/enquadre/blob/main/CHANGELOG.md">Changelog</a></li></ul></div>
+    <div class="closing__links cropfoot">
+      <div class="cf-grid">
+        <div><a class="nav__logo" href="#top"><img class="brand-icon" src="/enquadre-icon.png" alt="" width="28" height="28">enquadre</a><p>A small screenshot tool for Windows, macOS and Linux.</p></div>
+        <div class="cf-col"><h3>Docs</h3><ul><li><a href="/docs/install/">Install</a></li><li><a href="/docs/capture/">Capture</a></li><li><a href="/docs/editor/">Editor</a></li><li><a href="/benchmarks/">Benchmarks</a></li></ul></div>
+        <div class="cf-col"><h3>Project</h3><ul><li><a href="https://github.com/Microck/enquadre">Source code</a></li><li><a href="https://github.com/Microck/enquadre/releases">Releases</a></li><li><a href="https://github.com/Microck/enquadre/blob/main/CHANGELOG.md">Changelog</a></li></ul></div>
+        <div class="cf-col"><h3>Numbers</h3><ul><li><a href="/benchmarks/">59 ms to the capture screen</a></li><li><a href="/benchmarks/">1.2 MB at idle</a></li><li><a href="/benchmarks/">2.5 MB installer</a></li></ul></div>
       </div>
-      <div class="footer__legal">
-        <span>&copy; 2026 Microck &nbsp; <a href="https://github.com/Microck/enquadre/blob/main/LICENSE">MIT license</a></span>
+      <div class="cf-sheet">
+        <span class="cf-reg" aria-hidden="true"></span><span class="cf-mark tl" aria-hidden="true"></span><span class="cf-mark tr" aria-hidden="true"></span><span class="cf-mark bl" aria-hidden="true"></span><span class="cf-mark br" aria-hidden="true"></span>
+        <span class="cf-word" aria-hidden="true"><span>en<span class="cf-q">quadre</span><i class="cf-base"></i></span></span>
+        <div class="cf-crop" tabindex="0" role="group" aria-label="Crop frame over the name. Arrow keys move it, Shift and arrow keys resize it, Ctrl moves 10 pixels."><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><div class="cf-badge" aria-hidden="true"></div></div>
       </div>
+      <div class="cf-legal"><span>&copy; 2026 Microck</span><a href="https://github.com/Microck/enquadre/blob/main/LICENSE">MIT license</a></div>
     </div>
   </div>
 </footer>
@@ -273,5 +279,6 @@
 <script type="module" src="assets/system.js"></script>
 <script type="module" src="assets/motion/motion.js"></script>
 <script type="module" src="assets/layout/layout.js"></script>
+<script type="module" src="assets/footer.js"></script>
 </body>
 </html>
