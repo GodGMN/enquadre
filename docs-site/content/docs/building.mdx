@@ -12,16 +12,18 @@ cargo build --release --locked
 cargo test --release
 ```
 
-The release packages use the `dist` profile instead of `--release`: whole-program optimization and size-focused settings make every download about 40% smaller. Build with `--profile dist` to reproduce a release binary.
+The release packages use the `dist` profile instead of `--release`. It turns on whole-program optimization and optimizes for size, which took the Windows installer from 4.3 MB to 2.5 MB. Build with `--profile dist` to reproduce a release binary.
 
 ## Windows
 
-Use the x64 MSVC toolchain and the Windows SDK. The GPUI dependencies are large, so set `CARGO_TARGET_DIR` to a drive with free space. The build links the C runtime statically.
+Use the MSVC toolchain for x64 or Arm64 and the Windows SDK. The GPUI dependencies are large, so set `CARGO_TARGET_DIR` to a drive with free space. The build links the C runtime statically.
 
 ```powershell
 $env:CARGO_TARGET_DIR = 'D:\enquadre-build'
 cargo build --release --locked --target x86_64-pc-windows-msvc
 ```
+
+On Arm64, use `--target aarch64-pc-windows-msvc`.
 
 ## macOS
 

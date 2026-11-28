@@ -5,7 +5,7 @@ description: A lightweight screenshot tool for Windows, macOS and Linux.
 
 Enquadre lives in your tray, which is the menu bar on macOS. Press the shortcut and drag across a region or click a window. Then copy the capture, save it, or open it in the editor to mark it up.
 
-Enquadre runs offline. The tray idles at about 9 MB on Windows, and the capture screen opens in under 100 ms.
+Enquadre runs offline. On Windows the tray idles at 1.2 MB, and the capture screen opens in 59 ms ([benchmarks](/docs/benchmarks/)).
 
 <Cards>
   <Card title="Install" href="/docs/install/">Download the build for your system and set your shortcut.</Card>
@@ -16,7 +16,7 @@ Enquadre runs offline. The tray idles at about 9 MB on Windows, and the capture 
 
 ## How it is built
 
-The tray process is plain native code with no UI framework loaded. This keeps the tray small while it waits for the shortcut.
+The tray is plain native code with no UI framework loaded, which is why it stays small while it waits for the shortcut.
 
 The editor and the settings window are [GPUI](https://www.gpui.rs) processes that the tray starts from the same executable. Each process exits when you close its window.
 

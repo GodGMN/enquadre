@@ -4,8 +4,8 @@
 
 ### 0.1.1
 
-- Smaller downloads on every platform: the Windows installer is now 2.5 MB.
-- Windows on Arm builds: a native Arm64 installer and portable zip.
+- Smaller downloads on every platform. The Windows installer went from 4.3 MB to 2.5 MB.
+- Native builds for Windows on Arm, as an installer and a portable zip.
 - A GitHub button in the editor's header opens the project page.
 
 ### 0.1.0 (first release)

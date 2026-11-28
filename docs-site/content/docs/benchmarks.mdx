@@ -44,14 +44,14 @@ Each tool ran alone, with its default settings, from a fresh start:
 
 **Memory at idle** is the private working set, which is the Memory column in Task Manager, summed over the tool's processes. The table shows the median of the 12 samples.
 
-**Download** is the size of the official Windows download: the installer for each tool.
+**Download** is the size of each tool's Windows installer.
 
 ## Notes on single tools
 
-- **Lightshot** was timed on Delete, the key it was bound to on this PC. The key does not change the timing.
+- **Lightshot** ran on Delete, the key it was bound to on this PC. The key does not change the timing.
 - **Greenshot** used 6.5 MB at idle in one run and 12.0 MB in another, because .NET programs release memory over time. The table shows the later run, which is the one its timings come from.
 - **ShareX** opens a welcome window on its first start. The script closes it before the idle period, as a new user would.
 
 ## What is not measured
 
-macOS and Linux are not measured. The results above apply only to this Windows PC; a slower PC is slower for every tool.
+I did not measure macOS or Linux. The results above come from this one Windows PC. A slower PC is slower for every tool.

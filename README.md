@@ -1,7 +1,7 @@
 <div align="center">
   <img src=".github/assets/enquadre-logo.png" width="128" height="128" alt="enquadre logo">
   <h1>enquadre</h1>
-  <p>lightweight screenshot tool for windows, macos and linux: select, annotate, copy.</p>
+  <p>a small screenshot tool for windows, macos and linux.</p>
   <p>
     <a href="https://github.com/Microck/enquadre/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/release/Microck/enquadre.svg?variant=secondary&amp;size=xs&amp;logo=false&amp;mode=dark"><img src="https://shieldcn.dev/github/release/Microck/enquadre.svg?variant=secondary&amp;size=xs&amp;logo=false&amp;mode=light" alt="release"></picture></a>
     <a href="https://github.com/Microck/enquadre/releases"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/downloads/Microck/enquadre.svg?variant=secondary&amp;size=xs&amp;logo=false&amp;mode=dark"><img src="https://shieldcn.dev/github/downloads/Microck/enquadre.svg?variant=secondary&amp;size=xs&amp;logo=false&amp;mode=light" alt="total downloads"></picture></a>
@@ -12,13 +12,13 @@
 
 ---
 
-enquadre is an unbloated screenshot tool for windows, macos and linux that is ready before you are. press a shortcut to drag a region or click a window, then copy, save or open the editor. it runs offline with no account and makes network calls only when you set up your own command to run after a capture.
+press a shortcut, drag a region or click a window, then copy it, save it or open it in the editor. enquadre works offline and needs no account. it only goes online if you set up your own command to run after a capture.
 
 [documentation](https://enquadre.micr.dev/docs) | [releases](https://github.com/Microck/enquadre/releases) | [changelog](CHANGELOG.md)
 
 ## why
 
-on the same pc, enquadre opened its capture screen in a 59 ms median, the fastest of the five tools measured. in the same test, flameshot took 105 ms, sharex took 112 ms, lightshot took 140 ms and greenshot took 250 ms. at idle, enquadre used 1.2 mb of memory compared with 6.1 to 23.4 mb for the others. the windows installer is 2.5 mb compared with 168 mb for sharex, and builds for windows, macos and linux are free under the mit license.
+on one pc, enquadre showed its capture screen in 59 ms, the fastest of six tools tested. flameshot took 105 ms, sharex 22.5 took 112 ms, lightshot 140 ms, sharex 21 153 ms and greenshot 250 ms. sitting in the tray, enquadre used 1.2 mb of memory, against 6.1 to 23.4 mb for the rest. the windows installer is 2.5 mb. sharex's is 168 mb. every number is on the [benchmarks page](https://enquadre.micr.dev/benchmarks/).
 
 - press a shortcut to drag a region or click a window, with snapping to windows and panes and a magnifier for pixel-exact edges
 - pick copy, save or edit from a small bar under the selection, or skip the bar with quick copy and quick save
@@ -39,9 +39,9 @@ download the build for windows, macos or linux from [releases](https://github.co
 
 release files follow `enquadre-<version>-<platform>-<arch>`, and each release includes `SHA256SUMS.txt`. the windows installer is 2.5 mb and needs no admin rights. the portable zip holds the same executable, and both read settings from the same folder. macos builds are signed and notarized.
 
-the first launch opens a welcome window where you can set the shortcut and turn on start at login. on macos, that window also requests screen recording permission.
+the first launch opens a welcome window where you set the shortcut and turn on start at login. on macos it also asks for screen recording permission.
 
-on linux, the tray requires a statusnotifieritem host such as kde, xfce, cinnamon or gnome with the appindicator extension. wayland does not provide global shortcuts to apps, so bind a key to `Enquadre --capture` in your desktop keyboard settings. the welcome window displays the exact command for your install.
+on linux, the tray requires a statusnotifieritem host such as kde, xfce, cinnamon or gnome with the appindicator extension. wayland does not provide global shortcuts to apps, so bind a key to `Enquadre --capture` in your desktop keyboard settings. the welcome window shows the exact command for your install.
 
 ## capture
 
@@ -67,7 +67,7 @@ the editor runs in its own process so the tray stays small while idle. every dra
 
 ## after capture
 
-enquadre makes no network calls on its own, and can run your command after every copy or save. set the command in **settings...** or `settings.txt`:
+enquadre never goes online by itself, but it can run your command after every copy or save. set the command in **settings...** or `settings.txt`:
 
 ```text
 after curl -s -F file=@{file} https://example.com/upload
@@ -87,7 +87,7 @@ cd enquadre
 cargo build --release --locked
 ```
 
-building on windows requires the msvc toolchain and the windows sdk. building on linux requires the gpui system libraries and a one-line `xattr` patch. read the [build guide](https://enquadre.micr.dev/docs/building) for setup steps.
+windows builds need the msvc toolchain and the windows sdk. linux builds need the gpui system libraries and a one-line `xattr` patch. the [build guide](https://enquadre.micr.dev/docs/building) has the steps.
 
 ## credits
 
