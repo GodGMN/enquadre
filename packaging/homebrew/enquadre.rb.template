@@ -1,0 +1,18 @@
+cask "enquadre" do
+  arch arm: "arm64", intel: "x64"
+
+  version "@VERSION@"
+  sha256 arm:   "@SHA256_MACOS_ARM64@",
+         intel: "@SHA256_MACOS_X64@"
+
+  url "https://github.com/Microck/enquadre/releases/download/v#{version}/enquadre-#{version}-macos-#{arch}.dmg"
+  name "Enquadre"
+  desc "Lightweight screenshot tool: select, annotate, copy"
+  homepage "https://enquadre.micr.dev"
+
+  depends_on macos: ">= :monterey"
+
+  app "Enquadre.app"
+
+  zap trash: "~/Library/Application Support/Enquadre"
+end

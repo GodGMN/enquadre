@@ -1,0 +1,24 @@
+---
+title: Quick actions and delay
+description: Copy or save the moment you let go of the mouse, and capture menus with a countdown.
+---
+
+## Quick copy and quick save
+
+**Quick copy** and **Quick save** in Settings act on the selection as soon as you let go of the mouse, with no Copy, Save or Edit bar. Quick save writes a timestamped PNG to your save folder without a dialog, and never overwrites an earlier file: a second capture in the same second becomes `name (2).png`.
+
+Each one is **Off**, on the **Main shortcut**, or on a shortcut of its **Own**:
+
+- **Main shortcut**: every capture copies or saves right away. With both on the main shortcut, it copies and saves.
+- **Own shortcut**: the main shortcut keeps the bar, and a second key does the quick action. The default is the main shortcut plus a modifier it doesn't use, so **Ctrl+PrtSc** gives **Ctrl+Shift+PrtSc**. Click the key caps to choose another.
+
+On Wayland, bind `--capture --copy` and `--capture --save` in your desktop's keyboard settings instead.
+
+## Delay
+
+**Delay before capture** in Settings waits 1 to 10 seconds after every shortcut press, counting down by the pointer, so you can open a menu or hover a button first.
+**Delayed capture** in the tray menu does the same once, for 3, 5 or 10 seconds.
+
+## Show last saved file
+
+**Show last saved file** in the tray menu opens Explorer, Finder or your file manager with the file selected.

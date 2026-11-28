@@ -1,0 +1,215 @@
+# Tests and builds Enquadre for every push to main and every pull request. Pushing a `v*` tag
+# whose version matches Cargo.toml also packages every platform and publishes a GitHub release:
+#
+#   windows x64     enquadre-<v>-windows-x64-Setup.exe, enquadre-<v>-windows-x64-portable.zip
+#   macos           enquadre-<v>-macos-arm64.dmg, enquadre-<v>-macos-x64.dmg
+#   linux           enquadre-<v>-linux-{amd64,arm64}.{AppImage,flatpak,tar.gz}
+#   all             enquadre-<v>-source.tar.gz, SHA256SUMS.txt, Scoop and Homebrew manifests
+#
+# macOS signing and notarization run when these repository secrets exist:
+# MACOS_CERTIFICATE (base64 Developer ID .p12), MACOS_CERTIFICATE_PASSWORD,
+# APPLE_API_KEY (App Store Connect .p8 contents), APPLE_API_KEY_ID, APPLE_API_ISSUER.
+# Only tag builds receive them; other builds, and builds without them, are ad-hoc signed.
+name: release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - id: version
+        # Tags must name the version in Cargo.toml, so the exe, the bundles and the file names
+        # all agree. Other builds are labelled with the Cargo version too.
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match Cargo.toml version $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked --target x86_64-pc-windows-msvc
+      - name: Installer and portable zip
+        shell: pwsh
+        run: |
+          $prefix = "enquadre-$env:VERSION-windows-x64"
+          $exe = (Resolve-Path target/x86_64-pc-windows-msvc/release/Enquadre.exe).Path
+          New-Item -ItemType Directory dist, portable | Out-Null
+          Copy-Item $exe portable/
+          Copy-Item LICENSE portable/LICENSE.txt
+          Compress-Archive portable/* "dist/$prefix-portable.zip"
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) { choco install nsis -y --no-progress }
+          $env:PATH += ";${env:ProgramFiles(x86)}\NSIS"
+          makensis -V3 "-DVERSION=$env:VERSION" "-DEXE=$exe" "-DLICENSE=$((Resolve-Path LICENSE).Path)" `
+            "-DICON=$((Resolve-Path assets/logo/enquadre.ico).Path)" "-DOUTPUT=$PWD\dist\$prefix-Setup.exe" `
+            packaging/windows/installer.nsi
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-windows
+          path: dist/*
+          if-no-files-found: error
+
+  macos:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            target: aarch64-apple-darwin
+            arch: arm64
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Bundle, sign and notarize
+        # Only release tags sign and notarize; other builds stay ad-hoc signed and fast.
+        env:
+          MACOS_CERTIFICATE: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.MACOS_CERTIFICATE || '' }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.MACOS_CERTIFICATE_PASSWORD || '' }}
+          APPLE_API_KEY: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.APPLE_API_KEY || '' }}
+          APPLE_API_KEY_ID: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.APPLE_API_KEY_ID || '' }}
+          APPLE_API_ISSUER: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.APPLE_API_ISSUER || '' }}
+        run: packaging/macos/bundle.sh "$VERSION" ${{ matrix.arch }}
+      - name: Remove signing keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-macos-${{ matrix.arch }}
+          path: dist/macos/*.dmg
+          if-no-files-found: error
+
+  linux:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    # 24.04 (glibc 2.39) matches OpenVector's Linux packages and has a flatpak and appstream
+    # recent enough for the 25.08 runtime.
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: System libraries and packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-x11-dev libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev \
+            libwayland-dev libdbus-1-dev libpipewire-0.3-dev libgbm-dev libegl-dev libfontconfig-dev \
+            libfreetype-dev libvulkan-dev libxdo-dev libssl-dev clang \
+            desktop-file-utils appstream flatpak
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user --noninteractive flathub org.freedesktop.Platform//25.08
+      - name: Patch xattr 0.2.3
+        # GPUI pulls xattr 0.2.3, which reads libc::ENOATTR; current libc no longer defines it
+        # on Linux, where it always equaled ENODATA. scripts/linux-preview.sh does the same.
+        run: |
+          cargo fetch --locked
+          src=$(ls -d ~/.cargo/registry/src/*/xattr-0.2.3 | head -1)
+          cp -r "$src" "$RUNNER_TEMP/xattr-0.2.3"
+          sed -i 's/::libc::ENOATTR;/::libc::ENODATA;/' "$RUNNER_TEMP/xattr-0.2.3/src/sys/mod.rs"
+          echo "XATTR=--config patch.crates-io.xattr.path=\"$RUNNER_TEMP/xattr-0.2.3\"" >> "$GITHUB_ENV"
+      - run: cargo test --release $XATTR
+      - run: cargo build --release $XATTR
+      - run: packaging/linux/package.sh "$VERSION" ${{ matrix.arch }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-linux-${{ matrix.arch }}
+          path: dist/linux/*
+          if-no-files-found: error
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [version, windows, macos, linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: dist
+      - name: Source archive, checksums and package manifests
+        run: |
+          git archive --format=tar.gz --prefix="enquadre-$VERSION/" --output="dist/enquadre-$VERSION-source.tar.gz" HEAD
+          (cd dist && sha256sum -- * > SHA256SUMS.txt)
+          sum() { awk -v f="$1" '$2 == f { print $1 }' dist/SHA256SUMS.txt; }
+          sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHA256_WINDOWS_X64@/$(sum "enquadre-$VERSION-windows-x64-portable.zip")/" \
+            packaging/scoop/enquadre.json.template > dist/enquadre.json
+          sed -e "s/@VERSION@/$VERSION/g" \
+            -e "s/@SHA256_MACOS_ARM64@/$(sum "enquadre-$VERSION-macos-arm64.dmg")/" \
+            -e "s/@SHA256_MACOS_X64@/$(sum "enquadre-$VERSION-macos-x64.dmg")/" \
+            packaging/homebrew/enquadre.rb.template > dist/enquadre.rb
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" dist/* --clobber
+          else
+            gh release create "$RELEASE_TAG" dist/* --verify-tag --generate-notes --latest --title "enquadre $VERSION"
+          fi

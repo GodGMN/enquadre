@@ -1,0 +1,29 @@
+---
+title: Linux
+description: Tray hosts, Wayland shortcuts, multi-monitor capture and OCR on Linux.
+---
+
+## Tray
+
+The tray icon needs a StatusNotifierItem host: KDE, Xfce and Cinnamon have one, and GNOME needs the AppIndicator extension.
+
+## X11
+
+On X11 Enquadre registers its global shortcut itself, snaps to windows, and can draw the cursor into captures.
+
+## Wayland
+
+Wayland gives apps no global shortcuts. Bind a key in your desktop's keyboard settings to the command the welcome window shows, which runs `--capture` on the executable you started. For quick actions on keys of their own, bind `--capture --copy` and `--capture --save` too.
+
+The capture screen covers every monitor at once, each at its own scale. Enquadre captures each output at native resolution with wlr-screencopy on sway, Hyprland and other wlroots compositors, and with the screenshot portal on GNOME and KDE. It shows one overlay per output (layer-shell, or a full-screen window per output on GNOME).
+A selection stays on the monitor where you start it, and a click without dragging selects that whole monitor. Wayland doesn't let apps see other windows, so there is no window snapping.
+
+When GNOME's permission dialog asks what to share, share the entire screen. A window or area share can't be told apart from the desktop layout, so Enquadre rejects it.
+
+## Flatpak
+
+The Flatpak can see the Pictures folder (for quick save) and the autostart folder (for Start at login), and talks to the tray host, notifications and the file manager. Start at login and the Wayland shortcut command use `flatpak run dev.micr.enquadre`. To save elsewhere without the save dialog, grant the folder with `flatpak override --user --filesystem=<folder> dev.micr.enquadre`. **Copy text** needs `tesseract`, which the Flatpak runtime doesn't include; use the AppImage or tarball for OCR.
+
+## OCR
+
+**Copy text** in the editor runs `tesseract`. Install `tesseract-ocr` from your distribution.

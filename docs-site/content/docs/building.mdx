@@ -1,0 +1,59 @@
+---
+title: Building
+description: Build Enquadre from source and preview the editor on Linux.
+---
+
+Enquadre is one Rust crate. Install Rust with rustup, then:
+
+```sh
+git clone https://github.com/Microck/enquadre.git
+cd enquadre
+cargo build --release --locked
+cargo test --release
+```
+
+## Windows
+
+Use the x64 MSVC toolchain and the Windows SDK. GPUI's dependencies are large, so point `CARGO_TARGET_DIR` at a drive with room. The build links the C runtime statically.
+
+```powershell
+$env:CARGO_TARGET_DIR = 'D:\enquadre-build'
+cargo build --release --locked --target x86_64-pc-windows-msvc
+```
+
+## macOS
+
+Xcode's command line tools are enough. After `cargo build --release --target aarch64-apple-darwin` (or `x86_64-apple-darwin`), `packaging/macos/bundle.sh <version> <arm64|x64>` builds `Enquadre.app` and its disk image, and signs and notarizes them when the release secrets are present.
+
+## Linux
+
+Install the libraries GPUI and the tray need (Debian and Ubuntu names):
+
+```sh
+sudo apt-get install libxkbcommon-x11-dev libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev \
+  libwayland-dev libdbus-1-dev libpipewire-0.3-dev libgbm-dev libegl-dev libfontconfig-dev \
+  libfreetype-dev libvulkan-dev libxdo-dev libssl-dev clang
+```
+
+GPUI 0.2.2 pulls `xattr 0.2.3`, which reads `libc::ENOATTR`; current `libc` no longer defines it on Linux, where it always equaled `ENODATA`. Patch a copy and point Cargo at it:
+
+```sh
+cargo fetch
+cp -r ~/.cargo/registry/src/*/xattr-0.2.3 /tmp/xattr-0.2.3
+sed -i 's/::libc::ENOATTR;/::libc::ENODATA;/' /tmp/xattr-0.2.3/src/sys/mod.rs
+cargo build --release --config 'patch.crates-io.xattr.path="/tmp/xattr-0.2.3"'
+```
+
+This is also why Enquadre isn't on crates.io yet: `cargo install` can't apply the patch.
+
+## Preview the editor on Linux
+
+`scripts/linux-preview.sh <input.png> <screenshot.png> [steps...]` builds `Enquadre --preview`, opens the image under Xvfb with Mesa's software Vulkan, runs optional xdotool steps (for example `"key 1"` or `"mousemove 100 300 mousedown 1 mousemove 300 420 mouseup 1"`, in window coordinates), and saves a screenshot. A `"shot <file.png>"` step saves an intermediate state. The script lists the packages it needs.
+
+## Timing
+
+`ENQUADRE_TRACE=1` prints timestamps to stderr when a shortcut arrives, the desktop is captured, and the capture screen is shown and painted.
+
+## Releases
+
+Set the version in `Cargo.toml`, add it to `CHANGELOG.md` and the AppStream file in `packaging/linux/`, then push a matching `v<version>` tag. `.github/workflows/release.yml` refuses a tag that doesn't match `Cargo.toml`. It tests and builds every platform, packages the Windows installer and portable zip (NSIS, `packaging/windows/`), the macOS disk images, and the Linux AppImage, Flatpak and tarball (`packaging/linux/package.sh`), writes `SHA256SUMS.txt` and the Scoop and Homebrew manifests, and publishes a GitHub release.

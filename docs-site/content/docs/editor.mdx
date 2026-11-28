@@ -1,0 +1,45 @@
+---
+title: Editor
+description: Mark up a capture with arrows, text, redaction, crop, numbered steps and a frame.
+---
+
+The editor opens from **Edit** under a selection, from **Open image...** or **Edit clipboard image** in the tray menu, or with `Enquadre <image>`. **Ctrl+V** or dropping an image file replaces the picture.
+
+The header has Undo, Redo, **Copy** and **Save** (PNG, JPEG or WebP from the arrow next to it). Tools live in a floating dock, and a tray below it holds the settings for the active tool or the selected drawing.
+
+## Drawings
+
+Drawings stay editable until you copy or save. Select one to move it, drag its handles to resize it, restyle it, reorder it, duplicate it or delete it.
+Text, Rectangle, Arrow and Pen share one color and size, and the last swatch opens a custom color picker.
+
+- **Redact** covers an area with pixels, blur or black. Only black hides the content for certain.
+- **Crop** has Free, 1:1, 4:3, 16:9 and 9:16 presets.
+- **Frame** adds a background (ten presets, none, or a custom color), padding, rounded corners and a shadow. Copy and Save include it.
+- **Spotlight** dims everything outside a box.
+- **N** places numbered step markers that count up as you click.
+
+The editor remembers your last tool, colors, sizes and export format. The export menu also sets JPEG quality; WebP is lossless.
+
+## Copy text
+
+**Copy text** (the scan icon, **Ctrl+Shift+C**) puts the words in the image on the clipboard. It uses the system OCR: Windows.Media.Ocr on Windows, Vision on macOS, and `tesseract` on Linux.
+
+## Shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| 1 or V, 2 or P, 3 or H, 4 or A, 5 or U | Select, Pen, Highlight, Arrow, Rectangle |
+| 6 or X, 7 or R, 8 or C, 9 or B, S, N | Text, Redact, Crop, Frame, Spotlight, numbered steps |
+| Ctrl+Z / Ctrl+Y or Ctrl+Shift+Z | Undo / redo |
+| Ctrl+C / Ctrl+S | Copy the image / save it in the chosen format |
+| Ctrl+Shift+C | Copy the text in the image |
+| Delete, Ctrl+D | Delete or duplicate the selection |
+| Ctrl+] / Ctrl+[ | Bring the selection forward / send it backward |
+| Arrow keys (Shift: 10 px) | Nudge the selection |
+| ], F, 0 | Rotate 90°, flip horizontally, reset crop, rotation and flip |
+| Enter | Finish a crop; in text, a new line (Escape or Ctrl+Enter finishes) |
+| = / - / Z / Ctrl+1 | Zoom in, zoom out, fit, 100% (Ctrl+wheel zooms; the wheel pans while zoomed) |
+| ? | Keyboard shortcuts |
+| Escape | Close a menu, deselect, or close the editor |
+
+On macOS, use Cmd where the table says Ctrl.

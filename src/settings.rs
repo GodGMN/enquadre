@@ -1,0 +1,325 @@
+//! Saved settings, shared by the tray and editor processes.
+//!
+//! One `name value...` line each in `settings.txt`, in the platform's per-user app folder.
+//! Every change is a read-modify-write of the whole file (`update`), so the tray and an editor
+//! process can each change their own lines without overwriting the other's. Missing or
+//! unreadable lines keep their defaults.
+
+use std::path::PathBuf;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Settings {
+    /// Windows capture shortcut as (modifiers, virtual key). `None` uses the default.
+    pub shortcut: Option<(u32, u32)>,
+    /// macOS and Linux capture shortcut as a `global-hotkey` accelerator ("shift+super+KeyS").
+    pub hotkey: Option<String>,
+    /// Snap to windows on the capture screen.
+    pub snap: bool,
+    /// Show the magnifier next to the pointer on the capture screen.
+    pub magnifier: bool,
+    /// Draw the mouse pointer into captures.
+    pub cursor: bool,
+    /// Capture-bar buttons show only their icons, without labels.
+    pub icon_only: bool,
+    /// JPEG quality, 1 to 100. WebP is always lossless and PNG has no quality.
+    pub quality: u8,
+    /// Folder of the last save, where the next save dialog opens.
+    pub folder: Option<PathBuf>,
+    /// The editor's last tool, colors and sizes (`editor_ui::Prefs`), stored opaquely.
+    pub editor: Option<String>,
+    /// Which shortcut copies as soon as a selection is made, skipping the action bar.
+    pub quick_copy: Quick,
+    /// The quick-copy shortcut for `Quick::Own`, as a `global-hotkey` accelerator on every
+    /// platform ("shift+Delete"). `None` adds a modifier to the main shortcut
+    /// (`settings_ui::quick_accelerator`).
+    pub copy_shortcut: Option<String>,
+    /// Which shortcut saves as soon as a selection is made, to the save folder without a
+    /// dialog. With quick copy also on the main shortcut, that shortcut does both.
+    pub quick_save: Quick,
+    /// The quick-save shortcut for `Quick::Own`, like `copy_shortcut`.
+    pub save_shortcut: Option<String>,
+    /// The last image saved, by any process, for Show last saved file.
+    pub last_save: Option<PathBuf>,
+    /// The first-launch window (`welcome`) has been shown.
+    pub onboarded: bool,
+    /// Seconds to wait between the shortcut and the screenshot, 0 to 10.
+    pub delay: u8,
+    /// A command run after every copy or save (`after::run`).
+    pub after: Option<String>,
+    /// Wayland: the last region used and its output's name, for R (each capture there is a
+    /// fresh process, so it can't stay in memory).
+    pub region: Option<(String, [i32; 4])>,
+}
+
+/// Where a quick action (copy or save on release) lives: off, on the main shortcut, or on a
+/// shortcut of its own (the main one then keeps the Copy/Save/Edit bar).
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub enum Quick {
+    #[default]
+    Off,
+    Main,
+    Own,
+}
+
+/// What started a capture: the main shortcut (or the tray's Capture), or one of the quick
+/// shortcuts.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Trigger {
+    Main,
+    Copy,
+    Save,
+}
+
+/// What finishing a selection does at once, skipping the action bar. Neither: show the bar.
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub struct QuickActions {
+    pub copy: bool,
+    pub save: bool,
+}
+
+impl QuickActions {
+    pub fn any(self) -> bool {
+        self.copy || self.save
+    }
+}
+
+impl Settings {
+    /// The quick actions a capture started by `trigger` runs.
+    pub fn quick_actions(&self, trigger: Trigger) -> QuickActions {
+        match trigger {
+            Trigger::Main => QuickActions { copy: self.quick_copy == Quick::Main, save: self.quick_save == Quick::Main },
+            Trigger::Copy => QuickActions { copy: true, save: false },
+            Trigger::Save => QuickActions { copy: false, save: true },
+        }
+    }
+
+    /// Where saves without a dialog go: the folder of the last save, else Pictures.
+    pub fn save_folder(&self) -> PathBuf {
+        self.folder.clone().unwrap_or_else(|| {
+            let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap_or_default();
+            PathBuf::from(home).join("Pictures")
+        })
+    }
+}
+
+/// Records a finished save: its folder for the next save dialog, and the file for Show last
+/// saved file. A failure here isn't worth bothering the user about.
+pub fn saved(path: &std::path::Path) {
+    let _ = update(|saved| {
+        saved.folder = path.parent().map(|folder| folder.to_owned());
+        saved.last_save = Some(path.to_owned());
+    });
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            shortcut: None,
+            hotkey: None,
+            snap: true,
+            magnifier: true,
+            cursor: false,
+            icon_only: false,
+            quality: 92,
+            folder: None,
+            editor: None,
+            region: None,
+            after: None,
+            quick_copy: Quick::Off,
+            copy_shortcut: None,
+            quick_save: Quick::Off,
+            save_shortcut: None,
+            last_save: None,
+            onboarded: false,
+            delay: 0,
+        }
+    }
+}
+
+/// `ENQUADRE_SETTINGS_DIR` overrides the folder, for tests.
+pub fn file() -> PathBuf {
+    if let Some(dir) = std::env::var_os("ENQUADRE_SETTINGS_DIR") {
+        return PathBuf::from(dir).join("settings.txt");
+    }
+    let base = if cfg!(windows) {
+        std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
+    } else if cfg!(target_os = "macos") {
+        std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Library/Application Support"))
+    } else {
+        std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
+    };
+    base.unwrap_or_else(std::env::temp_dir)
+        .join("Enquadre")
+        .join("settings.txt")
+}
+
+pub fn load() -> Settings {
+    parse(&std::fs::read_to_string(file()).unwrap_or_default())
+}
+
+/// Applies `change` to the settings on disk and writes them back.
+pub fn update(change: impl FnOnce(&mut Settings)) -> std::io::Result<()> {
+    let mut settings = load();
+    change(&mut settings);
+    let path = file();
+    std::fs::create_dir_all(path.parent().expect("settings file has a folder"))?;
+    std::fs::write(path, format(&settings))
+}
+
+fn parse(text: &str) -> Settings {
+    let mut settings = Settings::default();
+    for line in text.lines() {
+        let (name, value) = line.split_once(' ').unwrap_or((line, ""));
+        match name {
+            "shortcut" => {
+                if let Some((mods, key)) = value.split_once(' ')
+                    && let (Ok(mods), Ok(key)) = (mods.parse(), key.parse())
+                {
+                    settings.shortcut = Some((mods, key));
+                }
+            }
+            "hotkey" if !value.is_empty() => settings.hotkey = Some(value.to_owned()),
+            "snap" => settings.snap = value == "on",
+            "magnifier" => settings.magnifier = value == "on",
+            "cursor" => settings.cursor = value == "on",
+            "icon-only" => settings.icon_only = value == "on",
+            "quality" => {
+                if let Ok(q) = value.parse::<u8>() {
+                    settings.quality = q.clamp(1, 100);
+                }
+            }
+            "folder" if !value.is_empty() => settings.folder = Some(value.into()),
+            "editor" if !value.is_empty() => settings.editor = Some(value.to_owned()),
+            "quick-copy" => settings.quick_copy = parse_quick(value),
+            "quick-save" => settings.quick_save = parse_quick(value),
+            "copy-shortcut" if !value.is_empty() => settings.copy_shortcut = Some(value.to_owned()),
+            "save-shortcut" if !value.is_empty() => settings.save_shortcut = Some(value.to_owned()),
+            "last-save" if !value.is_empty() => settings.last_save = Some(value.into()),
+            "onboarded" => settings.onboarded = value == "on",
+            "delay" => {
+                if let Ok(d) = value.parse::<u8>() {
+                    settings.delay = d.min(10);
+                }
+            }
+            "after" if !value.trim().is_empty() => settings.after = Some(value.trim().to_owned()),
+            "region" => {
+                let parts: Vec<&str> = value.split(' ').collect();
+                if let [name, rest @ ..] = &parts[..]
+                    && let Ok(r) = rest.iter().map(|v| v.parse()).collect::<Result<Vec<i32>, _>>()
+                    && let Ok(r) = <[i32; 4]>::try_from(r)
+                {
+                    settings.region = Some((name.to_string(), r));
+                }
+            }
+            _ => {}
+        }
+    }
+    settings
+}
+
+fn parse_quick(value: &str) -> Quick {
+    match value {
+        "main" => Quick::Main,
+        "own" => Quick::Own,
+        _ => Quick::Off,
+    }
+}
+
+fn quick_name(quick: Quick) -> &'static str {
+    match quick {
+        Quick::Off => "off",
+        Quick::Main => "main",
+        Quick::Own => "own",
+    }
+}
+
+fn format(settings: &Settings) -> String {
+    let mut text = String::new();
+    if let Some((mods, key)) = settings.shortcut {
+        text += &format!("shortcut {mods} {key}\n");
+    }
+    if let Some(hotkey) = &settings.hotkey {
+        text += &format!("hotkey {hotkey}\n");
+    }
+    text += &format!("snap {}\n", if settings.snap { "on" } else { "off" });
+    text += &format!("magnifier {}\n", if settings.magnifier { "on" } else { "off" });
+    text += &format!("cursor {}\n", if settings.cursor { "on" } else { "off" });
+    text += &format!("icon-only {}\n", if settings.icon_only { "on" } else { "off" });
+    text += &format!("quality {}\n", settings.quality);
+    text += &format!("quick-copy {}\n", quick_name(settings.quick_copy));
+    if let Some(keys) = &settings.copy_shortcut {
+        text += &format!("copy-shortcut {keys}\n");
+    }
+    text += &format!("quick-save {}\n", quick_name(settings.quick_save));
+    if let Some(keys) = &settings.save_shortcut {
+        text += &format!("save-shortcut {keys}\n");
+    }
+    if let Some(path) = &settings.last_save {
+        text += &format!("last-save {}\n", path.display());
+    }
+    if settings.onboarded {
+        text += "onboarded on\n";
+    }
+    text += &format!("delay {}\n", settings.delay);
+    if let Some(folder) = &settings.folder {
+        text += &format!("folder {}\n", folder.display());
+    }
+    if let Some(after) = &settings.after {
+        text += &format!("after {after}\n");
+    }
+    if let Some(editor) = &settings.editor {
+        text += &format!("editor {editor}\n");
+    }
+    if let Some((name, r)) = &settings.region {
+        text += &format!("region {name} {} {} {} {}\n", r[0], r[1], r[2], r[3]);
+    }
+    text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round_trips_every_field() {
+        let settings = Settings {
+            shortcut: Some((2, 46)),
+            hotkey: Some("shift+super+KeyS".into()),
+            snap: false,
+            magnifier: false,
+            cursor: true,
+            icon_only: true,
+            quality: 80,
+            folder: Some(r"C:\Users\me\Pictures\Shots and more".into()),
+            editor: Some("tool=4 color=ff3b30".into()),
+            region: Some(("DP-1".into(), [1, 2, 300, 400])),
+            after: Some("curl -F file=@{file} https://example.com".into()),
+            quick_copy: Quick::Own,
+            copy_shortcut: Some("shift+KeyC".into()),
+            quick_save: Quick::Main,
+            save_shortcut: Some("alt+KeyS".into()),
+            last_save: Some(r"C:\Users\me\Pictures\Enquadre 1.png".into()),
+            onboarded: true,
+            delay: 3,
+        };
+        assert_eq!(parse(&format(&settings)), settings);
+        assert_eq!(parse("garbage\nsnap on"), Settings::default());
+    }
+}
+
+/// Opens the settings file in the system's default editor, creating it with the current values
+/// first so every option is there to edit.
+pub fn open_in_editor() {
+    let path = file();
+    if !path.exists() {
+        let _ = update(|_| {});
+    }
+    #[cfg(windows)]
+    let _ = std::process::Command::new("notepad").arg(&path).spawn();
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open").arg("-t").arg(&path).spawn();
+    #[cfg(target_os = "linux")]
+    let _ = std::process::Command::new("xdg-open").arg(&path).spawn();
+}

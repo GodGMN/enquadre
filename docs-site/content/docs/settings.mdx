@@ -1,0 +1,32 @@
+---
+title: Settings
+description: The settings window and the plain-text settings file.
+---
+
+Choose **Settings...** in the tray menu. Every change saves at once.
+
+| Section | Settings |
+| --- | --- |
+| Shortcut | The capture shortcut, quick copy, quick save and the delay before capture |
+| Capture screen | Snap to windows, Magnifier, Include cursor, Icon-only buttons |
+| Saving | JPEG quality and the folder the save dialog opens in |
+| After capture | The command to run after every copy or save |
+
+**Include cursor** draws the pointer into captures on Windows, X11 and wlroots Wayland compositors.
+**Start with Windows** (or **Start at login**) adds Enquadre to your user's startup programs without admin rights. If you move the executable, turn it on again from the new place.
+
+## Change shortcut
+
+On Windows, **Change shortcut...** opens a small dialog. Press the keys you want: it shows them as key caps and says right away if Windows or another app already owns that combination. **Enter** or **Save** applies it, **Esc** or **Cancel** keeps the current one, and **Reset to default** goes back to **Ctrl+PrtSc**.
+
+## The settings file
+
+Settings are plain `name value` lines in `settings.txt`:
+
+| System | Folder |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\Enquadre` |
+| macOS | `~/Library/Application Support/Enquadre` |
+| Linux | `~/.config/Enquadre` |
+
+**Open settings file** in the settings window opens it in your editor. Set `ENQUADRE_SETTINGS_DIR` to use another folder.

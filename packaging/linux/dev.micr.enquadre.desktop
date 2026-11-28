@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Enquadre
+Comment=Capture, mark up and share screenshots
+Exec=Enquadre %F
+Icon=dev.micr.enquadre
+Categories=Graphics;
+MimeType=image/png;image/jpeg;image/webp;
+StartupNotify=false

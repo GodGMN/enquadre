@@ -1,0 +1,23 @@
+{
+  "version": "@VERSION@",
+  "description": "Lightweight screenshot tool: select, annotate, copy",
+  "homepage": "https://enquadre.micr.dev",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/Microck/enquadre/releases/download/v@VERSION@/enquadre-@VERSION@-windows-x64-portable.zip",
+      "hash": "@SHA256_WINDOWS_X64@"
+    }
+  },
+  "shortcuts": [["Enquadre.exe", "Enquadre"]],
+  "checkver": {
+    "github": "https://github.com/Microck/enquadre"
+  },
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/Microck/enquadre/releases/download/v$version/enquadre-$version-windows-x64-portable.zip"
+      }
+    }
+  }
+}

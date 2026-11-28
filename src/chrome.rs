@@ -1,0 +1,536 @@
+//! Capture-overlay chrome: the action bar under a selection and the size badge, drawn in the
+//! editor's style (dark raised panel, Inter, Hugeicons, burgundy primary button).
+//!
+//! The overlay is plain Win32/GDI, which cannot draw antialiased rounded shapes or SVG icons,
+//! so each piece is written as a small SVG and rasterized with resvg. Keeping it as SVG keeps
+//! the look in one readable place and crisp at any DPI scale. This module has no Win32 code, so
+//! the Linux preview build can render it to PNG for checking.
+
+use resvg::{tiny_skia, usvg};
+use std::sync::LazyLock;
+
+/// What the capture screen's buttons do. Every capture screen (Windows, X11/macOS, Wayland)
+/// shows these, in this order; the first is the default (Enter).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Action {
+    Copy,
+    Save,
+    Edit,
+}
+
+impl Action {
+    pub const ALL: [Action; 3] = [Action::Copy, Action::Save, Action::Edit];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Action::Copy => "Copy",
+            Action::Save => "Save",
+            Action::Edit => "Edit",
+        }
+    }
+
+    /// The icon's file in `assets/icons`.
+    pub fn icon(self) -> &'static str {
+        match self {
+            Action::Copy => "copy.svg",
+            Action::Save => "download.svg",
+            Action::Edit => "pen.svg",
+        }
+    }
+}
+
+/// Where the action bar goes, in any one coordinate space: right-aligned under `selection`
+/// with `gap` between them, or inside the selection's bottom edge when there is no room below,
+/// and always inside `area`.
+pub fn place_bar(selection: [i32; 4], (w, h): (i32, i32), gap: i32, area: [i32; 4]) -> (i32, i32) {
+    let x = (selection[2] - w).min(area[2] - w).max(area[0]);
+    let y = if selection[3] + gap + h <= area[3] {
+        (selection[3] + gap).max(area[1])
+    } else {
+        (selection[3] - gap - h).min(area[3] - h).max(area[1])
+    };
+    (x, y)
+}
+
+/// Keyboard focus after Tab (or Shift+Tab when `back`) among `count` buttons.
+pub fn cycle_focus(focus: Option<usize>, count: usize, back: bool) -> usize {
+    match (focus, back) {
+        (None, false) => 0,
+        (None, true) => count - 1,
+        (Some(i), false) => (i + 1) % count,
+        (Some(i), true) => (i + count - 1) % count,
+    }
+}
+
+const ICONS: [(&str, &str); 3] = [
+    ("copy.svg", include_str!("../assets/icons/copy.svg")),
+    ("download.svg", include_str!("../assets/icons/download.svg")),
+    ("pen.svg", include_str!("../assets/icons/pen.svg")),
+];
+
+// The editor's tokens (editor_ui.rs): text, secondary text, quiet labels and the accent.
+const TEXT: &str = "#fafafa";
+const SUBTLE: &str = "#ababb4";
+const QUIET: &str = "#9696a0";
+const ACCENT: &str = "#e07a95";
+/// Keyboard focus: a neutral ring that reads on the panel and on the burgundy primary button.
+const FOCUS_RING: &str = "#fafafa99";
+/// Button fills: hover and pressed, for the primary (burgundy) and ghost buttons.
+const PRIMARY_HOVER: &str = "#b43e64";
+const PRIMARY_PRESSED: &str = "#7d2142";
+const GHOST_HOVER: &str = "#80808a26";
+const GHOST_PRESSED: &str = "#80808a40";
+/// The bar's shadow margin, logical pixels: it floats over any screenshot, light or dark.
+const SHADOW: f32 = 12.;
+
+/// Bar metrics in logical pixels.
+pub const BAR_PAD: f32 = 4.;
+pub const BUTTON_H: f32 = 32.;
+const GAP: f32 = 2.;
+const FONT: f32 = 14.;
+
+static FONTS: LazyLock<std::sync::Arc<usvg::fontdb::Database>> = LazyLock::new(|| {
+    let mut db = usvg::fontdb::Database::new();
+    db.load_font_data(include_bytes!("../assets/fonts/Inter-Medium.ttf").to_vec());
+    db.load_font_data(include_bytes!("../assets/fonts/JetBrainsMono-Medium.ttf").to_vec());
+    std::sync::Arc::new(db)
+});
+
+/// A rasterized piece: premultiplied RGBA, `width` x `height` physical pixels. `inset` is the
+/// margin (physical pixels) around the content for its shadow: drawing the sprite at (x, y)
+/// puts the content's top-left there, so blitters start `inset` up and left of it.
+pub struct Sprite {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+    pub inset: i32,
+}
+
+/// Action button layout in logical pixels. The paddings differ so the visible ink, not the
+/// boxes, is centered: icons carry about 1.5 px of transparent inset inside their 16 px box,
+/// and the label's measured advance includes side bearings. `button_content_looks_centered`
+/// checks the result.
+pub const BUTTON_PAD_ICON: f32 = 14.;
+pub const BUTTON_PAD_LABEL: f32 = 15.;
+pub const BUTTON_ICON: f32 = 16.;
+pub const BUTTON_GAP: f32 = 8.;
+
+/// How the capture bar's buttons look: icon and label, or only the icon (the `icon-only`
+/// setting). Read once when a capture screen opens.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Buttons {
+    Labeled,
+    IconOnly,
+}
+
+impl Buttons {
+    pub fn saved() -> Self {
+        if crate::settings::load().icon_only { Buttons::IconOnly } else { Buttons::Labeled }
+    }
+}
+
+/// An icon-only button: the 16 px icon with 10 px on each side, a touch wider than tall.
+const ICON_ONLY_W: f32 = 36.;
+
+/// An action button's width: padding, icon, gap, label, padding; or the icon-only width.
+pub fn button_width(action: Action, buttons: Buttons) -> f32 {
+    match buttons {
+        Buttons::Labeled => {
+            BUTTON_PAD_ICON + BUTTON_ICON + BUTTON_GAP + label_width(action.label(), FONT).ceil() + BUTTON_PAD_LABEL
+        }
+        Buttons::IconOnly => ICON_ONLY_W,
+    }
+}
+
+fn button_widths(buttons: Buttons) -> [f32; Action::ALL.len()] {
+    Action::ALL.map(|action| button_width(action, buttons))
+}
+
+static LABEL_FONT: LazyLock<ab_glyph::FontRef<'static>> = LazyLock::new(|| {
+    ab_glyph::FontRef::try_from_slice(include_bytes!("../assets/fonts/Inter-Medium.ttf")).expect("bundled font")
+});
+
+/// The advance width of `text` set in Inter Medium at `size` px, as resvg and GPUI lay it out.
+/// `size` is the em (CSS font-size); ab_glyph's `PxScale` is the ascent-to-descent height
+/// instead, so it is converted here. (`render::text_size` measures the editor's text tool, whose
+/// sizes use ab_glyph's convention, and must not be used for UI labels.)
+pub fn label_width(text: &str, size: f32) -> f32 {
+    use ab_glyph::{Font, ScaleFont};
+    let font = &*LABEL_FONT;
+    let em = font.units_per_em().expect("scalable font");
+    let font = font.as_scaled(ab_glyph::PxScale::from(size * font.height_unscaled() / em));
+    let mut previous = None;
+    text.chars().fold(0., |width, ch| {
+        let id = font.glyph_id(ch);
+        let kern = previous.map_or(0., |p| font.kern(p, id));
+        previous = Some(id);
+        width + kern + font.h_advance(id)
+    })
+}
+
+/// Bar size in logical pixels.
+pub fn bar_size(buttons: Buttons) -> (f32, f32) {
+    let widths = button_widths(buttons);
+    let inner: f32 = widths.iter().sum::<f32>() + GAP * (widths.len() - 1) as f32;
+    (inner + 2. * BAR_PAD, BUTTON_H + 2. * BAR_PAD)
+}
+
+/// Button rects inside the bar, logical pixels: (x, width).
+pub fn button_spans(buttons: Buttons) -> [(f32, f32); Action::ALL.len()] {
+    let widths = button_widths(buttons);
+    let mut x = BAR_PAD;
+    widths.map(|w| {
+        let span = (x, w);
+        x += w + GAP;
+        span
+    })
+}
+
+/// The action bar. `hover` lightens a button; `focus` draws the keyboard ring.
+pub fn bar(scale: f32, buttons: Buttons, hover: Option<usize>, focus: Option<usize>, pressed: Option<usize>) -> Sprite {
+    let (w, h) = bar_size(buttons);
+    let mut body = String::new();
+    for (i, (action, (x, bw))) in Action::ALL.into_iter().zip(button_spans(buttons)).enumerate() {
+        let (label, icon) = (action.label(), action.icon());
+        let primary = i == 0;
+        let fill = match (primary, pressed == Some(i), hover == Some(i)) {
+            (true, true, _) => PRIMARY_PRESSED,
+            (true, false, true) => PRIMARY_HOVER,
+            (true, false, false) => "url(#primary)",
+            (false, true, _) => GHOST_PRESSED,
+            (false, false, true) => GHOST_HOVER,
+            (false, false, false) => "none",
+        };
+        body += &format!(
+            r#"<rect x="{x}" y="{BAR_PAD}" width="{bw}" height="{BUTTON_H}" rx="8" fill="{fill}"/>"#
+        );
+        if primary {
+            body += &format!(
+                r##"<rect x="{}" y="{}" width="{}" height="{}" rx="7.5" fill="none" stroke="#80808a33"/>"##,
+                x + 0.5,
+                BAR_PAD + 0.5,
+                bw - 1.,
+                BUTTON_H - 1.
+            );
+        }
+        if focus == Some(i) {
+            body += &focus_ring(x, BAR_PAD, bw, BUTTON_H);
+        }
+        let icon_y = BAR_PAD + (BUTTON_H - BUTTON_ICON) / 2.;
+        if buttons == Buttons::IconOnly {
+            body += &icon_svg(icon, x + (bw - BUTTON_ICON) / 2., icon_y, BUTTON_ICON, TEXT);
+            continue;
+        }
+        body += &icon_svg(icon, x + BUTTON_PAD_ICON, icon_y, BUTTON_ICON, TEXT);
+        body += &format!(
+            r#"<text x="{}" y="{}" font-family="Inter" font-weight="500" font-size="{FONT}" fill="{TEXT}">{label}</text>"#,
+            x + BUTTON_PAD_ICON + BUTTON_ICON + BUTTON_GAP,
+            BAR_PAD + BUTTON_H / 2. + 5.
+        );
+    }
+    sprite(&panel(w, h, 12., &body), w, h, scale, SHADOW)
+}
+
+/// The keyboard focus ring for a button at (x, y, w, h): 1.5 px, inset 1 px, concentric with
+/// the button's 8 px corners.
+fn focus_ring(x: f32, y: f32, w: f32, h: f32) -> String {
+    format!(
+        r#"<rect x="{}" y="{}" width="{}" height="{}" rx="7" fill="none" stroke="{FOCUS_RING}" stroke-width="1.5"/>"#,
+        x + 1.,
+        y + 1.,
+        w - 2.,
+        h - 2.
+    )
+}
+
+/// The "W × H" badge shown above a selection or snapped window.
+pub fn badge(scale: f32, text: &str) -> Sprite {
+    let size = 12.;
+    let w = mono_width(text, size) + 16.;
+    let h = 24.;
+    let body = format!(
+        r#"<text x="8" y="16.5" font-family="JetBrains Mono" font-size="{size}" fill="{SUBTLE}">{text}</text>"#
+    );
+    sprite(&panel(w, h, 7., &body), w, h, scale, 0.)
+}
+
+/// The capture-delay countdown shown by the pointer: the seconds left in a small panel, with a
+/// margin for the panel's shadow since it floats over whatever is on screen.
+pub fn countdown(scale: f32, seconds: u8) -> Sprite {
+    let (w, h) = (40., 40.);
+    let body = format!(
+        r#"<text x="20" y="27" text-anchor="middle" font-family="JetBrains Mono" font-size="18" fill="{TEXT}">{seconds}</text>"#
+    );
+    sprite(&panel(w, h, 12., &body), w, h, scale, SHADOW)
+}
+
+/// The capture-shortcut dialog, in logical pixels.
+pub const DIALOG: (f32, f32) = (420., 212.);
+
+/// Dialog buttons as (x, y, w, h): Reset to default, Cancel, Save.
+pub fn dialog_buttons() -> [(f32, f32, f32, f32); 3] {
+    let (w, h) = DIALOG;
+    let y = h - 24. - 32.;
+    let save = label_width("Save", FONT).ceil() + 32.;
+    let cancel = label_width("Cancel", FONT).ceil() + 32.;
+    let reset = label_width("Reset to default", FONT).ceil() + 24.;
+    [
+        (16., y, reset, 32.),
+        (w - 24. - save - 8. - cancel, y, cancel, 32.),
+        (w - 24. - save, y, save, 32.),
+    ]
+}
+
+/// What the dialog shows: the keys as caps, whether they are new (pressed here) or the current
+/// shortcut, an inline problem if any, and button hover/focus.
+pub struct DialogState<'a> {
+    pub keys: &'a [String],
+    pub pending: bool,
+    pub problem: Option<&'a str>,
+    pub hot: Option<usize>,
+    pub focus: Option<usize>,
+    pub pressed: Option<usize>,
+    pub can_save: bool,
+}
+
+/// The capture-shortcut dialog: title, the keys as caps, a status line and Reset/Cancel/Save.
+pub fn shortcut_dialog(scale: f32, state: &DialogState) -> Sprite {
+    let (w, h) = DIALOG;
+    let mut body = format!(
+        r##"<rect width="{w}" height="{h}" fill="#171719"/>
+<text x="24" y="38" font-family="Inter" font-weight="500" font-size="16" fill="{TEXT}">Capture shortcut</text>
+<text x="24" y="60" font-family="Inter" font-size="13" fill="{SUBTLE}">Press the keys you want to use.</text>"##
+    );
+    // Key caps: new keys are lit in the accent, the current shortcut stays quiet.
+    let (fill, stroke, ink) = if state.pending {
+        ("#3a1a26", ACCENT, TEXT)
+    } else {
+        ("#2a2a2e", "#80808a33", SUBTLE)
+    };
+    let mut x = 24.;
+    for (i, key) in state.keys.iter().enumerate() {
+        if i > 0 {
+            body += &format!(r##"<text x="{}" y="102" font-family="Inter" font-size="14" fill="{QUIET}">+</text>"##, x + 1.);
+            x += 16.;
+        }
+        let cap = (label_width(key, 14.).ceil() + 20.).max(32.);
+        body += &format!(
+            r##"<rect x="{x}" y="78" width="{cap}" height="32" rx="7" fill="{fill}" stroke="{stroke}"/>
+<rect x="{x}" y="106" width="{cap}" height="4" rx="2" fill="#00000040"/>
+<text x="{}" y="99" text-anchor="middle" font-family="Inter" font-weight="500" font-size="14" fill="{ink}">{}</text>"##,
+            x + cap / 2.,
+            escape(key)
+        );
+        x += cap + 6.;
+    }
+    let (status, color) = match (state.problem, state.pending) {
+        (Some(problem), _) => (problem.to_owned(), "#ff8a8a"),
+        (None, true) => ("Enter saves  ·  Esc cancels".to_owned(), SUBTLE),
+        (None, false) => ("Current shortcut  ·  Esc closes".to_owned(), QUIET),
+    };
+    body += &format!(
+        r#"<text x="24" y="134" font-family="Inter" font-size="12" fill="{color}">{}</text>"#,
+        escape(&status)
+    );
+    for (i, (bx, by, bw, bh)) in dialog_buttons().into_iter().enumerate() {
+        let label = ["Reset to default", "Cancel", "Save"][i];
+        let primary = i == 2;
+        let enabled = !primary || state.can_save;
+        let pressed = state.pressed == Some(i) && enabled;
+        let hot = state.hot == Some(i) && enabled;
+        // Disabled Save gets its own quiet colors rather than a faded copy of the enabled one.
+        let fill = match (primary, enabled, pressed, hot) {
+            (true, false, ..) => "#3a2a30",
+            (true, true, true, _) => PRIMARY_PRESSED,
+            (true, true, false, true) => PRIMARY_HOVER,
+            (true, true, false, false) => "url(#primary)",
+            (false, _, true, _) => GHOST_PRESSED,
+            (false, _, false, true) => GHOST_HOVER,
+            (false, ..) => "none",
+        };
+        let ink = match (i, enabled) {
+            (_, false) => QUIET,
+            (0, true) => SUBTLE,
+            _ => TEXT,
+        };
+        body += &format!(
+            r##"<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" rx="8" fill="{fill}" stroke="{}"/>
+<text x="{}" y="{}" text-anchor="middle" font-family="Inter" font-weight="500" font-size="{FONT}" fill="{ink}">{label}</text>"##,
+            if primary || i == 1 { "#80808a33" } else { "none" },
+            bx + bw / 2.,
+            by + bh / 2. + 5.,
+        );
+        if state.focus == Some(i) {
+            body += &focus_ring(bx, by, bw, bh);
+        }
+    }
+    // The gradient lives in `panel`'s defs; this dialog has no panel, so define it here.
+    let defs = r##"<defs><linearGradient id="primary" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a43459"/><stop offset="1" stop-color="#8d264a"/></linearGradient></defs>"##;
+    sprite(&format!("{defs}{body}"), w, h, scale, 0.)
+}
+
+fn escape(text: &str) -> String {
+    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+/// JetBrains Mono advances are 0.6 em for every glyph.
+fn mono_width(text: &str, size: f32) -> f32 {
+    (text.chars().count() as f32 * 0.6 * size).ceil()
+}
+
+/// The Crop mark at `px` square in the accent color, for the tray icon.
+pub fn logo(px: u32) -> Sprite {
+    logo_colored(px, ACCENT)
+}
+
+/// The Crop mark at `px` square in `color` (a CSS color).
+pub fn logo_colored(px: u32, color: &str) -> Sprite {
+    let svg = include_str!("../assets/icons/logo.svg").replace("#000", color);
+    let tree = usvg::Tree::from_str(&svg, &usvg::Options::default()).expect("logo SVG is valid");
+    let mut pixmap = tiny_skia::Pixmap::new(px, px).expect("non-empty icon");
+    let scale = px as f32 / tree.size().width();
+    resvg::render(&tree, tiny_skia::Transform::from_scale(scale, scale), &mut pixmap.as_mut());
+    Sprite {
+        width: px,
+        height: px,
+        rgba: pixmap.take(),
+        inset: 0,
+    }
+}
+
+/// edit.here's floating panel: top-lit gradient, 1px edge, and the editor panels' two-layer
+/// shadow (visible only when the sprite has a margin for it).
+fn panel(w: f32, h: f32, radius: f32, body: &str) -> String {
+    format!(
+        r##"<defs>
+<linearGradient id="panel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e2e31"/><stop offset="1" stop-color="#1f1f22"/></linearGradient>
+<linearGradient id="primary" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a43459"/><stop offset="1" stop-color="#8d264a"/></linearGradient>
+<filter id="shadow" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.2"/><feDropShadow dx="0" dy="6" stdDeviation="6" flood-opacity="0.28"/></filter>
+</defs>
+<rect width="{w}" height="{h}" rx="{radius}" fill="url(#panel)" filter="url(#shadow)"/>
+<rect x="0.5" y="0.5" width="{}" height="{}" rx="{}" fill="none" stroke="#80808a33"/>
+{body}"##,
+        w - 1.,
+        h - 1.,
+        radius - 0.5
+    )
+}
+
+/// An icon from `assets/icons` as a nested SVG at (x, y), stroked in `color`.
+fn icon_svg(name: &str, x: f32, y: f32, size: f32, color: &str) -> String {
+    let source = ICONS.iter().find(|(n, _)| *n == name).expect("known icon").1;
+    let inner = &source[source.find('>').expect("svg tag") + 1..source.rfind("</svg>").expect("svg end")];
+    format!(
+        r#"<svg x="{x}" y="{y}" width="{size}" height="{size}" viewBox="0 0 24 24" fill="none">{}</svg>"#,
+        inner.replace("#000", color)
+    )
+}
+
+/// Renders `body` (a `w` x `h` logical drawing) at `scale`, with `margin` logical pixels of
+/// room around it for a shadow.
+fn sprite(body: &str, w: f32, h: f32, scale: f32, margin: f32) -> Sprite {
+    // Whole physical pixels, so the content lands on the same pixel grid as without a margin.
+    let inset = (margin * scale).ceil();
+    let m = inset / scale;
+    let (w, h) = (w + 2. * m, h + 2. * m);
+    let body = format!(r#"<g transform="translate({m} {m})">{body}</g>"#);
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{body}</svg>"#
+    );
+    let options = usvg::Options {
+        fontdb: FONTS.clone(),
+        ..Default::default()
+    };
+    let tree = usvg::Tree::from_str(&svg, &options).expect("chrome SVG is valid");
+    let (pw, ph) = ((w * scale).ceil() as u32, (h * scale).ceil() as u32);
+    let mut pixmap = tiny_skia::Pixmap::new(pw, ph).expect("non-empty sprite");
+    resvg::render(&tree, tiny_skia::Transform::from_scale(scale, scale), &mut pixmap.as_mut());
+    Sprite {
+        width: pw,
+        height: ph,
+        rgba: pixmap.take(),
+        inset: inset as i32,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Each button's icon-and-label ink should sit visually centered: the gaps to the button's
+    /// edges may differ by the optical allowance, not by a mis-measured label.
+    #[test]
+    fn button_content_looks_centered() {
+        let k = 2.;
+        for buttons in [Buttons::Labeled, Buttons::IconOnly] {
+        let sprite = bar(k, buttons, None, None, None);
+        for (action, (x, w)) in Action::ALL.into_iter().zip(button_spans(buttons)) {
+            let (left, right) = ((x * k) as u32 + sprite.inset as u32, ((x + w) * k) as u32 + sprite.inset as u32);
+            let ink: Vec<u32> = (left..right)
+                .filter(|&px| {
+                    (0..sprite.height).any(|py| {
+                        let p = &sprite.rgba[((py * sprite.width + px) * 4) as usize..][..4];
+                        p[3] == 255 && p[0] > 200 && p[1] > 200
+                    })
+                })
+                .collect();
+            let gap_left = (ink[0] - left) as f32 / k;
+            let gap_right = (right - 1 - ink[ink.len() - 1]) as f32 / k;
+            println!("{buttons:?} {action:?}: {gap_left} | {gap_right}");
+            assert!((gap_left - gap_right).abs() <= 2., "{action:?}: {gap_left} vs {gap_right}");
+        }
+        }
+    }
+
+    #[test]
+    fn bar_renders_at_scale() {
+        let sprite = bar(1.5, Buttons::Labeled, Some(1), Some(0), None);
+        let (w, h) = bar_size(Buttons::Labeled);
+        let margin = 2 * sprite.inset as u32;
+        assert_eq!((sprite.width, sprite.height), ((w * 1.5).ceil() as u32 + margin, (h * 1.5).ceil() as u32 + margin));
+        // Text and icons put light pixels on the dark panel.
+        assert!(sprite.rgba.chunks_exact(4).any(|p| p[0] > 230 && p[3] == 255));
+        if let Ok(dir) = std::env::var("CHROME_PNG") {
+            let unpremultiply = |s: &Sprite| {
+                image::RgbaImage::from_fn(s.width, s.height, |x, y| {
+                    let i = ((y * s.width + x) * 4) as usize;
+                    let p = &s.rgba[i..i + 4];
+                    let a = p[3].max(1) as u32;
+                    image::Rgba([
+                        (p[0] as u32 * 255 / a) as u8,
+                        (p[1] as u32 * 255 / a) as u8,
+                        (p[2] as u32 * 255 / a) as u8,
+                        p[3],
+                    ])
+                })
+            };
+            unpremultiply(&sprite).save(format!("{dir}/bar.png")).unwrap();
+            unpremultiply(&bar(1.5, Buttons::IconOnly, None, Some(0), None)).save(format!("{dir}/bar-icons.png")).unwrap();
+            unpremultiply(&badge(1.5, "934 × 583")).save(format!("{dir}/badge.png")).unwrap();
+            let keys = ["Ctrl".to_owned(), "Shift".to_owned(), "S".to_owned()];
+            for (name, pending, problem) in [
+                ("dialog-current", false, None),
+                ("dialog-new", true, None),
+                ("dialog-taken", true, Some("Ctrl+Shift+S is taken by Windows or another app.")),
+            ] {
+                let state = DialogState {
+                    keys: if pending { &keys } else { &keys[2..] },
+                    pending,
+                    problem,
+                    hot: None,
+                    focus: None,
+                    pressed: None,
+                    can_save: pending && problem.is_none(),
+                };
+                unpremultiply(&shortcut_dialog(1.5, &state)).save(format!("{dir}/{name}.png")).unwrap();
+            }
+        }
+    }
+}
+
+/// Black or white, whichever stands out on a pixel of this color: the magnifier's center
+/// marker inverts against the pixel it marks, so it shows on white pages and dark themes alike.
+pub fn marker_on(rgb: [u8; 3]) -> [u8; 3] {
+    let [r, g, b] = rgb.map(u32::from);
+    if (r * 299 + g * 587 + b * 114) / 1000 > 140 { [0, 0, 0] } else { [255, 255, 255] }
+}

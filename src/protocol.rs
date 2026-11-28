@@ -1,0 +1,298 @@
+//! Messages between the tray process and the GPUI processes it starts, over their stdin and
+//! stdout. All integers are little-endian; images are raw RGBA.
+//!
+//! - `Handoff` (tray to editor, every platform): an image for `Enquadre --editor`.
+//! - `Selection` (tray to capture screen, macOS and Linux): a monitor's screenshot for
+//!   `Enquadre --select`, with the windows a click can snap to.
+//! - `Report` (child to tray, macOS and Linux): results the long-lived tray must act on.
+//!   Copies go through the tray because on Linux the clipboard belongs to a running process:
+//!   an editor that copied and then closed would take the copied image with it.
+
+use image::RgbaImage;
+use std::io::{self, Read, Write};
+
+fn put_u32(out: &mut Vec<u8>, value: u32) {
+    out.extend_from_slice(&value.to_le_bytes());
+}
+
+fn put_i32(out: &mut Vec<u8>, value: i32) {
+    out.extend_from_slice(&value.to_le_bytes());
+}
+
+fn get_u32(input: &mut impl Read) -> io::Result<u32> {
+    let mut bytes = [0; 4];
+    input.read_exact(&mut bytes)?;
+    Ok(u32::from_le_bytes(bytes))
+}
+
+fn get_i32(input: &mut impl Read) -> io::Result<i32> {
+    get_u32(input).map(|v| v as i32)
+}
+
+fn put_string(out: &mut Vec<u8>, text: &str) {
+    put_u32(out, text.len() as u32);
+    out.extend_from_slice(text.as_bytes());
+}
+
+fn get_string(input: &mut impl Read) -> io::Result<String> {
+    let mut text = vec![0; get_u32(input)? as usize];
+    input.read_exact(&mut text)?;
+    String::from_utf8(text).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+}
+
+fn put_image(out: &mut impl Write, image: &RgbaImage) -> io::Result<()> {
+    let mut header = Vec::with_capacity(8);
+    put_u32(&mut header, image.width());
+    put_u32(&mut header, image.height());
+    out.write_all(&header)?;
+    out.write_all(image.as_raw())
+}
+
+fn get_image(input: &mut impl Read) -> io::Result<RgbaImage> {
+    let (width, height) = (get_u32(input)?, get_u32(input)?);
+    let mut pixels = vec![0u8; width as usize * height as usize * 4];
+    input.read_exact(&mut pixels)?;
+    RgbaImage::from_raw(width, height, pixels)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "image size mismatch"))
+}
+
+/// A rectangle in physical pixels: left, top, right, bottom.
+pub type Rect = [i32; 4];
+
+/// An image for an editor process, the name its header shows ("Capture", a file name), the
+/// screen point whose monitor it opens on and (on Windows) the window to refocus when it closes.
+pub struct Handoff {
+    pub image: RgbaImage,
+    pub name: String,
+    pub anchor: (i32, i32),
+    pub previous: isize,
+}
+
+/// What the editor calls an image that has no file name.
+pub const CAPTURE: &str = "Capture";
+pub const CLIPBOARD: &str = "Clipboard image";
+
+/// The name the editor shows for an image opened from `path`.
+pub fn file_name(path: &std::path::Path) -> String {
+    path.file_name().map_or_else(|| CAPTURE.to_owned(), |n| n.to_string_lossy().into_owned())
+}
+
+/// The first "stem.png", "stem (2).png", ... in `folder` that is free. A dangling symlink
+/// counts as taken. Callers still create the file with `create_new`, because another save can
+/// take the name between this check and the write; on that error they ask again.
+pub fn free_path(folder: &std::path::Path, stem: &str) -> std::path::PathBuf {
+    (1..)
+        .map(|n| folder.join(if n == 1 { format!("{stem}.png") } else { format!("{stem} ({n}).png") }))
+        .find(|path| std::fs::symlink_metadata(path).is_err())
+        .expect("an unbounded range always finds a free name")
+}
+
+impl Handoff {
+    pub fn write(&self, out: &mut impl Write) -> io::Result<()> {
+        let mut header = Vec::with_capacity(16);
+        put_i32(&mut header, self.anchor.0);
+        put_i32(&mut header, self.anchor.1);
+        header.extend_from_slice(&(self.previous as i64).to_le_bytes());
+        put_string(&mut header, &self.name);
+        out.write_all(&header)?;
+        put_image(out, &self.image)
+    }
+
+    /// Reads one handoff; `None` when the pipe closed without one (the capture ended with
+    /// Copy, Save or Escape and the prestarted editor isn't needed).
+    pub fn read(input: &mut impl Read) -> Option<Handoff> {
+        let anchor = (get_i32(input).ok()?, get_i32(input).ok()?);
+        let mut previous = [0; 8];
+        input.read_exact(&mut previous).ok()?;
+        Some(Handoff {
+            anchor,
+            previous: i64::from_le_bytes(previous) as isize,
+            name: get_string(input).ok()?,
+            image: get_image(input).ok()?,
+        })
+    }
+}
+
+/// A capture for the capture screen: one monitor's pixels and where that monitor is.
+pub struct Selection {
+    pub image: RgbaImage,
+    /// The monitor's top-left in screen coordinates (logical on macOS, physical elsewhere), so
+    /// the capture window covers it exactly.
+    pub origin: (i32, i32),
+    /// Physical pixels per logical pixel on that monitor.
+    pub scale: f32,
+    /// Windows a click selects, front to back, in image pixels.
+    pub targets: Vec<Rect>,
+    /// The last selection used on this monitor, for R.
+    pub last: Option<Rect>,
+    /// Quick copy and save: what finishing the selection does instead of showing the bar.
+    pub quick: crate::settings::QuickActions,
+}
+
+impl Selection {
+    /// Layout: origin, scale, a has-last flag and the last rect (zeros when absent), the
+    /// quick-action bits (1 copy, 2 save), the target count and targets, then the image.
+    pub fn write(&self, out: &mut impl Write) -> io::Result<()> {
+        let mut header = Vec::new();
+        put_i32(&mut header, self.origin.0);
+        put_i32(&mut header, self.origin.1);
+        header.extend_from_slice(&self.scale.to_le_bytes());
+        header.push(u8::from(self.last.is_some()));
+        self.last.unwrap_or_default().iter().for_each(|&v| put_i32(&mut header, v));
+        header.push(u8::from(self.quick.copy) | u8::from(self.quick.save) << 1);
+        put_u32(&mut header, self.targets.len() as u32);
+        for rect in &self.targets {
+            rect.iter().for_each(|&v| put_i32(&mut header, v));
+        }
+        out.write_all(&header)?;
+        put_image(out, &self.image)
+    }
+
+    pub fn read(input: &mut impl Read) -> io::Result<Selection> {
+        let rect = |input: &mut dyn Read| -> io::Result<Rect> {
+            let mut input = input;
+            Ok([get_i32(&mut input)?, get_i32(&mut input)?, get_i32(&mut input)?, get_i32(&mut input)?])
+        };
+        let origin = (get_i32(input)?, get_i32(input)?);
+        let scale = f32::from_bits(get_u32(input)?);
+        let mut flag = [0u8; 1];
+        input.read_exact(&mut flag)?;
+        let last = rect(input)?;
+        let mut quick = [0u8; 1];
+        input.read_exact(&mut quick)?;
+        let count = get_u32(input)? as usize;
+        let targets = (0..count).map(|_| rect(input)).collect::<io::Result<_>>()?;
+        Ok(Selection {
+            origin,
+            scale,
+            last: (flag[0] == 1).then_some(last),
+            quick: crate::settings::QuickActions { copy: quick[0] & 1 != 0, save: quick[0] & 2 != 0 },
+            targets,
+            image: get_image(input)?,
+        })
+    }
+}
+
+/// What a child process tells the tray.
+pub enum Report {
+    /// Put this image on the clipboard.
+    Copy(RgbaImage),
+    /// A quick copy (no action bar): the tray says "Copied" only once the clipboard took it.
+    QuickCopy(RgbaImage),
+    /// The capture screen has closed; another capture may start even if the editor stays open.
+    SelectionFinished,
+    /// The selection that was used, for R on the next capture.
+    Region(Rect),
+    /// Put this text on the clipboard (from text recognition).
+    Text(String),
+    /// An image was saved here (for the after-capture command).
+    Saved(String),
+    /// The shortcut dialog's choice, as a `global-hotkey` accelerator ("shift+super+KeyS").
+    Shortcut(String),
+}
+
+impl Report {
+    pub fn write(&self, out: &mut impl Write) -> io::Result<()> {
+        match self {
+            Report::Copy(image) | Report::QuickCopy(image) => {
+                out.write_all(if matches!(self, Report::Copy(_)) { b"C" } else { b"Q" })?;
+                put_image(out, image)?;
+            }
+            Report::SelectionFinished => out.write_all(b"F")?,
+            Report::Region(rect) => {
+                let mut bytes = vec![b'R'];
+                rect.iter().for_each(|&v| put_i32(&mut bytes, v));
+                out.write_all(&bytes)?;
+            }
+            Report::Text(text) | Report::Shortcut(text) | Report::Saved(text) => {
+                let tag = match self {
+                    Report::Text(_) => b'T',
+                    Report::Shortcut(_) => b'S',
+                    _ => b'P',
+                };
+                let mut bytes = vec![tag];
+                put_string(&mut bytes, text);
+                out.write_all(&bytes)?;
+            }
+        }
+        out.flush()
+    }
+
+    /// The next report, or `None` at the end of the stream.
+    pub fn read(input: &mut impl Read) -> Option<Report> {
+        let mut tag = [0u8; 1];
+        input.read_exact(&mut tag).ok()?;
+        match tag[0] {
+            b'C' => get_image(input).ok().map(Report::Copy),
+            b'Q' => get_image(input).ok().map(Report::QuickCopy),
+            b'F' => Some(Report::SelectionFinished),
+            b'R' => {
+                let mut rect = [0; 4];
+                for v in &mut rect {
+                    *v = get_i32(input).ok()?;
+                }
+                Some(Report::Region(rect))
+            }
+            b'T' => get_string(input).ok().map(Report::Text),
+            b'S' => get_string(input).ok().map(Report::Shortcut),
+            b'P' => get_string(input).ok().map(Report::Saved),
+            _ => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn messages_round_trip() {
+        let image = RgbaImage::from_fn(3, 2, |x, y| image::Rgba([x as u8, y as u8, 7, 255]));
+        let selection = Selection {
+            image: image.clone(),
+            origin: (-1920, 40),
+            scale: 1.5,
+            targets: vec![[0, 0, 10, 10], [2, 3, 4, 5]],
+            last: Some([1, 1, 2, 2]),
+            quick: crate::settings::QuickActions { copy: false, save: true },
+        };
+        let mut bytes = Vec::new();
+        selection.write(&mut bytes).unwrap();
+        let back = Selection::read(&mut bytes.as_slice()).unwrap();
+        assert_eq!(
+            (back.origin, back.scale, back.targets, back.last, back.quick),
+            ((-1920, 40), 1.5, selection.targets, selection.last, selection.quick)
+        );
+        assert_eq!(back.image, image);
+
+        let mut bytes = Vec::new();
+        Handoff { image: image.clone(), name: "shot.png".into(), anchor: (5, -6), previous: 42 }.write(&mut bytes).unwrap();
+        Report::Region([1, 2, 3, 4]).write(&mut bytes).unwrap();
+        Report::Shortcut("shift+super+KeyS".into()).write(&mut bytes).unwrap();
+        Report::Copy(image.clone()).write(&mut bytes).unwrap();
+        Report::Saved("/tmp/a b.png".into()).write(&mut bytes).unwrap();
+        Report::QuickCopy(image.clone()).write(&mut bytes).unwrap();
+        Report::SelectionFinished.write(&mut bytes).unwrap();
+        let mut input = bytes.as_slice();
+        let handoff = Handoff::read(&mut input).unwrap();
+        assert_eq!((handoff.anchor, handoff.previous, handoff.name.as_str(), handoff.image), ((5, -6), 42, "shot.png", image.clone()));
+        assert!(matches!(Report::read(&mut input), Some(Report::Region([1, 2, 3, 4]))));
+        assert!(matches!(Report::read(&mut input), Some(Report::Shortcut(s)) if s == "shift+super+KeyS"));
+        assert!(matches!(Report::read(&mut input), Some(Report::Copy(c)) if c == image));
+        assert!(matches!(Report::read(&mut input), Some(Report::Saved(p)) if p == "/tmp/a b.png"));
+        assert!(matches!(Report::read(&mut input), Some(Report::QuickCopy(c)) if c == image));
+        assert!(matches!(Report::read(&mut input), Some(Report::SelectionFinished)));
+        assert!(Report::read(&mut input).is_none());
+    }
+
+    #[test]
+    fn free_path_skips_taken_names() {
+        let folder = std::env::temp_dir().join(format!("enquadre-free-path-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        assert_eq!(free_path(&folder, "shot"), folder.join("shot.png"));
+        std::fs::write(folder.join("shot.png"), b"").unwrap();
+        std::fs::write(folder.join("shot (2).png"), b"").unwrap();
+        assert_eq!(free_path(&folder, "shot"), folder.join("shot (3).png"));
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+}

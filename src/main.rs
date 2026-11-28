@@ -1,0 +1,147 @@
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+mod after;
+// The capture overlay is Windows-only; Linux builds chrome only for its render test.
+#[cfg_attr(not(windows), allow(dead_code))]
+mod chrome;
+mod edit;
+mod editor_ui;
+// Windows uses only the editor handoff; the capture-screen messages are for macOS and Linux.
+mod ocr;
+#[cfg_attr(windows, allow(dead_code))]
+mod protocol;
+mod render;
+mod selector;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod settings;
+mod settings_ui;
+mod welcome;
+#[cfg(windows)]
+mod pixels;
+#[cfg(not(windows))]
+mod select_ui;
+#[cfg(not(windows))]
+mod unix;
+#[cfg(target_os = "linux")]
+mod wayland;
+#[cfg(windows)]
+mod win;
+
+// ENQUADRE_TRACE=1 writes milestones to stderr. Wall time puts both processes on one timeline.
+fn tracing() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| std::env::var_os("ENQUADRE_TRACE").as_deref() == Some("1".as_ref()))
+}
+
+fn trace(stage: &str) {
+    if tracing() {
+        let time = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+        eprintln!("enquadre {} {} {stage}", time.as_micros(), std::process::id());
+    }
+}
+
+/// The command to bind in the desktop's shortcut settings, pointing at this installation.
+#[cfg(target_os = "linux")]
+fn desktop_capture_command(trigger: settings::Trigger) -> Option<String> {
+    // Inside a Flatpak the binary's path only exists in the sandbox.
+    if let Some(id) = std::env::var_os("FLATPAK_ID") {
+        return Some(capture_command(&format!("flatpak run {}", id.to_str()?), trigger));
+    }
+    let exe = std::env::var_os("APPIMAGE")
+        .or_else(|| std::env::current_exe().ok().map(|path| path.into_os_string()))?;
+    Some(capture_command(&shell_quote(exe.to_str()?), trigger))
+}
+
+/// `path` as one shell word.
+#[cfg(target_os = "linux")]
+fn shell_quote(path: &str) -> String {
+    if path.bytes().all(|c| c.is_ascii_alphanumeric() || b"/._-".contains(&c)) {
+        path.to_owned()
+    } else {
+        format!("'{}'", path.replace('\'', "'\\''"))
+    }
+}
+
+/// `launcher` (a shell command that starts Enquadre) with the capture arguments for `trigger`.
+#[cfg(target_os = "linux")]
+fn capture_command(launcher: &str, trigger: settings::Trigger) -> String {
+    let action = match trigger {
+        settings::Trigger::Main => "",
+        settings::Trigger::Copy => " --copy",
+        settings::Trigger::Save => " --save",
+    };
+    format!("{launcher} --capture{action}")
+}
+
+#[cfg(all(test, target_os = "linux"))]
+#[test]
+fn desktop_command_quotes_portable_installations() {
+    use settings::Trigger;
+    assert_eq!(capture_command(&shell_quote("/opt/Enquadre"), Trigger::Main), "/opt/Enquadre --capture");
+    assert_eq!(
+        capture_command(&shell_quote("/home/me/My App's $name.AppImage"), Trigger::Copy),
+        "'/home/me/My App'\\''s $name.AppImage' --capture --copy"
+    );
+    assert_eq!(
+        capture_command("flatpak run dev.micr.enquadre", Trigger::Save),
+        "flatpak run dev.micr.enquadre --capture --save"
+    );
+}
+
+/// One executable, three roles:
+/// - `Enquadre.exe`: the tray app (hotkey, capture screen, Copy/Save). Plain Win32, no GPUI, so
+///   it idles at a few MB.
+/// - `Enquadre.exe --editor`: an editor process that reads one image from stdin. The tray starts
+///   it when a capture begins so the editor is ready by the time Edit is clicked.
+/// - `Enquadre.exe <image>`: just the editor on that file.
+/// - `Enquadre.exe --settings`: the settings window (`settings_ui`), started from the tray.
+/// Editor processes exit when their window closes.
+#[cfg(windows)]
+fn main() {
+    let launch = match std::env::args_os().nth(1) {
+        None => win::Launch::Tray,
+        Some(arg) if arg == "--editor" => win::Launch::Stdin,
+        Some(arg) if arg == "--settings" => return settings_ui::run(),
+        Some(arg) if arg == "--welcome" => return welcome::run(),
+        Some(path) => win::Launch::File(path.into()),
+    };
+    win::run(launch);
+}
+
+/// macOS and Linux: the same roles as Windows plus the capture screen and shortcut dialog as
+/// their own GPUI processes (see `unix`). `--preview <in.png> [out.png]` opens the editor with
+/// Copy and Save writing to a file, for rendering the interface in scripted checks.
+#[cfg(not(windows))]
+fn main() {
+    let mut args = std::env::args_os().skip(1);
+    let launch = match args.next() {
+        None => unix::Launch::Tray,
+        Some(arg) => match arg.to_str() {
+            Some("--version") => return println!("Enquadre {}", env!("CARGO_PKG_VERSION")),
+            Some("--capture") => unix::Launch::Capture(match args.next().as_ref().and_then(|a| a.to_str()) {
+                Some("--copy") => settings::Trigger::Copy,
+                Some("--save") => settings::Trigger::Save,
+                _ => settings::Trigger::Main,
+            }),
+            Some("--countdown") => {
+                let seconds = args.next().and_then(|s| s.to_str()?.parse().ok()).unwrap_or(3);
+                return select_ui::run_countdown(seconds);
+            }
+            Some("--save") => unix::Launch::Save,
+            Some("--select") => unix::Launch::Select,
+            Some("--editor") => unix::Launch::Editor,
+            Some("--open") => unix::Launch::Open,
+            Some("--shortcut") => unix::Launch::Shortcut,
+            Some("--settings") => return settings_ui::run(),
+            Some("--welcome") => return welcome::run(),
+            Some("--preview") => {
+                let input = args.next().expect("usage: Enquadre --preview <input.png> [output.png]");
+                let output = args.next().unwrap_or_else(|| "enquadre-out.png".into());
+                let image = image::open(&input).expect("readable image").to_rgba8();
+                return editor_ui::preview(image, protocol::file_name(std::path::Path::new(&input)), output.into());
+            }
+            _ => unix::Launch::File(arg.into()),
+        },
+    };
+    unix::run(launch);
+}

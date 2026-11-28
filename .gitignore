@@ -1,0 +1,22 @@
+/target/
+# Screenshots taken while developing or testing can contain personal data. Only shipped
+# artwork is tracked: assets/, the README logo, and the docs site's icons.
+*.png
+*.jpg
+*.jpeg
+*.bmp
+*.gif
+*.webp
+!/assets/**
+!/.github/assets/*.png
+!/docs-site/public/*.png
+!/docs-site/app/*.png
+
+# Docs site build output.
+/docs-site/node_modules/
+/docs-site/.next/
+/docs-site/out/
+/docs-site/.source/
+/docs-site/next-env.d.ts
+/docs-site/tsconfig.tsbuildinfo
+/dist/

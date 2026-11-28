@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.micr.enquadre</id>
+  <name>Enquadre</name>
+  <summary>Capture, mark up and share screenshots</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="dev.micr">
+    <name>Microck</name>
+  </developer>
+  <description>
+    <p>
+      Enquadre is a lightweight screenshot tool that lives in the tray. Press a key, drag across a
+      region or click a window, then copy it, save it, or open it in the editor to add arrows,
+      text, redaction, numbered steps and a background frame.
+    </p>
+  </description>
+  <launchable type="desktop-id">dev.micr.enquadre.desktop</launchable>
+  <url type="homepage">https://enquadre.micr.dev</url>
+  <url type="bugtracker">https://github.com/Microck/enquadre/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-11-28"/>
+  </releases>
+</component>

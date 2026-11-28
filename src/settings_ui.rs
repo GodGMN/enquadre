@@ -1,0 +1,809 @@
+//! The settings window (`Enquadre --settings`), a small GPUI process the tray starts, like the
+//! editor. Every change is written to the settings file at once, so there is no Save button and
+//! nothing to lose; the tray and the next capture read the file when they need a value.
+//!
+//! The main shortcut and Start at login stay in the tray menu: they talk to the platform (hotkey
+//! registration, the Run key, LaunchAgents) rather than to the settings file. The quick-copy
+//! shortcut is saved here as plain keys; the tray registers it when this window closes.
+
+use crate::editor_ui::{
+    BG, EDGE, FOCUS, HOVER, MONO_FONT, PRESSED, QUIET, RAISED, SUBTLE, TEXT, UI_FONT, icon_svg,
+};
+use crate::settings::{self, Quick, Settings, Trigger};
+use gpui::prelude::*;
+use gpui::{
+    AnimationExt, App, Bounds, ClipboardEntry, Context, FocusHandle, FontWeight, KeyDownEvent, SharedString, Window,
+    div, px, rgb, rgba, size,
+};
+
+const WIDTH: f32 = 440.;
+const HEIGHT: f32 = 740.;
+
+pub struct SettingsView {
+    saved: Settings,
+    /// The after-capture command being typed; written to the file on every change.
+    command: String,
+    command_focus: FocusHandle,
+    command_problem: Option<&'static str>,
+    /// The quick-copy and quick-save shortcut fields: focused while they wait for keys, and why
+    /// the last keys pressed can't be a shortcut.
+    copy_keys: FocusHandle,
+    save_keys: FocusHandle,
+    keys_problem: Option<String>,
+    recording_own: Option<Trigger>,
+    /// The switch changed last and a count of changes, so only that switch animates.
+    flipped: Option<(&'static str, usize)>,
+    flips: usize,
+}
+
+impl SettingsView {
+    /// Changes the saved settings and keeps the view's copy in step.
+    fn change(&mut self, edit: impl FnOnce(&mut Settings), cx: &mut Context<Self>) {
+        let _ = settings::update(edit);
+        self.saved = settings::load();
+        cx.notify();
+    }
+
+    fn set_command(&mut self, command: String, cx: &mut Context<Self>) {
+        self.command = command;
+        let after = Some(self.command.trim().to_owned()).filter(|c| !c.is_empty());
+        self.change(|saved| saved.after = after, cx);
+    }
+
+    /// A minimal one-line text field: typing appends, Backspace deletes the last character
+    /// (Ctrl or Alt: the whole field), Ctrl/Cmd+V pastes. No caret movement or IME; a shell
+    /// command doesn't need them, and GPUI has no stock text input to build on.
+    fn command_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let stroke = &event.keystroke;
+        let command_key = stroke.modifiers.control || stroke.modifiers.platform;
+        let mut command = self.command.clone();
+        match stroke.key.as_str() {
+            "backspace" if command_key || stroke.modifiers.alt => command.clear(),
+            "backspace" => {
+                command.pop();
+            }
+            "v" if command_key => {
+                let pasted = cx.read_from_clipboard().and_then(|item| {
+                    item.entries().iter().find_map(|entry| match entry {
+                        ClipboardEntry::String(text) => Some(text.text().to_owned()),
+                        _ => None,
+                    })
+                });
+                let Some(pasted) = pasted else { return };
+                if pasted.contains(['\n', '\r']) {
+                    cx.stop_propagation();
+                    self.command_problem = Some("Paste a single-line command. The current command was not changed.");
+                    cx.notify();
+                    return;
+                }
+                command.push_str(&pasted);
+            }
+            "enter" | "escape" | "tab" => return window.blur(),
+            _ if !command_key => match &stroke.key_char {
+                Some(text) => command.push_str(text),
+                None => return,
+            },
+            _ => return,
+        }
+        cx.stop_propagation();
+        self.command_problem = None;
+        self.set_command(command, cx);
+    }
+
+    /// Keys pressed while a quick shortcut field (`trigger`) waits: the first full combination
+    /// becomes the shortcut; Escape gives up. The tray takes its shortcuts back, registering the
+    /// new ones, when this window closes.
+    fn shortcut_key(&mut self, trigger: Trigger, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let stroke = &event.keystroke;
+        cx.stop_propagation();
+        match stroke.key.as_str() {
+            "escape" if !stroke.modifiers.modified() => {
+                self.keys_problem = None;
+                self.recording_own = None;
+                window.blur();
+            }
+            "shift" | "control" | "alt" | "platform" | "function" => return,
+            _ => match accelerator(stroke).and_then(|keys| {
+                shortcut_conflict(&self.saved, trigger, &keys).map_or(Ok(keys), |problem| Err(problem.into()))
+            }) {
+                Ok(keys) => {
+                    self.keys_problem = None;
+                    self.recording_own = None;
+                    window.blur();
+                    return self.change(
+                        |s| match trigger {
+                            Trigger::Save => {
+                                s.save_shortcut = Some(keys);
+                                s.quick_save = Quick::Own;
+                            }
+                            _ => {
+                                s.copy_shortcut = Some(keys);
+                                s.quick_copy = Quick::Own;
+                            }
+                        },
+                        cx,
+                    );
+                }
+                Err(problem) => self.keys_problem = Some(problem),
+            },
+        }
+        cx.notify();
+    }
+
+    /// A quick action's rows: where it lives, and its own shortcut when it has one.
+    fn quick_rows(&self, trigger: Trigger, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (label, keys_label, quick, focus, ids) = match trigger {
+            Trigger::Save => ("Quick save", "Quick-save shortcut", self.saved.quick_save, &self.save_keys, ["save-off", "save-main", "save-own", "save-keys"]),
+            _ => ("Quick copy", "Quick-copy shortcut", self.saved.quick_copy, &self.copy_keys, ["copy-off", "copy-main", "copy-own", "copy-keys"]),
+        };
+        let set: fn(&mut Settings, Quick) = match trigger {
+            Trigger::Save => |s, v| s.quick_save = v,
+            _ => |s, v| s.quick_copy = v,
+        };
+        #[cfg(target_os = "linux")]
+        if crate::wayland::is_session() {
+            let command = crate::desktop_capture_command(trigger);
+            let flag = if trigger == Trigger::Save { "--save" } else { "--copy" };
+            return div()
+                .child(Self::row(label).child(self.segments(
+                    if quick == Quick::Own { Quick::Off } else { quick },
+                    [(ids[0], "Off", Quick::Off), (ids[1], "Main shortcut", Quick::Main)],
+                    move |this, value, _, cx| this.change(|s| set(s, value), cx),
+                    cx,
+                )))
+                .child(
+                    div().flex().items_center().justify_between().px(px(10.))
+                        .child(div().text_size(px(12.)).text_color(rgb(QUIET))
+                            .child(format!("Bind --capture {flag} in your desktop settings.")))
+                        .when_some(command, |row, command| row.child(
+                            Self::small_button(ids[3]).text_size(px(12.)).child("Copy command")
+                                .on_click(move |_, _, cx| {
+                                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(command.clone()));
+                                }),
+                        )),
+                );
+        }
+        let waiting = focus.is_focused(window);
+        let keys: SharedString = if waiting {
+            "Press keys…".into()
+        } else {
+            quick_accelerator(&self.saved, trigger).map_or_else(|| "Not set".into(), |keys| hotkey_label(&keys).into())
+        };
+        let focus = focus.clone();
+        div()
+            .flex()
+            .flex_col()
+            .child(Self::row(label).child(self.segments(
+                quick,
+                [(ids[0], "Off", Quick::Off), (ids[1], "Main shortcut", Quick::Main), (ids[2], "Own shortcut", Quick::Own)],
+                move |this, value, window, cx| {
+                    this.recording_own = None;
+                    this.keys_problem = None;
+                    window.blur();
+                    if value == Quick::Own {
+                        let problem = match quick_accelerator(&this.saved, trigger) {
+                            Some(keys) => shortcut_conflict(&this.saved, trigger, &keys),
+                            None => Some("Record a shortcut to turn on Own shortcut."),
+                        };
+                        if let Some(problem) = problem {
+                            this.keys_problem = Some(problem.into());
+                            this.recording_own = Some(trigger);
+                            let focus = if trigger == Trigger::Save { &this.save_keys } else { &this.copy_keys };
+                            focus.focus(window);
+                            cx.notify();
+                            return;
+                        }
+                    }
+                    this.change(|s| set(s, value), cx);
+                },
+                cx,
+            )))
+            .when(quick == Quick::Own || self.recording_own == Some(trigger), |rows| {
+                rows.child(
+                    Self::row(keys_label).child(
+                        div()
+                            .id(ids[3])
+                            .track_focus(&focus)
+                            .flex()
+                            .items_center()
+                            .h(px(28.))
+                            .px(px(10.))
+                            .rounded(px(7.))
+                            .bg(rgb(if waiting { 0x3a1a26 } else { RAISED }))
+                            .border_1()
+                            .border_color(if waiting { rgb(crate::editor_ui::ACCENT).into() } else { rgba(EDGE) })
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_size(px(13.))
+                            .cursor_pointer()
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.keys_problem = None;
+                                if this.recording_own != Some(trigger) {
+                                    this.recording_own = None;
+                                }
+                                focus.focus(window);
+                                cx.notify();
+                            }))
+                            .on_key_down(cx.listener(move |this, event, window, cx| this.shortcut_key(trigger, event, window, cx)))
+                            .child(keys),
+                    ),
+                )
+            })
+    }
+
+    /// Choices in one pill, the chosen one raised.
+    fn segments<T: Copy + PartialEq + 'static, const N: usize>(
+        &self,
+        current: T,
+        choices: [(&'static str, &'static str, T); N],
+        set: impl Fn(&mut Self, T, &mut Window, &mut Context<Self>) + Copy + 'static,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let mut pill = div().flex().p(px(2.)).gap(px(2.)).rounded(px(8.)).bg(rgb(RAISED));
+        for (id, label, value) in choices {
+            let on = value == current;
+            pill = pill.child(
+                div()
+                    .id(id)
+                    .flex()
+                    .items_center()
+                    .h(px(26.))
+                    .px(px(10.))
+                    .rounded(px(6.))
+                    .text_size(px(13.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .cursor_pointer()
+                    .text_color(rgb(if on { TEXT } else { SUBTLE }))
+                    .when(on, |s| s.bg(rgb(0x3b3b40)))
+                    .when(!on, |s| s.hover(|s| s.bg(rgba(HOVER))))
+                    .on_click(cx.listener(move |this, _, window, cx| set(this, value, window, cx)))
+                    .child(label),
+            );
+        }
+        pill
+    }
+
+    fn toggle(
+        &self,
+        id: &'static str,
+        label: &'static str,
+        on: bool,
+        flip: fn(&mut Settings),
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        // A switch: the whole row is the hit area, not just the 32 px track.
+        div()
+            .id(id)
+            .flex()
+            .items_center()
+            .justify_between()
+            .h(px(36.))
+            .px(px(10.))
+            .rounded(px(8.))
+            .cursor_pointer()
+            .hover(|s| s.bg(rgba(HOVER)))
+            .active(|s| s.bg(rgba(PRESSED)))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.flips += 1;
+                this.flipped = Some((id, this.flips));
+                this.change(flip, cx)
+            }))
+            .child(label)
+            .child(switch(id, on, self.flipped.filter(|(which, _)| *which == id).map(|(_, n)| n)))
+    }
+
+    fn row(label: &'static str) -> gpui::Div {
+        div().flex().items_center().justify_between().h(px(36.)).px(px(10.)).child(label)
+    }
+
+    fn small_button(id: &'static str) -> gpui::Stateful<gpui::Div> {
+        div()
+            .id(id)
+            .flex()
+            .items_center()
+            .justify_center()
+            .h(px(28.))
+            .min_w(px(28.))
+            .px(px(8.))
+            .rounded(px(8.))
+            .cursor_pointer()
+            .hover(|s| s.bg(rgba(HOVER)))
+            .active(|s| s.bg(rgba(PRESSED)))
+    }
+
+    fn section(title: &'static str) -> gpui::Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(2.))
+            .child(div().px(px(10.)).pb(px(4.)).text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(rgb(QUIET)).child(title))
+    }
+
+    fn choose_folder(&mut self, cx: &mut Context<Self>) {
+        let answer = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some("Choose".into()),
+        });
+        cx.spawn(async move |this, cx| {
+            if let Ok(Ok(Some(paths))) = answer.await
+                && let Some(folder) = paths.into_iter().next()
+            {
+                let _ = this.update(cx, |this, cx| this.change(|saved| saved.folder = Some(folder), cx));
+            }
+        })
+        .detach();
+    }
+}
+
+impl Render for SettingsView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let s = &self.saved;
+        let quality = s.quality;
+        // The save dialog opens here; each save also moves it to the folder used. Without one,
+        // Linux and macOS start in Pictures and Windows lets its dialog pick.
+        let folder: SharedString = s.folder.as_ref().map_or_else(
+            || if cfg!(windows) { "Windows default".into() } else { "Pictures".into() },
+            |f| f.display().to_string().into(),
+        );
+        let typing = self.command_focus.is_focused(window);
+
+        let delay = s.delay;
+        let shortcuts = Self::section("Shortcut")
+            .child(
+                Self::row("Delay before capture").child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .child(
+                            Self::small_button("delay-down")
+                                .child(icon_svg("minus.svg", 14., if delay > 0 { TEXT } else { QUIET }))
+                                .on_click(cx.listener(|this, _, _, cx| this.change(|s| s.delay = s.delay.saturating_sub(1), cx))),
+                        )
+                        .child(div().w(px(36.)).text_center().font_family(MONO_FONT).child(format!("{delay} s")))
+                        .child(
+                            Self::small_button("delay-up")
+                                .child(icon_svg("plus.svg", 14., if delay < 10 { TEXT } else { QUIET }))
+                                .on_click(cx.listener(|this, _, _, cx| this.change(|s| s.delay = (s.delay + 1).min(10), cx))),
+                        ),
+                ),
+            )
+            .child(self.quick_rows(Trigger::Copy, window, cx))
+            .child(self.quick_rows(Trigger::Save, window, cx))
+            .child(
+                div().px(px(10.)).text_size(px(12.)).text_color(rgb(if self.keys_problem.is_some() { 0xff8a8a } else { QUIET })).child(
+                    self.keys_problem.clone().unwrap_or_else(|| {
+                        let main = match (s.quick_copy == Quick::Main, s.quick_save == Quick::Main) {
+                            (true, true) => "copies and saves the selection as soon as you let go",
+                            (true, false) => "copies the selection as soon as you let go",
+                            (false, true) => "saves the selection to the save folder as soon as you let go",
+                            (false, false) => "shows Copy, Save and Edit under the selection",
+                        };
+                        format!("The main shortcut {main}.")
+                    }),
+                ),
+            );
+
+        let capture = Self::section("Capture screen")
+            .child(self.toggle("snap", "Snap to windows", s.snap, |s| s.snap = !s.snap, cx))
+            .child(self.toggle("magnifier", "Magnifier", s.magnifier, |s| s.magnifier = !s.magnifier, cx))
+            .child(self.toggle("cursor", "Include cursor", s.cursor, |s| s.cursor = !s.cursor, cx))
+            .child(self.toggle("icon-only", "Icon-only buttons", s.icon_only, |s| s.icon_only = !s.icon_only, cx));
+
+        let saving = Self::section("Saving")
+            .child(
+                Self::row("JPEG quality").child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .child(
+                            Self::small_button("quality-down")
+                                .child(icon_svg("minus.svg", 14., if quality > 10 { TEXT } else { QUIET }))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.change(|s| s.quality = s.quality.saturating_sub(5).max(10), cx)
+                                })),
+                        )
+                        .child(div().w(px(36.)).text_center().font_family(MONO_FONT).child(quality.to_string()))
+                        .child(
+                            Self::small_button("quality-up")
+                                .child(icon_svg("plus.svg", 14., if quality < 100 { TEXT } else { QUIET }))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.change(|s| s.quality = (s.quality + 5).min(100), cx)
+                                })),
+                        ),
+                ),
+            )
+            .child(
+                Self::row("Save dialog opens in").gap(px(12.)).child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(4.))
+                        .min_w_0()
+                        .child(div().min_w_0().truncate().text_color(rgb(SUBTLE)).text_size(px(13.)).child(folder))
+                        .child(
+                            Self::small_button("folder")
+                                .flex_none()
+                                .font_weight(FontWeight::MEDIUM)
+                                .child("Change")
+                                .on_click(cx.listener(|this, _, _, cx| this.choose_folder(cx))),
+                        ),
+                ),
+            );
+
+        let after = Self::section("After capture").child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(6.))
+                .px(px(10.))
+                .child(
+                    div()
+                        .id("command")
+                        .track_focus(&self.command_focus)
+                        .flex()
+                        .items_center()
+                        .h(px(36.))
+                        .px(px(10.))
+                        .rounded(px(8.))
+                        .bg(rgb(RAISED))
+                        .border_1()
+                        .border_color(if typing { rgba(FOCUS) } else { rgba(EDGE) })
+                        .cursor_text()
+                        .overflow_hidden()
+                        .font_family(MONO_FONT)
+                        .text_size(px(12.))
+                        .on_click(cx.listener(|this, _, window, _| this.command_focus.focus(window)))
+                        .on_key_down(cx.listener(Self::command_key))
+                        .child(if self.command.is_empty() && !typing {
+                            div().text_color(rgb(QUIET)).child("curl -s -F file=@{file} https://…")
+                        } else {
+                            // A long command shows its end, where typing happens. 50 characters of
+                            // 12 px JetBrains Mono (0.6 em each) fill the 400 px field.
+                            div()
+                                .flex()
+                                .w_full()
+                                .when(self.command.chars().count() > 50, |s| s.justify_end())
+                                .child(self.command.clone())
+                        })
+                        .when(typing, |s| s.child(div().w(px(1.5)).h(px(16.)).ml(px(1.)).bg(rgb(TEXT)))),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(rgb(if self.command_problem.is_some() { 0xff8a8a } else { QUIET }))
+                        .child(self.command_problem.unwrap_or("Runs after every copy or save. {file} is the image; a link it prints is copied.")),
+                ),
+        );
+
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .gap(px(20.))
+            .p(px(14.))
+            .pt(px(18.))
+            .bg(rgb(BG))
+            .font_family(UI_FONT)
+            .text_size(px(14.))
+            .text_color(rgb(TEXT))
+            .child(shortcuts)
+            .child(capture)
+            .child(saving)
+            .child(after)
+            .child(div().flex_1())
+            .child(
+                // The version, so bug reports can say which build they came from.
+                div().flex().items_center().justify_between().child(
+                    div().text_size(px(12.)).text_color(rgb(SUBTLE)).child(concat!("Enquadre ", env!("CARGO_PKG_VERSION"))),
+                ).child(
+                    Self::small_button("file")
+                        .text_size(px(12.))
+                        .text_color(rgb(SUBTLE))
+                        .child("Open settings file")
+                        .on_click(|_, _, _| settings::open_in_editor()),
+                ),
+            )
+    }
+}
+
+/// Runs the settings window until it is closed.
+pub fn run() {
+    crate::editor_ui::application().run(|cx: &mut App| {
+        crate::editor_ui::init(cx);
+        cx.on_window_closed(|cx| cx.quit()).detach();
+        let bounds = Bounds::centered(None, size(px(WIDTH), px(HEIGHT)), cx);
+        let options = gpui::WindowOptions {
+            window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
+            titlebar: Some(gpui::TitlebarOptions { title: Some("Enquadre settings".into()), ..Default::default() }),
+            is_resizable: false,
+            ..Default::default()
+        };
+        let _ = cx.open_window(options, |_, cx| {
+            cx.new(|cx| {
+                let saved = settings::load();
+                SettingsView {
+                    command: saved.after.clone().unwrap_or_default(),
+                    saved,
+                    command_focus: cx.focus_handle(),
+                    command_problem: None,
+                    copy_keys: cx.focus_handle(),
+                    save_keys: cx.focus_handle(),
+                    keys_problem: None,
+                    recording_own: None,
+                    flipped: None,
+                    flips: 0,
+                }
+            })
+        });
+        cx.activate(true);
+    });
+}
+
+// ---- shortcuts ----------------------------------------------------------------------------------
+//
+// Shortcuts are `global-hotkey` accelerators ("shift+super+KeyS"). macOS and Linux register them
+// directly; Windows stores its main shortcut as (modifiers, virtual key) for RegisterHotKey and
+// converts with `to_virtual_key` / `from_virtual_key`, so the quick-copy shortcut can be one
+// string on every platform.
+
+/// A GPUI keystroke as a `global-hotkey` accelerator, or why it can't be one.
+pub fn accelerator(stroke: &gpui::Keystroke) -> Result<String, String> {
+    let key = stroke.key.as_str();
+    let code = match key {
+        k if k.len() == 1 && k.chars().all(|c| c.is_ascii_alphabetic()) => format!("Key{}", k.to_ascii_uppercase()),
+        k if k.len() == 1 && k.chars().all(|c| c.is_ascii_digit()) => format!("Digit{k}"),
+        k if k.starts_with('f') && k[1..].parse::<u8>().is_ok_and(|n| (1..=24).contains(&n)) => k.to_ascii_uppercase(),
+        "space" => "Space".into(),
+        "delete" => "Delete".into(),
+        "insert" => "Insert".into(),
+        "home" => "Home".into(),
+        "end" => "End".into(),
+        "pageup" => "PageUp".into(),
+        "pagedown" => "PageDown".into(),
+        "up" => "ArrowUp".into(),
+        "down" => "ArrowDown".into(),
+        "left" => "ArrowLeft".into(),
+        "right" => "ArrowRight".into(),
+        "printscreen" | "print" => "PrintScreen".into(),
+        _ => return Err("That key can't be a global shortcut.".into()),
+    };
+    let m = &stroke.modifiers;
+    let mut parts = Vec::new();
+    for (on, name) in [(m.control, "ctrl"), (m.alt, "alt"), (m.shift, "shift"), (m.platform, "super")] {
+        if on {
+            parts.push(name);
+        }
+    }
+    // Keys nothing types with. Windows also allows the navigation keys (people pick Delete);
+    // macOS and Linux desktops use them too much.
+    let bare_ok = code.starts_with('F')
+        || code == "PrintScreen"
+        || code == "Insert"
+        || (cfg!(windows) && matches!(code.as_str(), "Delete" | "Home" | "End" | "PageUp" | "PageDown"));
+    if parts.is_empty() && !bare_ok {
+        return Err("Add a modifier key: that key is needed for typing.".into());
+    }
+    parts.push(&code);
+    Ok(parts.join("+"))
+}
+
+/// A shortcut as shown in menus and the settings window: "Shift+Cmd+1" on macOS,
+/// "Shift+Super+S" on Linux, "Shift+Win+S" on Windows.
+pub fn hotkey_label(accelerator: &str) -> String {
+    let parts: Vec<String> = accelerator
+        .split('+')
+        .map(|part| match part.to_ascii_lowercase().as_str() {
+            "super" | "cmd" | "command" => if cfg!(target_os = "macos") {
+                "Cmd"
+            } else if cfg!(windows) {
+                "Win"
+            } else {
+                "Super"
+            }
+            .into(),
+            "ctrl" | "control" => "Ctrl".into(),
+            "alt" | "option" => if cfg!(target_os = "macos") { "Option" } else { "Alt" }.into(),
+            "shift" => "Shift".into(),
+            key => key_label(key),
+        })
+        .collect();
+    parts.join("+")
+}
+
+fn key_label(code: &str) -> String {
+    let code = code.trim_start_matches("key").trim_start_matches("Key");
+    let code = code.strip_prefix("Digit").or_else(|| code.strip_prefix("digit")).unwrap_or(code);
+    let mut chars = code.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}
+
+/// The main capture shortcut as an accelerator.
+pub fn main_accelerator(saved: &Settings) -> Option<String> {
+    #[cfg(windows)]
+    return from_virtual_key(saved.shortcut.unwrap_or(crate::win::DEFAULT_KEY));
+    #[cfg(not(windows))]
+    Some(saved.hotkey.clone().unwrap_or_else(|| crate::unix::DEFAULT_HOTKEY.to_owned()))
+}
+
+fn same_accelerator(left: &str, right: &str) -> bool {
+    #[cfg(windows)]
+    return to_virtual_key(left).is_some_and(|key| Some(key) == to_virtual_key(right));
+    #[cfg(not(windows))]
+    {
+        use global_hotkey::hotkey::HotKey;
+        left.parse::<HotKey>().ok().is_some_and(|key| right.parse::<HotKey>().ok() == Some(key))
+    }
+}
+
+fn shortcut_conflict(saved: &Settings, trigger: Trigger, keys: &str) -> Option<&'static str> {
+    if main_accelerator(saved).is_some_and(|main| same_accelerator(keys, &main)) {
+        return Some("That's the main capture shortcut.");
+    }
+    let (other, mode) = if trigger == Trigger::Copy {
+        (Trigger::Save, saved.quick_save)
+    } else {
+        (Trigger::Copy, saved.quick_copy)
+    };
+    if mode == Quick::Own && quick_accelerator(saved, other).is_some_and(|other| same_accelerator(keys, &other)) {
+        return Some("That shortcut is already taken here.");
+    }
+    None
+}
+
+#[cfg(test)]
+#[test]
+fn reordered_quick_shortcuts_conflict_only_when_enabled() {
+    let mut saved = Settings {
+        shortcut: Some((2, 0x77)),
+        hotkey: Some("ctrl+F8".into()),
+        quick_copy: Quick::Own,
+        ..Settings::default()
+    };
+    assert_eq!(quick_accelerator(&saved, Trigger::Copy).as_deref(), Some("shift+ctrl+F8"));
+    assert!(shortcut_conflict(&saved, Trigger::Save, "ctrl+shift+f8").is_some());
+    assert!(shortcut_conflict(&saved, Trigger::Save, "ctrl+shift+F9").is_none());
+    saved.quick_copy = Quick::Off;
+    assert!(shortcut_conflict(&saved, Trigger::Save, "ctrl+shift+f8").is_none());
+}
+
+#[cfg(test)]
+#[test]
+fn quick_save_needs_a_custom_key_when_only_one_default_is_available() {
+    let mut saved = Settings {
+        shortcut: Some((3, 0x77)),
+        hotkey: Some("ctrl+alt+F8".into()),
+        ..Settings::default()
+    };
+    assert_eq!(quick_accelerator(&saved, Trigger::Copy).as_deref(), Some("shift+ctrl+alt+F8"));
+    assert!(quick_accelerator(&saved, Trigger::Save).is_none());
+    saved.save_shortcut = Some("ctrl+alt+F9".into());
+    assert_eq!(quick_accelerator(&saved, Trigger::Save).as_deref(), Some("ctrl+alt+F9"));
+}
+
+/// A quick shortcut: the saved one, or the main shortcut plus a modifier it doesn't already use
+/// (the macOS and Linux defaults already hold Shift): the first of Shift, Alt and Ctrl for quick
+/// copy, the second for quick save, so the two defaults never collide.
+pub fn quick_accelerator(saved: &Settings, trigger: Trigger) -> Option<String> {
+    let (own, nth) = match trigger {
+        Trigger::Save => (&saved.save_shortcut, 1),
+        _ => (&saved.copy_shortcut, 0),
+    };
+    if let Some(keys) = own {
+        return Some(keys.clone());
+    }
+    let main = main_accelerator(saved)?;
+    let uses = |modifier: &str| main.split('+').any(|part| part.eq_ignore_ascii_case(modifier));
+    let extra = ["shift", "alt", "ctrl"].into_iter().filter(|m| !uses(m)).nth(nth)?;
+    Some(format!("{extra}+{main}"))
+}
+
+/// Virtual-key codes for the keys `accelerator` accepts, by accelerator name.
+#[cfg(windows)]
+fn virtual_keys() -> impl Iterator<Item = (String, u32)> {
+    let named = [
+        ("Space", 0x20), ("PageUp", 0x21), ("PageDown", 0x22), ("End", 0x23), ("Home", 0x24),
+        ("ArrowLeft", 0x25), ("ArrowUp", 0x26), ("ArrowRight", 0x27), ("ArrowDown", 0x28),
+        ("PrintScreen", 0x2c), ("Insert", 0x2d), ("Delete", 0x2e),
+    ];
+    named
+        .into_iter()
+        .map(|(name, vk)| (name.to_owned(), vk))
+        .chain((b'A'..=b'Z').map(|c| (format!("Key{}", c as char), u32::from(c))))
+        .chain((b'0'..=b'9').map(|c| (format!("Digit{}", c as char), u32::from(c))))
+        .chain((1..=24).map(|n| (format!("F{n}"), 0x6f + n)))
+}
+
+/// Windows RegisterHotKey modifier flags, in accelerator order.
+#[cfg(windows)]
+const MODIFIERS: [(&str, u32); 4] = [("ctrl", 0x2), ("alt", 0x1), ("shift", 0x4), ("super", 0x8)];
+
+/// An accelerator as RegisterHotKey's (modifiers, virtual key).
+#[cfg(windows)]
+pub fn to_virtual_key(accelerator: &str) -> Option<(u32, u32)> {
+    let mut mods = 0;
+    let mut key = None;
+    for part in accelerator.split('+') {
+        match MODIFIERS.iter().find(|(name, _)| part.eq_ignore_ascii_case(name)) {
+            Some((_, flag)) => mods |= flag,
+            None => key = virtual_keys().find(|(name, _)| name.eq_ignore_ascii_case(part)).map(|(_, vk)| vk),
+        }
+    }
+    Some((mods, key?))
+}
+
+/// RegisterHotKey's (modifiers, virtual key) as an accelerator, if the key is one it names.
+#[cfg(windows)]
+pub fn from_virtual_key((mods, vk): (u32, u32)) -> Option<String> {
+    let key = virtual_keys().find(|(_, code)| *code == vk)?.0;
+    let mut parts: Vec<String> = MODIFIERS.iter().filter(|(_, flag)| mods & flag != 0).map(|(name, _)| (*name).to_owned()).collect();
+    parts.push(key);
+    Some(parts.join("+"))
+}
+
+// ---- switch -------------------------------------------------------------------------------------
+
+/// The app's motion curve: a quick ease-out that overshoots a little and settles, the CSS
+/// `cubic-bezier(0.175, 0.885, 0.32, 1.1)`. Solves the curve's x for `x` with Newton steps.
+fn ease(x: f32) -> f32 {
+    let (x1, y1, x2, y2) = (0.175, 0.885, 0.32, 1.1);
+    let curve = |a: f32, b: f32, t: f32| 3. * a * (1. - t) * (1. - t) * t + 3. * b * (1. - t) * t * t + t * t * t;
+    let mut t = x;
+    for _ in 0..8 {
+        let slope = 3. * x1 * (1. - t) * (1. - t) + 6. * (x2 - x1) * (1. - t) * t + 3. * (1. - x2) * t * t;
+        if slope.abs() < 1e-6 {
+            break;
+        }
+        t = (t - (curve(x1, x2, t) - x) / slope).clamp(0., 1.);
+    }
+    curve(y1, y2, t)
+}
+
+fn mix(a: u32, b: u32, t: f32) -> u32 {
+    let t = t.clamp(0., 1.);
+    let channel = |shift: u32| {
+        let (a, b) = ((a >> shift & 0xff) as f32, (b >> shift & 0xff) as f32);
+        ((a + (b - a) * t).round() as u32) << shift
+    };
+    channel(16) | channel(8) | channel(0)
+}
+
+/// A switch track at `t` (0 off, 1 on; a little past either end while it overshoots).
+fn track(t: f32) -> gpui::Div {
+    div()
+        .relative()
+        .flex_none()
+        .w(px(32.))
+        .h(px(18.))
+        .rounded_full()
+        .bg(rgb(mix(0x3b3b40, crate::editor_ui::ACCENT, t)))
+        .child(
+            div()
+                .absolute()
+                .top(px(2.))
+                .left(px(2. + 14. * t))
+                .size(px(14.))
+                .rounded_full()
+                .bg(rgb(mix(SUBTLE, 0x202023, t))),
+        )
+}
+
+/// A switch, showing `on`. `flip` is set when this switch has just been changed (a number that
+/// is new for each change): the knob then slides over in 150 ms instead of jumping. Switches
+/// drawn for the first time, or redrawn for other reasons, just show their state.
+pub(crate) fn switch(id: &'static str, on: bool, flip: Option<usize>) -> gpui::AnyElement {
+    let to = if on { 1. } else { 0. };
+    match flip {
+        Some(n) => track(1. - to)
+            .with_animation(
+                gpui::ElementId::NamedInteger(id.into(), n as u64),
+                gpui::Animation::new(std::time::Duration::from_millis(150)).with_easing(ease),
+                move |_, t| track((1. - to) + (2. * to - 1.) * t),
+            )
+            .into_any_element(),
+        None => track(to).into_any_element(),
+    }
+}
