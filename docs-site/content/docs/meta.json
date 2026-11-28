@@ -12,6 +12,7 @@
     "after-capture",
     "settings",
     "---Develop---",
-    "building"
+    "building",
+    "benchmarks"
   ]
 }

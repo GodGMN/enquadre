@@ -53,6 +53,22 @@
   /* a real screenshot of the capture screen (rendered by enquadre under Xvfb), whole above the frame's fade */
   .hero--centred .hero__window > .shot { width: min(900px, calc(100% - 2 * var(--s-6))); height: auto; object-fit: contain; border-radius: 10px; box-shadow: 0 16px 48px rgb(0 0 0 / .45); }
   @media (max-width: 639px) { .hero--centred .hero__window > .shot { height: auto; width: calc(100% - 2 * var(--s-4)); max-width: none; } }
+  /* the measurements: one table, the shortcut time drawn as a bar against the slowest (250 ms) */
+  .bench { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+  .bench th { text-align: left; font-weight: 500; color: var(--muted); font-size: 14px; padding: 0 var(--s-4) var(--s-3) 0; }
+  .bench td { padding: var(--s-3) var(--s-4) var(--s-3) 0; border-top: 1px solid var(--line); }
+  .bench .col-tool { width: 24%; } .bench .col-time { width: 44%; } .bench .col-mem { width: 18%; }
+  .bench .bar { display: inline-block; height: 10px; width: calc(var(--v) / 250 * (100% - 72px)); border-radius: 5px; background: color-mix(in oklab, var(--ink) 22%, transparent); margin-right: var(--s-3); vertical-align: middle; }
+  .bench .us td { color: var(--ink); font-weight: 500; }
+  .bench .us .bar { background: var(--accent); }
+  .bench-note { margin-top: var(--s-5); color: var(--muted); font-size: 14px; }
+  /* a phone: no download column, the bar above its number */
+  @media (max-width: 639px) {
+    .bench .hide-sm { display: none; }
+    .bench .col-tool { width: 34%; } .bench .col-time { width: 40%; } .bench .col-mem { width: 26%; }
+    .bench th, .bench td { font-size: 14px; padding-right: var(--s-2); }
+    .bench .bar { display: block; width: calc(var(--v) / 250 * 100%); margin: 0 0 6px; }
+  }
   /* the downloads in the closing screen */
   .downloads { margin-top: var(--s-6); }
   .downloads .rows__links { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); }
@@ -94,6 +110,27 @@
         <img class="ly-piece shot" src="/shots/capture.webp" width="900" height="288" alt="The enquadre capture screen: the top of a table selected on a docs page, its size shown above it and Copy, Save and Edit under it">
       </div>
     </div></div>
+  </section>
+  <section class="section" id="speed" aria-labelledby="speed-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="speed-h">Speed and memory on Windows</h2>
+        <p>Each tool ran alone on the same PC with its default settings. The time runs from the shortcut to the capture screen being on screen.</p>
+      </div>
+      <table class="bench">
+        <colgroup><col class="col-tool"><col class="col-time"><col class="col-mem"><col class="hide-sm"></colgroup>
+        <thead><tr><th scope="col">Tool</th><th scope="col">Shortcut to capture screen</th><th scope="col">Memory at idle</th><th scope="col" class="hide-sm">Download</th></tr></thead>
+        <tbody>
+          <tr class="us"><td>enquadre 0.1.0</td><td class="time"><span class="bar" style="--v:59.3"></span>59 ms</td><td>1.2 MB</td><td class="hide-sm">4.3 MB</td></tr>
+          <tr><td>Flameshot 15.0</td><td class="time"><span class="bar" style="--v:105.3"></span>105 ms</td><td>6.1 MB</td><td class="hide-sm">19.1 MB</td></tr>
+          <tr><td>ShareX 22.5</td><td class="time"><span class="bar" style="--v:112.4"></span>112 ms</td><td>23.4 MB</td><td class="hide-sm">168 MB</td></tr>
+          <tr><td>Lightshot 5.5</td><td class="time"><span class="bar" style="--v:140.4"></span>140 ms</td><td>6.8 MB</td><td class="hide-sm">2.8 MB</td></tr>
+          <tr><td>Snip &amp; Sketch</td><td class="time"><span class="bar" style="--v:224.3"></span>224 ms</td><td>starts on demand</td><td class="hide-sm">built in</td></tr>
+          <tr><td>Greenshot 1.3</td><td class="time"><span class="bar" style="--v:250.2"></span>250 ms</td><td>12.0 MB</td><td class="hide-sm">4.0 MB</td></tr>
+        </tbody>
+      </table>
+      <p class="bench-note">Median of 20 presses on a Ryzen 5 5600X with a GTX 1660 Super, Windows 10, November 2026. <a href="/docs/benchmarks/">Read the method and the raw numbers</a></p>
+    </div>
   </section>
 </main>
 
