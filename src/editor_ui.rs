@@ -1123,32 +1123,32 @@ impl EditorView {
             Action::ReadText(engine) => {
                 if self.ocr_status.is_some() { return; }
                 let prompt = self.ocr_prompt.take();
-                let remember = prompt.is_some();
+                if prompt.is_some() {
+                    let _ = crate::settings::update(|s| s.ocr_engine = Some(engine));
+                }
                 let download = engine == OcrEngine::Paddle && prompt.is_some_and(|p| !p.installed);
                 self.ocr_status = Some(if download { "Downloading PaddleOCR…" } else { "Reading text…" });
                 self.copy_request += 1;
                 let request = self.copy_request;
                 let image = self.model.render(false);
                 let copy_text = self.hooks.copy_text.clone();
-                cx.spawn(async move |this, cx| {
+                cx.spawn_in(window, async move |this, cx| {
                     let text = cx.background_executor().spawn(async move {
                         match engine {
                             OcrEngine::System => crate::ocr::recognize(&image),
                             OcrEngine::Paddle => crate::paddle::package().ok_or("Unsupported device")?.recognize(&image, download),
                         }
                     }).await;
-                    let _ = this.update(cx, |this, cx| {
+                    let _ = this.update_in(cx, |this, window, cx| {
                         this.ocr_status = None;
                         cx.notify();
-                        if remember && text.is_ok() {
-                            let _ = crate::settings::update(|s| s.ocr_engine = Some(engine));
-                        }
                         if this.copy_request != request { return; }
                         let text = match text {
                             Ok(text) => text,
                             Err(error) => {
                                 if let Some(package) = crate::paddle::package() {
                                     this.ocr_prompt = Some(OcrPrompt { choice: OcrEngine::System, installed: package.installed(), error: Some(error) });
+                                    this.focus.focus(window);
                                 } else {
                                     this.confirm("No text recognition", cx);
                                 }
