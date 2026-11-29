@@ -18,7 +18,7 @@ press a shortcut, drag a region or click a window, then copy it, save it or open
 
 ## why
 
-on one pc, enquadre showed its capture screen in 59 ms, the fastest of six tools tested. flameshot took 105 ms, sharex 22.5 took 112 ms, lightshot 140 ms, sharex 21 153 ms and greenshot 250 ms. sitting in the tray, enquadre used 1.2 mb of memory, against 6.1 to 23.4 mb for the rest. the windows installer is 2.5 mb. sharex's is 168 mb. every number is on the [benchmarks page](https://enquadre.micr.dev/benchmarks/).
+on one pc, enquadre showed its capture screen in 59 ms, the fastest of 13 tools tested. the next fastest were ksnip at 86 ms, snipaste at 91 ms and flameshot at 105 ms, and the slowest, picpick, took 644 ms. sitting in the tray, enquadre used 1.2 mb of memory, against 5.3 to 161 mb for the rest. the windows installer is 2.5 mb. sharex's is 168 mb. every number is on the [benchmarks page](https://enquadre.micr.dev/benchmarks/).
 
 - press a shortcut to drag a region or click a window, with snapping to windows and panes and a magnifier for pixel-exact edges
 - pick copy, save or edit from a small bar under the selection, or skip the bar with quick copy and quick save

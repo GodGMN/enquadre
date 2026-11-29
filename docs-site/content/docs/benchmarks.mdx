@@ -3,29 +3,43 @@ title: Benchmarks
 description: How fast enquadre and other Windows screenshot tools open, and how much memory they use at idle.
 ---
 
-These numbers come from one Windows PC, measured on 28 November 2026 with the scripts in [`bench/`](https://github.com/Microck/enquadre/tree/main/bench). The raw numbers for every press are in [`bench/windows-results.json`](https://github.com/Microck/enquadre/blob/main/bench/windows-results.json).
+These numbers come from one Windows PC, measured on 28 and 29 November 2026 with the scripts in [`bench/`](https://github.com/Microck/enquadre/tree/main/bench). The raw numbers for every press are in [`bench/windows-results.json`](https://github.com/Microck/enquadre/blob/main/bench/windows-results.json) and [`bench/windows-results-2.json`](https://github.com/Microck/enquadre/blob/main/bench/windows-results-2.json).
 
 | Tool | Shortcut to capture screen (median) | First press | Memory at idle | Download |
 | --- | --- | --- | --- | --- |
 | enquadre 0.1.1 | 59 ms | 66 ms | 1.2 MB | 2.5 MB |
+| ksnip 1.10.1 | 86 ms | 293 ms | 16.3 MB | 15.8 MB |
+| Snipaste 2.11.3 | 91 ms | 119 ms | 15.1 MB | 19.5 MB |
 | Flameshot 15.0.0 | 105 ms | 232 ms | 6.1 MB | 19.1 MB |
 | ShareX 22.5.0 | 112 ms | 182 ms | 23.4 MB | 168 MB |
+| Snow Shot 1.6.8 | 123 ms | 162 ms | 5.3 MB | 62.8 MB |
+| PixPin 3.6.6 | 133 ms | 153 ms | 6.7 MB | 69.2 MB |
 | Lightshot 5.5.0.4 | 140 ms | 80 ms | 6.8 MB | 2.8 MB |
 | ShareX 21.0.0 | 153 ms | 160 ms | 11.4 MB | 139 MB |
 | Greenshot 1.3.328 | 250 ms | 713 ms | 12.0 MB | 4.0 MB |
+| XerahS 0.35.0 | 315 ms | 888 ms | 7.1 MB | 137 MB |
+| Snagit 13.1.2 | 396 ms | 400 ms | 161 MB | - |
+| PicPick 7.7.0 | 644 ms | 655 ms | 40.5 MB | 106 MB |
 
 ## The editor
 
 | Tool | Editor opens in (median) | Memory while editing | Memory after closing the editor | Disk |
 | --- | --- | --- | --- | --- |
+| ksnip 1.10.1 | 81 ms | 134 MB | 134 MB | 37.7 MB |
+| PicPick 7.7.0 | 104 ms | 77.5 MB | 74.5 MB | 190 MB |
 | enquadre 0.1.1 | 116 ms | 38 MB | 3.8 MB | 7.7 MB |
 | ShareX 21.0.0 | 176 ms | 193 MB | 189 MB | 517 MB |
 | Greenshot 1.3.328 | 216 ms | 50 MB | 49 MB | 9.4 MB |
 | ShareX 22.5.0 | 287 ms | 207 MB | 179 MB | 517 MB |
+| XerahS 0.35.0 | 552 ms | 295 MB | 267 MB | 544 MB |
+| Snagit 13.1.2 | 711 ms | 398 MB | 398 MB | 174 MB |
 | Lightshot 5.5.0.4 | - | 31.5 MB | 6.8 MB | 4.1 MB |
 | Flameshot 15.0.0 | - | 35 MB | - | 95 MB |
+| Snow Shot 1.6.8 | - | 74 MB | 15.3 MB | 144 MB |
+| PixPin 3.6.6 | - | 93 MB | 18.2 MB | 150 MB |
+| Snipaste 2.11.3 | - | 97 MB | 47.6 MB | 46.9 MB |
 
-The latency tool drags a region on the capture screen and asks for the editor. **Editor opens in** runs from that moment to the editor's first frame, as the median of runs 2 to 11. Memory is read 3 seconds after the editor opens and 3 seconds after it closes. Flameshot and Lightshot have no separate editor, so their memory while editing is read with a region selected and the drawing tools showing. Flameshot's memory after closing is missing because its capture screen did not close between runs. Greenshot's editor time comes from a Snapdragon X Elite laptop; on this PC its editor took 1.6 s every time. **Disk** is the folder each tool runs from. The raw runs are in [`bench/windows-editor-results.json`](https://github.com/Microck/enquadre/blob/main/bench/windows-editor-results.json).
+The latency tool drags a region on the capture screen and asks for the editor. **Editor opens in** runs from that moment to the editor's first frame, as the median of runs 2 to 11. Memory is read 3 seconds after the editor opens and 3 seconds after it closes. Flameshot, Lightshot, Snipaste, PixPin and Snow Shot draw on the capture screen and have no separate editor, so their memory while editing is read with a region selected and the drawing tools showing. Flameshot's memory after closing is missing because its capture screen did not close between runs. Greenshot's editor time comes from a Snapdragon X Elite laptop; on this PC its editor took 1.6 s every time. **Disk** is the folder each tool runs from. The raw runs are in [`bench/windows-editor-results.json`](https://github.com/Microck/enquadre/blob/main/bench/windows-editor-results.json) and [`bench/windows-editor-2.json`](https://github.com/Microck/enquadre/blob/main/bench/windows-editor-2.json).
 
 ## The machine
 
@@ -44,13 +58,19 @@ Each tool ran alone, with its default settings, from a fresh start:
 
 **Memory at idle** is the private working set, which is the Memory column in Task Manager, summed over the tool's processes. The table shows the median of the 12 samples.
 
-**Download** is the size of each tool's Windows installer.
+**Download** is the size of each tool's Windows installer, or its zip when it has no installer.
 
 ## Notes on single tools
 
 - **Lightshot** ran on Delete, the key it was bound to on this PC. The key does not change the timing.
 - **Greenshot** used 6.5 MB at idle in one run and 12.0 MB in another, because .NET programs release memory over time. The table shows the later run, which is the one its timings come from.
 - **ShareX** opens a welcome window on its first start. The script closes it before the idle period, as a new user would.
+- **ksnip, Snipaste, PicPick and Snagit** lost memory steadily during the minute of samples, as Windows trimmed them. With 10 seconds of idle they sat near 50, 46, 57 and 305 MB. Their idle numbers depend on timing more than the others'.
+- **XerahS** needs "Start minimized to tray" turned on, or closing its window quits it. Its capture screen appears 0.3 to 0.9 s after the press. On a cold start it ignored the first two editor runs, so its editor median comes from runs 3 to 11, and its memory while editing varied from 295 to 480 MB between two passes.
+- **Snagit** 13 is the version this PC has a license for. Its default capture shows a bar under the region, so its editor time runs from clicking Capture Image to the editor's first frame. It keeps every capture open in the editor, so its memory grew from 233 to 509 MB over the runs. TechSmith no longer offers the version 13 installer, so its download size is missing.
+- **PicPick** takes about 650 ms to show its capture screen on every press, not only the first.
+- **Snow Shot**'s memory includes the text recognition helper it starts at launch.
+- **Snipaste** and **PixPin** ask whether to stop the capture when you press Esc. The script answers yes.
 
 ## What is not measured
 

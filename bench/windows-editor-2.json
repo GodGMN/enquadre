@@ -1,0 +1,830 @@
+{
+ "machine": {
+  "os": "Microsoft Windows 10 Pro 10.0.19045.0",
+  "cpu": "AMD Ryzen 5 5600X 6-Core Processor",
+  "gpu": "NVIDIA GeForce GTX 1660 SUPER",
+  "date": "2026-11-29",
+  "display": "1920x1080 at 239 Hz (primary), two more monitors attached"
+ },
+ "method": "bench/windows.ps1 -Editor with bench/latency editor mode, 11 runs per tool after a 10 s idle: time from finishing the selection (or clicking the edit action) to the editor window's first frame, median of runs 2 to 11; memory (private working set) 3 s after the editor (or a selected region on an overlay tool) is up, and 3 s after it is closed (WM_CLOSE, or Escape for overlays). Medians are lower medians, as in windows.ps1.",
+ "results": [
+  {
+   "tool": "XerahS",
+   "version": "0.35.0",
+   "mode": "editor",
+   "disk_mb": 543.8,
+   "idle_mb": 4.9,
+   "first_ms": null,
+   "median_ms": 552.1,
+   "editor_mb": 295.2,
+   "after_close_mb": 267.1,
+   "misses": 2,
+   "note": "Editor runs from the rerun (bench/run-2/rerun-editor.ps1) after a harness fix. Portable copy set to annotate after capture (region workflow AfterCaptureJob = AnnotateImage). Runs 1 and 2 of both passes got no editor: on a cold start XerahS's overlay ignores the drag the harness makes 500 ms after it appears, so first_ms is unmeasured and the median is of runs 3 to 11 (9 runs). Run 11 took 1389.9 ms. Memory with the editor open varied a lot between passes: median 295.2 MB here, 480.4 MB in the first pass (runs 3 to 11 there: 465 to 497 MB, editor opens 474 to 606 ms, median 525.9 ms).",
+   "runs": [
+    {
+     "idle_mb": 4.9
+    },
+    {
+     "run": 0,
+     "miss": "no editor"
+    },
+    {
+     "run": 1,
+     "miss": "no editor"
+    },
+    {
+     "run": 2,
+     "ms": 592.6,
+     "window": "XerahS.exe/Avalonia-b522a53d-bc7d-4c3d-b7f1-bd03e544f12b",
+     "title": "XerahS Editor",
+     "editor_mb": 258.8,
+     "after_mb": 239.5,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 3,
+     "ms": 562.3,
+     "window": "XerahS.exe/Avalonia-058d0c11-e6ff-46f0-898d-5e93a6d63b07",
+     "title": "XerahS Editor",
+     "editor_mb": 342.8,
+     "after_mb": 341.5,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 4,
+     "ms": 475.9,
+     "window": "XerahS.exe/Avalonia-74c6bc34-f4b6-4a5c-b683-7af13188124e",
+     "title": "XerahS Editor",
+     "editor_mb": 237.7,
+     "after_mb": 200.6,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 5,
+     "ms": 535.6,
+     "window": "XerahS.exe/Avalonia-76d7c2f5-accb-4b46-bcfc-53fd3063186b",
+     "title": "XerahS Editor",
+     "editor_mb": 343.6,
+     "after_mb": 344.3,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 6,
+     "ms": 519.6,
+     "window": "XerahS.exe/Avalonia-cd4ed62f-8d2f-4149-b908-876054c05e14",
+     "title": "XerahS Editor",
+     "editor_mb": 249.7,
+     "after_mb": 221.8,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 7,
+     "ms": 649.8,
+     "window": "XerahS.exe/Avalonia-02961b2b-59ca-4837-8243-0a93055aa3fe",
+     "title": "XerahS Editor",
+     "editor_mb": 295.2,
+     "after_mb": 267.1,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 8,
+     "ms": 500.8,
+     "window": "XerahS.exe/Avalonia-711ce8aa-55a3-4fa1-8221-2d5eca9312bf",
+     "title": "XerahS Editor",
+     "editor_mb": 361.8,
+     "after_mb": 327.8,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 9,
+     "ms": 552.1,
+     "window": "XerahS.exe/Avalonia-076bd9ab-2843-4759-8064-74012053996d",
+     "title": "XerahS Editor",
+     "editor_mb": 345.2,
+     "after_mb": 341.6,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 10,
+     "ms": 1389.9,
+     "window": "XerahS.exe/Avalonia-38aab85e-9878-40cc-aed1-9393b83fc799",
+     "title": "XerahS Editor",
+     "editor_mb": 250.0,
+     "after_mb": 222.0,
+     "closed": true,
+     "answered": false
+    }
+   ]
+  },
+  {
+   "tool": "Snipaste",
+   "version": "2.11.3",
+   "mode": "overlay",
+   "disk_mb": 46.9,
+   "idle_mb": 46.4,
+   "first_ms": null,
+   "median_ms": null,
+   "editor_mb": 97.1,
+   "after_close_mb": 47.6,
+   "misses": 0,
+   "note": "Draws on its capture screen (overlay): memory with a region selected and its tool bar up; Escape asks \"abort snipping?\", answered Enter.",
+   "runs": [
+    {
+     "idle_mb": 46.4
+    },
+    {
+     "run": 0,
+     "window": "Snipaste.exe/Qt624QWindowToolSaveBits",
+     "editor_mb": 96.5,
+     "after_mb": 47.3,
+     "closed": true,
+     "confirmed": true
+    },
+    {
+     "run": 1,
+     "window": "Snipaste.exe/Qt624QWindowToolSaveBits",
+     "editor_mb": 97.0,
+     "after_mb": 47.6,
+     "closed": true,
+     "confirmed": true
+    },
+    {
+     "run": 2,
+     "window": "Snipaste.exe/Qt624QWindowToolSaveBits",
+     "editor_mb": 97.0,
+     "after_mb": 47.6,
+     "closed": true,
+     "confirmed": true
+    },
+    {
+     "run": 3,
+     "window": "Snipaste.exe/Qt624QWindowToolSaveBits",
+     "editor_mb": 97.1,
+     "after_mb": 47.7,
+     "closed": true,
+     "confirmed": true
+    },
+    {
+     "run": 4,
+     "window": "Snipaste.exe/Qt624QWindowToolSaveBits",
+     "editor_mb": 97.1,
+     "after_mb": 47.7,
+     "closed": true,
+     "confirmed": true
+    },
+    {
+     "run": 5,
+     "window": "Snipaste.exe/Qt624QWindowToolSaveBits",
+     "editor_mb": 97.1,
+     "after_mb": 47.7,
+     "closed": true,
+     "confirmed": true
+    },
+    {
+     "run": 6,
+     "window": "Snipaste.exe/Qt624QWindowToolSaveBits",
+     "editor_mb": 97.1,
+     "after_mb": 47.7,
+     "closed": true,
+     "confirmed": true
+    },
+    {
+     "run": 7,
+     "window": "Snipaste.exe/Qt624QWindowToolSaveBits",
+     "editor_mb": 97.1,
+     "after_mb": 47.6,
+     "closed": true,
+     "confirmed": true
+    },
+    {
+     "run": 8,
+     "window": "Snipaste.exe/Qt624QWindowToolSaveBits",
+     "editor_mb": 97.1,
+     "after_mb": 47.0,
+     "closed": true,
+     "confirmed": true
+    },
+    {
+     "run": 9,
+     "window": "Snipaste.exe/Qt624QWindowToolSaveBits",
+     "editor_mb": 94.5,
+     "after_mb": 42.1,
+     "closed": true,
+     "confirmed": true
+    },
+    {
+     "run": 10,
+     "window": "Snipaste.exe/Qt624QWindowToolSaveBits",
+     "editor_mb": 91.1,
+     "after_mb": 40.4,
+     "closed": true,
+     "confirmed": true
+    }
+   ]
+  },
+  {
+   "tool": "PixPin",
+   "version": "3.6.6.0",
+   "mode": "overlay",
+   "disk_mb": 150.5,
+   "idle_mb": 14.3,
+   "first_ms": null,
+   "median_ms": null,
+   "editor_mb": 93.4,
+   "after_close_mb": 18.2,
+   "misses": 0,
+   "note": "Draws on its capture screen (overlay); Escape asks to confirm, answered Enter.",
+   "runs": [
+    {
+     "idle_mb": 14.3
+    },
+    {
+     "run": 0,
+     "window": "/",
+     "editor_mb": 92.6,
+     "after_mb": 17.7,
+     "closed": true,
+     "confirmed": true
+    },
+    {
+     "run": 1,
+     "window": "/",
+     "editor_mb": 93.4,
+     "after_mb": 18.2,
+     "closed": true,
+     "confirmed": true
+    },
+    {
+     "run": 2,
+     "window": "/",
+     "editor_mb": 94.6,
+     "after_mb": 18.6,
+     "closed": true,
+     "confirmed": true
+    },
+    {
+     "run": 3,
+     "window": "/",
+     "editor_mb": 94.4,
+     "after_mb": 19.4,
+     "closed": true,
+     "confirmed": true
+    },
+    {
+     "run": 4,
+     "window": "/",
+     "editor_mb": 94.6,
+     "after_mb": 19.4,
+     "closed": true,
+     "confirmed": true
+    },
+    {
+     "run": 5,
+     "window": "/",
+     "editor_mb": 94.4,
+     "after_mb": 18.8,
+     "closed": true,
+     "confirmed": true
+    },
+    {
+     "run": 6,
+     "window": "/",
+     "editor_mb": 93.7,
+     "after_mb": 18.3,
+     "closed": true,
+     "confirmed": true
+    },
+    {
+     "run": 7,
+     "window": "/",
+     "editor_mb": 90.2,
+     "after_mb": 14.8,
+     "closed": true,
+     "confirmed": true
+    },
+    {
+     "run": 8,
+     "window": "/",
+     "editor_mb": 89.9,
+     "after_mb": 14.6,
+     "closed": true,
+     "confirmed": true
+    },
+    {
+     "run": 9,
+     "window": "/",
+     "editor_mb": 89.6,
+     "after_mb": 15.2,
+     "closed": true,
+     "confirmed": true
+    },
+    {
+     "run": 10,
+     "window": "/",
+     "editor_mb": 89.5,
+     "after_mb": 14.2,
+     "closed": true,
+     "confirmed": true
+    }
+   ]
+  },
+  {
+   "tool": "ksnip",
+   "version": "1.10.1",
+   "mode": "editor",
+   "disk_mb": 37.7,
+   "idle_mb": 50.1,
+   "first_ms": 172.8,
+   "median_ms": 80.7,
+   "editor_mb": 134.4,
+   "after_close_mb": 134.4,
+   "misses": 0,
+   "note": "Its editor is its main window, which shows as the drag ends; closing it hides it to the tray, so memory stays (rising about 0.8 MB per capture).",
+   "runs": [
+    {
+     "idle_mb": 50.1
+    },
+    {
+     "run": 0,
+     "ms": 172.8,
+     "window": "ksnip.exe/Qt5152QWindowIcon",
+     "title": "*ksnip - No guardado",
+     "editor_mb": 130.0,
+     "after_mb": 130.0,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 1,
+     "ms": 47.5,
+     "window": "ksnip.exe/Qt5152QWindowIcon",
+     "title": "*ksnip - No guardado",
+     "editor_mb": 131.4,
+     "after_mb": 131.4,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 2,
+     "ms": 45.4,
+     "window": "ksnip.exe/Qt5152QWindowIcon",
+     "title": "*ksnip - No guardado",
+     "editor_mb": 132.3,
+     "after_mb": 132.3,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 3,
+     "ms": 91.0,
+     "window": "ksnip.exe/Qt5152QWindowIcon",
+     "title": "*ksnip - No guardado",
+     "editor_mb": 133.0,
+     "after_mb": 133.0,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 4,
+     "ms": 88.7,
+     "window": "ksnip.exe/Qt5152QWindowIcon",
+     "title": "*ksnip - No guardado",
+     "editor_mb": 133.7,
+     "after_mb": 133.7,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 5,
+     "ms": 80.7,
+     "window": "ksnip.exe/Qt5152QWindowIcon",
+     "title": "*ksnip - No guardado",
+     "editor_mb": 134.4,
+     "after_mb": 134.4,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 6,
+     "ms": 78.2,
+     "window": "ksnip.exe/Qt5152QWindowIcon",
+     "title": "*ksnip - No guardado",
+     "editor_mb": 135.1,
+     "after_mb": 135.1,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 7,
+     "ms": 81.0,
+     "window": "ksnip.exe/Qt5152QWindowIcon",
+     "title": "*ksnip - No guardado",
+     "editor_mb": 136.5,
+     "after_mb": 136.5,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 8,
+     "ms": 84.0,
+     "window": "ksnip.exe/Qt5152QWindowIcon",
+     "title": "*ksnip - No guardado",
+     "editor_mb": 137.2,
+     "after_mb": 137.2,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 9,
+     "ms": 81.9,
+     "window": "ksnip.exe/Qt5152QWindowIcon",
+     "title": "*ksnip - No guardado",
+     "editor_mb": 137.9,
+     "after_mb": 137.9,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 10,
+     "ms": 80.5,
+     "window": "ksnip.exe/Qt5152QWindowIcon",
+     "title": "*ksnip - No guardado",
+     "editor_mb": 138.7,
+     "after_mb": 138.7,
+     "closed": true,
+     "answered": false
+    }
+   ]
+  },
+  {
+   "tool": "Snow Shot",
+   "version": "1.6.8",
+   "mode": "overlay",
+   "disk_mb": 143.8,
+   "idle_mb": 11.3,
+   "first_ms": null,
+   "median_ms": null,
+   "editor_mb": 73.9,
+   "after_close_mb": 15.3,
+   "misses": 0,
+   "note": "Draws on its capture screen (overlay).",
+   "runs": [
+    {
+     "idle_mb": 11.3
+    },
+    {
+     "run": 0,
+     "window": "/",
+     "editor_mb": 73.6,
+     "after_mb": 15.0,
+     "closed": true,
+     "confirmed": false
+    },
+    {
+     "run": 1,
+     "window": "/",
+     "editor_mb": 73.8,
+     "after_mb": 15.4,
+     "closed": true,
+     "confirmed": false
+    },
+    {
+     "run": 2,
+     "window": "/",
+     "editor_mb": 73.9,
+     "after_mb": 15.3,
+     "closed": true,
+     "confirmed": false
+    },
+    {
+     "run": 3,
+     "window": "/",
+     "editor_mb": 74.0,
+     "after_mb": 15.3,
+     "closed": true,
+     "confirmed": false
+    },
+    {
+     "run": 4,
+     "window": "/",
+     "editor_mb": 73.9,
+     "after_mb": 15.3,
+     "closed": true,
+     "confirmed": false
+    },
+    {
+     "run": 5,
+     "window": "/",
+     "editor_mb": 74.1,
+     "after_mb": 15.5,
+     "closed": true,
+     "confirmed": false
+    },
+    {
+     "run": 6,
+     "window": "/",
+     "editor_mb": 74.1,
+     "after_mb": 15.5,
+     "closed": true,
+     "confirmed": false
+    },
+    {
+     "run": 7,
+     "window": "/",
+     "editor_mb": 74.3,
+     "after_mb": 15.7,
+     "closed": true,
+     "confirmed": false
+    },
+    {
+     "run": 8,
+     "window": "/",
+     "editor_mb": 73.6,
+     "after_mb": 14.9,
+     "closed": true,
+     "confirmed": false
+    },
+    {
+     "run": 9,
+     "window": "/",
+     "editor_mb": 72.6,
+     "after_mb": 14.1,
+     "closed": true,
+     "confirmed": false
+    },
+    {
+     "run": 10,
+     "window": "/",
+     "editor_mb": 71.2,
+     "after_mb": 12.5,
+     "closed": true,
+     "confirmed": false
+    }
+   ]
+  },
+  {
+   "tool": "PicPick",
+   "version": "7.7.0",
+   "mode": "editor",
+   "disk_mb": 189.9,
+   "idle_mb": 57.0,
+   "first_ms": 79.5,
+   "median_ms": 104.4,
+   "editor_mb": 77.5,
+   "after_close_mb": 74.5,
+   "misses": 0,
+   "note": "Editor runs from the rerun (bench/run-2/rerun-editor.ps1) after a harness fix. PicPick 7.7 shows a \"capture taken\" popup after a capture; the portable copy is set not to (CaptureShowNotification=0), so it opens its editor (its default output) directly. Closing the editor asks to save each image; the harness answers \"Don't save\" (Tab, Enter). PicPick then hides its window but keeps the earlier captures as tabs, so memory rises about 3 MB per run.",
+   "runs": [
+    {
+     "idle_mb": 57.0
+    },
+    {
+     "run": 0,
+     "ms": 79.5,
+     "window": "picpick.exe/TfrmMain",
+     "title": "PicPick - 2026-11-29 03 46 12",
+     "editor_mb": 61.6,
+     "after_mb": 61.6,
+     "closed": true,
+     "answered": true
+    },
+    {
+     "run": 1,
+     "ms": 101.8,
+     "window": "picpick.exe/TfrmMain",
+     "title": "PicPick - 2026-11-29 03 46 21",
+     "editor_mb": 64.8,
+     "after_mb": 64.8,
+     "closed": true,
+     "answered": true
+    },
+    {
+     "run": 2,
+     "ms": 102.8,
+     "window": "picpick.exe/TfrmMain",
+     "title": "PicPick - 2026-11-29 03 46 31",
+     "editor_mb": 67.9,
+     "after_mb": 68.2,
+     "closed": true,
+     "answered": true
+    },
+    {
+     "run": 3,
+     "ms": 107.4,
+     "window": "picpick.exe/TfrmMain",
+     "title": "PicPick - 2026-11-29 03 46 42",
+     "editor_mb": 71.3,
+     "after_mb": 71.3,
+     "closed": true,
+     "answered": true
+    },
+    {
+     "run": 4,
+     "ms": 139.6,
+     "window": "picpick.exe/TfrmMain",
+     "title": "PicPick - 2026-11-29 03 46 55",
+     "editor_mb": 74.4,
+     "after_mb": 74.5,
+     "closed": true,
+     "answered": true
+    },
+    {
+     "run": 5,
+     "ms": 100.5,
+     "window": "picpick.exe/TfrmMain",
+     "title": "PicPick - 2026-11-29 03 47 08",
+     "editor_mb": 77.5,
+     "after_mb": 77.7,
+     "closed": true,
+     "answered": true
+    },
+    {
+     "run": 6,
+     "ms": 101.4,
+     "window": "picpick.exe/TfrmMain",
+     "title": "PicPick - 2026-11-29 03 47 22",
+     "editor_mb": 80.8,
+     "after_mb": 81.0,
+     "closed": true,
+     "answered": true
+    },
+    {
+     "run": 7,
+     "ms": 109.7,
+     "window": "picpick.exe/TfrmMain",
+     "title": "PicPick - 2026-11-29 03 47 37",
+     "editor_mb": 84.2,
+     "after_mb": 83.8,
+     "closed": true,
+     "answered": true
+    },
+    {
+     "run": 8,
+     "ms": 104.4,
+     "window": "picpick.exe/TfrmMain",
+     "title": "PicPick - 2026-11-29 03 47 53",
+     "editor_mb": 86.7,
+     "after_mb": 86.8,
+     "closed": true,
+     "answered": true
+    },
+    {
+     "run": 9,
+     "ms": 105.5,
+     "window": "picpick.exe/TfrmMain",
+     "title": "PicPick - 2026-11-29 03 48 10",
+     "editor_mb": 89.9,
+     "after_mb": 83.8,
+     "closed": true,
+     "answered": true
+    },
+    {
+     "run": 10,
+     "ms": 107.9,
+     "window": "picpick.exe/TfrmMain",
+     "title": "PicPick - 2026-11-29 03 48 27",
+     "editor_mb": 81.8,
+     "after_mb": 72.3,
+     "closed": true,
+     "answered": true
+    }
+   ]
+  },
+  {
+   "tool": "Snagit",
+   "version": "13.1.2.7933",
+   "mode": "editor",
+   "disk_mb": 173.9,
+   "idle_mb": 212.1,
+   "first_ms": 746.9,
+   "median_ms": 710.6,
+   "editor_mb": 398.0,
+   "after_close_mb": 397.6,
+   "misses": 0,
+   "note": "Snagit 13's default All-in-One capture shows a toolbar under the region; the clock starts at the click on its Capture Image button and stops at the first frame of the SnagitEditor window. Settings unchanged. Snagit keeps every capture in the editor's tray, so memory rises from run to run (233 to 509 MB). Its library, recent files and window positions were restored from a backup after the run.",
+   "runs": [
+    {
+     "idle_mb": 212.1
+    },
+    {
+     "run": 0,
+     "ms": 746.9,
+     "window": "SnagitEditor.exe/SnagIt9Editor",
+     "title": "Snagit Editor - [nov. 29, 2026 3:39:46]",
+     "editor_mb": 233.0,
+     "after_mb": 232.9,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 1,
+     "ms": 808.4,
+     "window": "SnagitEditor.exe/SnagIt9Editor",
+     "title": "Snagit Editor - [nov. 29, 2026 3:39:55]",
+     "editor_mb": 314.4,
+     "after_mb": 306.0,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 2,
+     "ms": 830.4,
+     "window": "SnagitEditor.exe/SnagIt9Editor",
+     "title": "Snagit Editor - [nov. 29, 2026 3:40:04]",
+     "editor_mb": 314.2,
+     "after_mb": 313.8,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 3,
+     "ms": 710.6,
+     "window": "SnagitEditor.exe/SnagIt9Editor",
+     "title": "Snagit Editor - [nov. 29, 2026 3:40:14]",
+     "editor_mb": 370.8,
+     "after_mb": 370.4,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 4,
+     "ms": 716.0,
+     "window": "SnagitEditor.exe/SnagIt9Editor",
+     "title": "Snagit Editor - [nov. 29, 2026 3:40:23]",
+     "editor_mb": 378.3,
+     "after_mb": 378.0,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 5,
+     "ms": 669.0,
+     "window": "SnagitEditor.exe/SnagIt9Editor",
+     "title": "Snagit Editor - [nov. 29, 2026 3:40:32]",
+     "editor_mb": 434.0,
+     "after_mb": 433.6,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 6,
+     "ms": 648.8,
+     "window": "SnagitEditor.exe/SnagIt9Editor",
+     "title": "Snagit Editor - [nov. 29, 2026 3:40:41]",
+     "editor_mb": 490.2,
+     "after_mb": 489.9,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 7,
+     "ms": 740.2,
+     "window": "SnagitEditor.exe/SnagIt9Editor",
+     "title": "Snagit Editor - [nov. 29, 2026 3:40:50]",
+     "editor_mb": 398.0,
+     "after_mb": 397.6,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 8,
+     "ms": 665.4,
+     "window": "SnagitEditor.exe/SnagIt9Editor",
+     "title": "Snagit Editor - [nov. 29, 2026 3:40:59]",
+     "editor_mb": 453.6,
+     "after_mb": 453.3,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 9,
+     "ms": 808.8,
+     "window": "SnagitEditor.exe/SnagIt9Editor",
+     "title": "Snagit Editor - [nov. 29, 2026 3:41:08]",
+     "editor_mb": 509.2,
+     "after_mb": 509.2,
+     "closed": true,
+     "answered": false
+    },
+    {
+     "run": 10,
+     "ms": 658.1,
+     "window": "SnagitEditor.exe/SnagIt9Editor",
+     "title": "Snagit Editor - [nov. 29, 2026 3:41:17]",
+     "editor_mb": 416.4,
+     "after_mb": 416.0,
+     "closed": true,
+     "answered": false
+    }
+   ]
+  }
+ ]
+}

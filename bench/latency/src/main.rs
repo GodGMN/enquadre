@@ -1,6 +1,6 @@
 //! Shortcut-to-capture-screen latency on Windows, measured from outside the tool under test.
 //!
-//!   enquadre-bench-latency <keys> <runs> [gap-ms]
+//!   enquadre-bench-latency <keys> <runs> [gap-ms] [processes]
 //!   keys: "+"-joined names, for example ctrl+snapshot, win+shift+s, snapshot; or tray:<exe> to
 //!   click that program's notification-area icon instead (for a tool that ignores synthetic keys);
 //!   or physical:<key> to wait for a person to press that key on the real keyboard each run
@@ -15,6 +15,11 @@
 //! window appears (DXGI desktop duplication), so it includes the tool's first paint; both clocks are
 //! QueryPerformanceCounter. A frame that changes a quarter of the screen also counts, for a tool
 //! whose window was already visible. Escape then closes it. One JSON line per run goes to stdout.
+//!
+//! processes (comma-joined executable names, optional): a frame change counts only while a window
+//! of these is in front. XerahS grabs the screen first, which makes Windows redraw the whole screen
+//! (its capture border) half a second before its overlay window is up; without the names that redraw
+//! would count as its capture screen.
 use std::time::Duration;
 use windows::Win32::Foundation::{HMODULE, HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_UNKNOWN;
@@ -43,6 +48,8 @@ fn key(name: &str) -> VIRTUAL_KEY {
         "snapshot" => VK_SNAPSHOT,
         "escape" => VK_ESCAPE,
         "delete" => VK_DELETE,
+        // Function keys: Snipaste, PixPin and Snow Shot capture on F1 by default.
+        f if f.len() > 1 && f.starts_with('f') && f[1..].parse::<u16>().is_ok_and(|n| (1..=12).contains(&n)) => VIRTUAL_KEY(VK_F1.0 + f[1..].parse::<u16>().unwrap() - 1),
         letter if letter.len() == 1 => VIRTUAL_KEY(letter.to_ascii_uppercase().as_bytes()[0] as u16),
         other => panic!("unknown key {other}"),
     }
@@ -105,6 +112,14 @@ fn describe(hwnd: isize) -> String {
         .unwrap_or_default();
     let name = path.rsplit('\\').next().unwrap_or("").to_string();
     format!("{name}/{}", String::from_utf16_lossy(&class[..n]))
+}
+
+/// A window's title, for the editor runs' log (escaped for JSON).
+fn title(hwnd: isize) -> String {
+    use windows::Win32::UI::WindowsAndMessaging::GetWindowTextW;
+    let mut text = [0u16; 256];
+    let n = unsafe { GetWindowTextW(HWND(hwnd as *mut _), &mut text) } as usize;
+    String::from_utf16_lossy(&text[..n]).replace('\\', "\\\\").replace('"', "\\\"")
 }
 
 /// A notification-area icon: the window that owns it, its id and the message Explorer sends it.
@@ -333,7 +348,10 @@ fn private_mb(names: &[&str]) -> f64 {
     (pages * 4096) as f64 / (1024.0 * 1024.0)
 }
 
-/// Visible top-level windows of these processes that are at least 300 by 200 pixels.
+/// Visible top-level windows of these processes that are at least 500 by 350 pixels and do not
+/// cover a whole monitor: an editor, not a notification (XerahS shows a 400 by 300 "capture saved"
+/// toast as its editor opens) nor a capture screen (XerahS puts one on each monitor, and the ones
+/// on the other monitors can come up after the region is chosen).
 fn tool_windows(pids: &[u32]) -> Vec<isize> {
     struct Search<'a> { pids: &'a [u32], found: Vec<isize> }
     unsafe extern "system" fn visit(hwnd: HWND, data: LPARAM) -> BOOL {
@@ -344,8 +362,9 @@ fn tool_windows(pids: &[u32]) -> Vec<isize> {
         if search.pids.contains(&pid)
             && unsafe { IsWindowVisible(hwnd) }.as_bool()
             && unsafe { GetWindowRect(hwnd, &mut r) }.is_ok()
-            && r.right - r.left >= 300
-            && r.bottom - r.top >= 200
+            && r.right - r.left >= 500
+            && r.bottom - r.top >= 350
+            && !covers_monitor(hwnd, &r)
         {
             search.found.push(hwnd.0 as isize);
         }
@@ -354,6 +373,16 @@ fn tool_windows(pids: &[u32]) -> Vec<isize> {
     let mut search = Search { pids, found: Vec::new() };
     let _ = unsafe { EnumWindows(Some(visit), LPARAM(&mut search as *mut Search as isize)) };
     search.found
+}
+
+/// Whether the window's rectangle covers the whole of the monitor it is on.
+fn covers_monitor(hwnd: HWND, r: &RECT) -> bool {
+    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow};
+    let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+    let monitor = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) };
+    if !unsafe { GetMonitorInfoW(monitor, &mut info) }.as_bool() { return false }
+    let m = info.rcMonitor;
+    r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom
 }
 
 /// Moves the pointer with SendInput (absolute, primary display) and optionally presses or releases
@@ -372,15 +401,20 @@ fn mouse(x: i32, y: i32, width: u32, height: u32, button: Option<bool>) {
 
 /// Editor open time and memory:
 ///
-///   enquadre-bench-latency editor <keys> <runs> <processes> <then>
+///   enquadre-bench-latency editor <keys> <runs> <processes> <then> [on-close]
 ///   processes: comma-joined executable names that make up the tool (ShareX.exe, Greenshot.exe)
-///   then: "release" when the tool opens its editor as the drag ends, or the comma-joined keys that
-///   ask for the editor on the capture screen, the last of which starts the clock (tab,tab,tab,space),
+///   then: "release" when the tool opens its editor as the drag ends, or the comma-joined steps that
+///   ask for the editor on the capture screen, the last of which starts the clock: keys
+///   (tab,tab,tab,space) or click@x/y, a left click at that screen point, made only if a window of
+///   the tool is there (Snagit's Capture Image button, in the toolbar it shows under the region);
 ///   or "overlay" for a tool that draws on its capture screen (memory only)
+///   on-close: comma-joined keys that answer a question the tool asks when its editor is closed
+///   (PicPick asks to save the image: tab,return picks "Don't save"), pressed only while a window of
+///   the tool other than the editor is in front
 ///
 /// Each run presses the shortcut, waits for the capture screen, and drags a region over the middle
 /// of the screen. The clock starts when the tool is asked for its editor (the button released, or
-/// the last key) and stops at the first frame after a new window of the tool, at least 300 by 200,
+/// the last step) and stops at the first frame after a new window of the tool, at least 500 by 350,
 /// is visible. After 3 s the tool's memory is read with the editor open; the editor is then closed
 /// with WM_CLOSE and the memory read again 3 s later.
 fn editor(args: &[String]) -> windows::core::Result<()> {
@@ -390,7 +424,15 @@ fn editor(args: &[String]) -> windows::core::Result<()> {
     // "overlay": the tool draws on its capture screen and has no editor window; only the memory
     // with a region selected (ready to draw) is read, and Escape closes it.
     let overlay = args[5] == "overlay";
-    let then: Vec<VIRTUAL_KEY> = if args[5] == "release" || overlay { Vec::new() } else { args[5].split(',').map(|k| if k == "tab" { VK_TAB } else if k == "space" { VK_SPACE } else { key(k) }).collect() };
+    let step_key = |k: &str| match k { "tab" => VK_TAB, "space" => VK_SPACE, "return" => VK_RETURN, k => key(k) };
+    // A step on the capture screen: Ok(key) or Err((x, y)) for a click there.
+    let then: Vec<Result<VIRTUAL_KEY, (i32, i32)>> = if args[5] == "release" || overlay { Vec::new() } else {
+        args[5].split(',').map(|k| match k.strip_prefix("click@") {
+            Some(at) => { let (x, y) = at.split_once('/').expect("click@x/y"); Err((x.parse().expect("x"), y.parse().expect("y"))) }
+            None => Ok(step_key(k)),
+        }).collect()
+    };
+    let on_close: Vec<VIRTUAL_KEY> = args.get(6).map_or(Vec::new(), |k| k.split(',').map(step_key).collect());
     let (dup, width, height) = duplicate_primary()?;
     let mut frequency = 0;
     unsafe { QueryPerformanceFrequency(&mut frequency)? };
@@ -443,6 +485,9 @@ fn editor(args: &[String]) -> windows::core::Result<()> {
             mouse(x0 + (x1 - x0) * step / 10, y0 + (y1 - y0) * step / 10, width, height, None);
         }
         std::thread::sleep(Duration::from_millis(30));
+        // Every window of the tool already up when the editor is asked for (the capture screen on
+        // each monitor, for XerahS and Snagit) is not the editor.
+        let mut up = tool_windows(&processes(&names));
         let mut asked = now();
         mouse(x1, y1, width, height, Some(false));
         if overlay {
@@ -450,9 +495,22 @@ fn editor(args: &[String]) -> windows::core::Result<()> {
             let open_mb = private_mb(&names);
             press(&[VK_ESCAPE]);
             let mut closed = false;
+            let mut confirmed = false;
             for attempt in 0..50 {
                 std::thread::sleep(Duration::from_millis(100));
                 if capture == 0 || !unsafe { IsWindowVisible(HWND(capture as *mut _)) }.as_bool() { closed = true; break }
+                // Snipaste and PixPin ask "abort snipping?" when Escape leaves a selection: a new
+                // window of the tool comes to the front. Enter takes its default answer (yes), as a
+                // user would; only when that dialog, not some other program, has the focus.
+                if attempt == 3 {
+                    let front = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() };
+                    let mut pid = 0;
+                    unsafe { GetWindowThreadProcessId(front, Some(&mut pid)) };
+                    if front.0 as isize != capture && processes(&names).contains(&pid) {
+                        press(&[VK_RETURN]);
+                        confirmed = true;
+                    }
+                }
                 if attempt == 10 {
                     let _ = unsafe { PostMessageW(Some(HWND(capture as *mut _)), WM_KEYDOWN, WPARAM(VK_ESCAPE.0 as usize), LPARAM(0)) };
                     let _ = unsafe { PostMessageW(Some(HWND(capture as *mut _)), WM_KEYUP, WPARAM(VK_ESCAPE.0 as usize), LPARAM(0)) };
@@ -464,17 +522,41 @@ fn editor(args: &[String]) -> windows::core::Result<()> {
             std::thread::sleep(Duration::from_millis(3000));
             let after_mb = private_mb(&names);
             let label = if capture == 0 { "frame change".to_string() } else { describe(capture) };
-            println!("{{\"run\":{run},\"window\":\"{label}\",\"editor_mb\":{open_mb:.1},\"after_mb\":{after_mb:.1},\"closed\":{closed}}}");
+            println!("{{\"run\":{run},\"window\":\"{label}\",\"editor_mb\":{open_mb:.1},\"after_mb\":{after_mb:.1},\"closed\":{closed},\"confirmed\":{confirmed}}}");
             continue;
         }
-        if let Some((&last, prep)) = then.split_last() {
+        if let Some((last, prep)) = then.split_last() {
             std::thread::sleep(Duration::from_millis(400));
-            for &k in prep {
-                press(&[k]);
-                std::thread::sleep(Duration::from_millis(150));
+            // A click lands only on the tool's own window, never on another program.
+            let tool_at = |x: i32, y: i32| {
+                let w = unsafe { windows::Win32::UI::WindowsAndMessaging::WindowFromPoint(windows::Win32::Foundation::POINT { x, y }) };
+                let mut pid = 0;
+                unsafe { GetWindowThreadProcessId(w, Some(&mut pid)) };
+                processes(&names).contains(&pid)
+            };
+            let mut missed = false;
+            for (i, step) in prep.iter().chain(std::iter::once(last)).enumerate() {
+                let is_last = i == prep.len();
+                match *step {
+                    Ok(k) => { if is_last { up = tool_windows(&processes(&names)); asked = now() } press(&[k]) }
+                    Err((x, y)) => {
+                        mouse(x, y, width, height, None);
+                        std::thread::sleep(Duration::from_millis(50));
+                        if !tool_at(x, y) { missed = true; break }
+                        mouse(x, y, width, height, Some(true));
+                        std::thread::sleep(Duration::from_millis(30));
+                        if is_last { up = tool_windows(&processes(&names)); asked = now() }
+                        mouse(x, y, width, height, Some(false));
+                    }
+                }
+                if !is_last { std::thread::sleep(Duration::from_millis(150)) }
             }
-            asked = now();
-            press(&[last]);
+            if missed {
+                println!("{{\"run\":{run},\"miss\":\"no tool window under the click\"}}");
+                press(&[VK_ESCAPE]);
+                std::thread::sleep(Duration::from_millis(2000));
+                continue;
+            }
         }
         // The editor: a new window of the tool that is not the capture screen.
         let mut result = None;
@@ -482,7 +564,7 @@ fn editor(args: &[String]) -> windows::core::Result<()> {
         while ms(asked, now()) < 10000.0 {
             if shown.is_none() {
                 let pids = processes(&names);
-                if let Some(w) = tool_windows(&pids).into_iter().find(|w| *w != capture && !before.contains(w)) {
+                if let Some(w) = tool_windows(&pids).into_iter().find(|w| *w != capture && !before.contains(w) && !up.contains(w)) {
                     shown = Some((now(), w));
                 }
             }
@@ -501,16 +583,32 @@ fn editor(args: &[String]) -> windows::core::Result<()> {
         std::thread::sleep(Duration::from_millis(3000));
         let open_mb = private_mb(&names);
         let label = describe(window);
+        let name = title(window);
         let hwnd = HWND(window as *mut _);
         let _ = unsafe { PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)) };
         let mut closed = false;
-        for _ in 0..50 {
+        let mut answered = false;
+        for attempt in 0..(if on_close.is_empty() { 50 } else { 150 }) {
             std::thread::sleep(Duration::from_millis(100));
             if !unsafe { IsWindowVisible(hwnd) }.as_bool() { closed = true; break }
+            // PicPick keeps earlier captures open in tabs while its window is hidden and asks once
+            // per unsaved tab, so the answer is repeated (every 0.5 s) while a question is in front.
+            if attempt % 5 == 4 && !on_close.is_empty() {
+                let front = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() };
+                let mut pid = 0;
+                unsafe { GetWindowThreadProcessId(front, Some(&mut pid)) };
+                if front != hwnd && processes(&names).contains(&pid) {
+                    for &k in &on_close {
+                        press(&[k]);
+                        std::thread::sleep(Duration::from_millis(150));
+                    }
+                    answered = true;
+                }
+            }
         }
         std::thread::sleep(Duration::from_millis(3000));
         let after_mb = private_mb(&names);
-        println!("{{\"run\":{run},\"ms\":{:.1},\"window\":\"{label}\",\"editor_mb\":{open_mb:.1},\"after_mb\":{after_mb:.1},\"closed\":{closed}}}", result.unwrap());
+        println!("{{\"run\":{run},\"ms\":{:.1},\"window\":\"{label}\",\"title\":\"{name}\",\"editor_mb\":{open_mb:.1},\"after_mb\":{after_mb:.1},\"closed\":{closed},\"answered\":{answered}}}", result.unwrap());
     }
     Ok(())
 }
@@ -537,6 +635,14 @@ fn main() -> windows::core::Result<()> {
     let keys: Vec<VIRTUAL_KEY> = if tray.is_some() || launch.is_some() || physical.is_some() { Vec::new() } else { args[1].split('+').map(key).collect() };
     let runs: usize = args[2].parse().expect("runs");
     let gap = Duration::from_millis(args.get(3).map_or(1500, |g| g.parse().expect("gap-ms")));
+    let owners: Vec<&str> = args.get(4).map_or(Vec::new(), |p| p.split(',').collect());
+    let front_is_tool = || {
+        if owners.is_empty() { return true }
+        let front = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() };
+        let mut pid = 0;
+        unsafe { GetWindowThreadProcessId(front, Some(&mut pid)) };
+        processes(&owners).contains(&pid)
+    };
 
     let (dup, width, height) = duplicate_primary()?;
     let mut frequency = 0;
@@ -544,6 +650,7 @@ fn main() -> windows::core::Result<()> {
     // The pointer rests mid-screen, as a person's would; tools that snap to windows see the desktop.
     unsafe { SetCursorPos(width as i32 / 2, height as i32 / 2)? };
     let threshold = width as u64 * height as u64 / 4;
+    let trace = std::env::var_os("FRAME_TRACE").is_some();
 
     for run in 0..runs {
         wait_quiet(&dup, frequency, threshold);
@@ -577,10 +684,18 @@ fn main() -> windows::core::Result<()> {
                 shown = Some(now());
                 window = describe(w);
             }
-            match next_frame(&dup, 1) {
+            let frame = next_frame(&dup, 1);
+            // FRAME_TRACE=1 lists every frame after the press (time, changed area, the window in
+            // front), to see what a run was timed on.
+            if trace && let Some((present, area)) = frame && present > pressed {
+                let front = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() };
+                eprintln!("  {:.1} ms area {:.0}% front {} shown {}", (present - pressed) as f64 * 1000.0 / frequency as f64, area as f64 * 100.0 / (width as f64 * height as f64), describe(front.0 as isize), shown.is_some());
+            }
+            match frame {
                 // Nothing reacts to a key in under 15 ms: an earlier frame is left over from before the press.
-                Some((present, area)) if present > pressed + frequency * 15 / 1000 && (area >= threshold || shown.is_some_and(|s| present >= s)) => {
+                Some((present, area)) if present > pressed + frequency * 15 / 1000 && ((area >= threshold && front_is_tool()) || shown.is_some_and(|s| present >= s)) => {
                     result = Some((present - pressed) as f64 * 1000.0 / frequency as f64);
+                    if shown.is_none() { window = "frame change".into() }
                     break;
                 }
                 // The window is up but DWM shows no new frame (its pixels match the desktop): the
@@ -604,6 +719,19 @@ fn main() -> windows::core::Result<()> {
             let left: Vec<isize> = large_windows(width, height).into_iter().filter(|w| !before.contains(w)).collect();
             if left.is_empty() {
                 break;
+            }
+            // Snipaste and PixPin ask "abort snipping?" on Escape: a small window of the same
+            // process as the capture screen still open takes the focus. Enter gives its default
+            // answer (yes), as a user would.
+            if attempt == 3 {
+                let front = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() };
+                let pid_of = |w: HWND| { let mut pid = 0; unsafe { GetWindowThreadProcessId(w, Some(&mut pid)) }; pid };
+                let front_pid = pid_of(front);
+                if !left.contains(&(front.0 as isize)) && left.iter().any(|&w| pid_of(HWND(w as *mut _)) == front_pid) {
+                    press(&[VK_RETURN]);
+                    closed = "confirmed";
+                    continue;
+                }
             }
             for w in left {
                 let hwnd = HWND(w as *mut _);
