@@ -577,8 +577,12 @@ impl Render for SettingsView {
             }
             section
         } else {
+            let transport_ok = crate::update::transport_available();
             let (status_text, status_color, download_url): (SharedString, u32, Option<String>) =
                 match &self.update_status {
+                    UpdateStatus::Idle if !transport_ok => {
+                        ("Install curl to check for updates.".into(), 0xff8a8a, None)
+                    }
                     UpdateStatus::Idle if s.check_updates => {
                         ("Checks GitHub releases once a day.".into(), QUIET, None)
                     }

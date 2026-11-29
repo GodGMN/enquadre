@@ -406,10 +406,41 @@ pub fn check_latest() -> Result<CheckResult, String> {
     Ok(outcome)
 }
 
+/// True when the platform's update-check transport is available (always true on Windows,
+/// `/usr/bin/curl` on macOS, `curl` on `PATH` on Linux).
+pub fn transport_available() -> bool {
+    #[cfg(windows)]
+    {
+        true
+    }
+    #[cfg(target_os = "macos")]
+    {
+        Path::new("/usr/bin/curl").is_file()
+    }
+    #[cfg(target_os = "linux")]
+    {
+        std::env::var_os("PATH").is_some_and(|path| has_executable_in_path("curl", &path))
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn has_executable_in_path(name: &str, path_env: &std::ffi::OsStr) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+
+    std::env::split_paths(path_env).any(|dir| {
+        let candidate = dir.join(name);
+        std::fs::metadata(candidate).is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
+    })
+}
+
 /// Spawns one low-overhead background thread that checks for updates at most once every 24 hours
 /// when automatic checks are enabled. Managed installs return immediately without spawning a thread.
 pub fn spawn_background_check(on_update: impl Fn(Release) + Send + 'static) {
     if install_method().is_managed() {
+        return;
+    }
+    if !transport_available() {
+        eprintln!("Update checks require curl; skipping background check.");
         return;
     }
     let _ = std::thread::Builder::new().name("enquadre-update".into()).spawn(move || {
@@ -565,35 +596,43 @@ fn fetch_latest_release_json() -> Result<String, String> {
 }
 
 #[cfg(not(windows))]
+fn curl_args(agent: &str) -> [&str; 17] {
+    [
+        // `-q` must be the first argument so ~/.curlrc cannot alter output or headers.
+        "-q",
+        "--silent",
+        "--show-error",
+        "--location",
+        "--max-time",
+        "15",
+        "--proto",
+        "=https",
+        "--header",
+        "Accept: application/vnd.github+json",
+        "--header",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "--user-agent",
+        agent,
+        "--write-out",
+        "\n%{http_code}",
+        LATEST_RELEASE_API,
+    ]
+}
+
+#[cfg(not(windows))]
 fn fetch_latest_release_json() -> Result<String, String> {
     use std::io::Read;
     use std::process::{Command, Stdio};
 
     let program = if cfg!(target_os = "macos") { "/usr/bin/curl" } else { "curl" };
+    let agent = user_agent();
     let mut child = Command::new(program)
-        .args([
-            "--silent",
-            "--show-error",
-            "--location",
-            "--max-time",
-            "15",
-            "--proto",
-            "=https",
-            "--header",
-            "Accept: application/vnd.github+json",
-            "--header",
-            "X-GitHub-Api-Version: 2022-11-28",
-            "--user-agent",
-            &user_agent(),
-            "--write-out",
-            "\n%{http_code}",
-            LATEST_RELEASE_API,
-        ])
+        .args(curl_args(&agent))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|_| "curl is required to check for updates.".to_owned())?;
+        .map_err(|_| "Install curl to check for updates.".to_owned())?;
 
     let mut raw = Vec::new();
     let max_bytes = MAX_RESPONSE_BYTES + 16;
@@ -1121,5 +1160,32 @@ mod tests {
         assert!(due_for_check(1_700_000_000, 1_700_000_000 - CHECK_INTERVAL_SECS));
         // Clock moved backwards slightly: do not hammer the API.
         assert!(!due_for_check(1_700_000_000, 1_700_000_500));
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn curl_disables_user_config_first() {
+        let args = curl_args("Enquadre/0.1.2");
+        assert_eq!(args[0], "-q");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn finds_executable_in_path_ignoring_non_executables() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let dir = std::env::temp_dir().join(format!("enquadre-path-{}-{nonce}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let candidate = dir.join("curl");
+        std::fs::write(&candidate, "#!/bin/sh\n").unwrap();
+
+        std::fs::set_permissions(&candidate, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(!has_executable_in_path("curl", dir.as_os_str()));
+
+        std::fs::set_permissions(&candidate, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(has_executable_in_path("curl", dir.as_os_str()));
+
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
