@@ -187,6 +187,21 @@ define_class!(
             pointer(event, Phase::Up);
         }
 
+        #[unsafe(method(performKeyEquivalent:))]
+        fn perform_key_equivalent(&self, event: &NSEvent) -> bool {
+            use NSEventModifierFlags as Flags;
+            let chord = Flags::Command | Flags::Control | Flags::Option | Flags::Shift;
+            if event.modifierFlags() & chord != Flags::Command
+                || !event.charactersIgnoringModifiers().is_some_and(|s| s.to_string().eq_ignore_ascii_case("c"))
+            {
+                return false;
+            }
+            if let Some(response) = with_open(|open| open.sel.key(Key::Copy, Mods::default())) {
+                respond(response);
+            }
+            true
+        }
+
         #[unsafe(method(keyDown:))]
         fn key_down(&self, event: &NSEvent) {
             key(event);

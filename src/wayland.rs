@@ -637,6 +637,8 @@ impl App {
         let key = match keysym {
             Keysym::Escape => Key::Escape,
             Keysym::Return | Keysym::KP_Enter => Key::Enter,
+            Keysym::c | Keysym::C if self.modifiers.ctrl && !self.modifiers.shift
+                && !self.modifiers.alt && !self.modifiers.logo => Key::Copy,
             Keysym::space => Key::Space,
             Keysym::Tab | Keysym::ISO_Left_Tab => Key::Tab,
             Keysym::Left => Key::Left,

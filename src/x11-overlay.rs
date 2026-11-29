@@ -29,6 +29,9 @@ impl Overlay {
         let key = match sym {
             Keysym::Escape => Key::Escape,
             Keysym::Return | Keysym::KP_Enter => Key::Enter,
+            Keysym::c | Keysym::C
+                if event.state & (KeyButMask::CONTROL | KeyButMask::SHIFT | KeyButMask::MOD1 | KeyButMask::MOD4 | KeyButMask::MOD5)
+                    == KeyButMask::CONTROL => Key::Copy,
             Keysym::space => Key::Space,
             Keysym::Tab | Keysym::ISO_Left_Tab => Key::Tab,
             Keysym::Left => Key::Left,
