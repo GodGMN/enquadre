@@ -52,7 +52,15 @@ const OVERLAY: usize = 1;
 const COUNTDOWN: usize = 4;
 /// A settings or welcome process exited; the saved shortcuts may have changed.
 const SETTINGS_CLOSED: u32 = WM_APP + 3;
+/// An update check finished on a worker thread.
+const UPDATE_CHECKED: u32 = WM_APP + 4;
 thread_local! { static APP: RefCell<App> = RefCell::new(App::default()); }
+
+#[derive(Clone)]
+enum NotificationTarget {
+    File(PathBuf),
+    Url(String),
+}
 
 #[derive(Default)]
 struct App {
@@ -74,8 +82,16 @@ struct App {
     /// A capture waiting out the delay: whether it copies on release, the seconds left and
     /// the countdown window by the pointer.
     countdown: Option<(settings::QuickActions, u8, HWND)>,
-    /// The file the latest notification is about; clicking the notification shows it.
-    notified: Option<PathBuf>,
+    /// What clicking the currently visible tray notification opens.
+    notified: Option<NotificationTarget>,
+    /// When the currently visible tray balloon was shown; cleared on hide, timeout, or click.
+    balloon_shown_at: Option<std::time::Instant>,
+    /// Deferred update balloon waiting for an active saved-file balloon to finish.
+    pending_update_balloon: Option<(String, String)>,
+    /// Newer release found by the background or manual update check.
+    available_update: Option<crate::update::Release>,
+    /// True while a manual update check is in flight.
+    checking_updates: bool,
 }
 
 fn text16(text: &str) -> Vec<u16> {
@@ -475,6 +491,10 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
                     }
                     return 0;
                 }
+                UPDATE_CHECKED => {
+                    drain_update_results();
+                    return 0;
+                }
                 WM_TIMER if wp == DELAY_TIMER => {
                     countdown_tick(hwnd);
                     return 0;
@@ -492,11 +512,33 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
                 TRAY => {
                     match lp as u32 {
                         WM_LBUTTONUP => start_capture(settings::Trigger::Main),
+                        // NIN_BALLOONSHOW: the balloon is now visible on screen.
+                        0x402 => {
+                            APP.with(|app| app.borrow_mut().balloon_shown_at = Some(std::time::Instant::now()));
+                        }
+                        // NIN_BALLOONHIDE / NIN_BALLOONTIMEOUT: the balloon closed without a click.
+                        0x403 | 0x404 => {
+                            APP.with(|app| {
+                                let mut app = app.borrow_mut();
+                                app.notified = None;
+                                app.balloon_shown_at = None;
+                            });
+                            flush_pending_update_balloon();
+                        }
                         // NIN_BALLOONUSERCLICK: the notification was clicked.
                         0x405 => {
-                            if let Some(path) = APP.with(|app| app.borrow().notified.clone()) {
-                                reveal(&path);
+                            let target = APP.with(|app| {
+                                let mut app = app.borrow_mut();
+                                app.balloon_shown_at = None;
+                                app.notified.take()
+                            });
+                            if let Some(target) = target {
+                                match target {
+                                    NotificationTarget::File(path) => reveal(&path),
+                                    NotificationTarget::Url(url) => crate::update::open_release_page(&url),
+                                }
                             }
+                            flush_pending_update_balloon();
                         }
                         WM_RBUTTONUP | WM_CONTEXTMENU => tray_menu(hwnd),
                         _ => {}

@@ -17,7 +17,15 @@ use gpui::{
 };
 
 const WIDTH: f32 = 440.;
-const HEIGHT: f32 = if cfg!(windows) { 832. } else { 790. };
+const HEIGHT: f32 = if cfg!(windows) { 902. } else { 860. };
+
+enum UpdateStatus {
+    Idle,
+    Checking,
+    UpToDate,
+    Available(crate::update::Release),
+    Error(String),
+}
 
 pub struct SettingsView {
     saved: Settings,
@@ -35,6 +43,8 @@ pub struct SettingsView {
     /// The switch changed last and a count of changes, so only that switch animates.
     flipped: Option<(&'static str, usize)>,
     flips: usize,
+    install: crate::update::InstallMethod,
+    update_status: UpdateStatus,
 }
 
 impl SettingsView {
@@ -370,6 +380,32 @@ impl SettingsView {
         })
         .detach();
     }
+
+    fn check_updates(&mut self, cx: &mut Context<Self>) {
+        if matches!(self.update_status, UpdateStatus::Checking) {
+            return;
+        }
+        self.update_status = UpdateStatus::Checking;
+        cx.notify();
+        let (sender, receiver) = async_channel::bounded(1);
+        std::thread::spawn(move || {
+            let _ = sender.send_blocking(crate::update::check_latest());
+        });
+        cx.spawn(async move |this, cx| {
+            if let Ok(result) = receiver.recv().await {
+                let _ = this.update(cx, |this, cx| {
+                    this.saved = settings::load();
+                    this.update_status = match result {
+                        Ok(crate::update::CheckResult::UpToDate) => UpdateStatus::UpToDate,
+                        Ok(crate::update::CheckResult::UpdateAvailable(release)) => UpdateStatus::Available(release),
+                        Err(error) => UpdateStatus::Error(error),
+                    };
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
 }
 
 impl Render for SettingsView {
@@ -525,11 +561,104 @@ impl Render for SettingsView {
                 ))
             });
 
+        let updates = if self.install.is_managed() {
+            let manager = self.install.manager_name().unwrap_or("your package manager");
+            let mut section = Self::section("Updates").child(
+                div()
+                    .px(px(10.))
+                    .text_size(px(12.))
+                    .text_color(rgb(SUBTLE))
+                    .child(format!("Updates are managed by {manager}.")),
+            );
+            if let Some(command) = self.install.upgrade_command() {
+                section = section.child(
+                    div()
+                        .mx(px(10.))
+                        .mt(px(4.))
+                        .px(px(10.))
+                        .py(px(6.))
+                        .rounded(px(8.))
+                        .bg(rgb(RAISED))
+                        .border_1()
+                        .border_color(rgba(EDGE))
+                        .font_family(MONO_FONT)
+                        .text_size(px(12.))
+                        .text_color(rgb(TEXT))
+                        .child(command),
+                );
+            }
+            section
+        } else {
+            let transport_ok = crate::update::transport_available();
+            let (status_text, status_color, download_url): (SharedString, u32, Option<String>) =
+                match &self.update_status {
+                    UpdateStatus::Idle if !transport_ok => {
+                        ("Install curl to check for updates.".into(), 0xff8a8a, None)
+                    }
+                    UpdateStatus::Idle if s.check_updates => {
+                        ("Checks GitHub releases once a day.".into(), QUIET, None)
+                    }
+                    UpdateStatus::Idle => ("Automatic checks are off.".into(), QUIET, None),
+                    UpdateStatus::Checking => ("Checking for updates...".into(), SUBTLE, None),
+                    UpdateStatus::UpToDate => (
+                        concat!("Up to date (", env!("CARGO_PKG_VERSION"), ").").into(),
+                        SUBTLE,
+                        None,
+                    ),
+                    UpdateStatus::Available(release) => (
+                        format!("Version {} is available.", release.version).into(),
+                        TEXT,
+                        Some(release.url.clone()),
+                    ),
+                    UpdateStatus::Error(error) => (error.clone().into(), 0xff8a8a, None),
+                };
+            let action = if let Some(url) = download_url {
+                Self::small_button("download-update")
+                    .flex_none()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child("Download")
+                    .on_click(move |_, _, cx| cx.open_url(&url))
+            } else {
+                let checking = matches!(self.update_status, UpdateStatus::Checking);
+                Self::small_button("check-updates-now")
+                    .flex_none()
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(rgb(if checking { QUIET } else { TEXT }))
+                    .child("Check now")
+                    .on_click(cx.listener(|this, _, _, cx| this.check_updates(cx)))
+            };
+            Self::section("Updates")
+                .child(self.toggle(
+                    "check-updates",
+                    "Check for updates",
+                    s.check_updates,
+                    |s| s.check_updates = !s.check_updates,
+                    cx,
+                ))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(12.))
+                        .px(px(10.))
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .text_size(px(12.))
+                                .text_color(rgb(status_color))
+                                .child(status_text),
+                        )
+                        .child(action),
+                )
+        };
+
         div()
             .size_full()
             .flex()
             .flex_col()
-            .gap(px(20.))
+            .gap(px(16.))
             .p(px(14.))
             .pt(px(18.))
             .bg(rgb(BG))
@@ -540,6 +669,7 @@ impl Render for SettingsView {
             .child(capture)
             .child(saving)
             .child(after)
+            .child(updates)
             .child(div().flex_1())
             .child(
                 // The version, so bug reports can say which build they came from.
@@ -595,6 +725,8 @@ pub fn run() {
                     recording_own: None,
                     flipped: None,
                     flips: 0,
+                    install: crate::update::install_method(),
+                    update_status: UpdateStatus::Idle,
                 }
             })
         });

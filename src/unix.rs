@@ -143,6 +143,10 @@ struct State {
     capturing: CaptureSlot,
     /// Last region per monitor (by name), for R.
     last: HashMap<String, Rect>,
+    /// Newer release found by the background or manual update check.
+    available_update: Option<crate::update::Release>,
+    /// True while a manual update check is in flight.
+    checking_updates: bool,
 }
 
 /// Dedicated report pipe fd inherited by children that report back to a coordinator.
@@ -331,6 +335,8 @@ fn state() -> &'static Mutex<State> {
             held: None,
             capturing: CaptureSlot::default(),
             last: HashMap::new(),
+            available_update: None,
+            checking_updates: false,
         })
     })
 }
@@ -1023,9 +1029,19 @@ enum Item {
     IconOnly,
     Login,
     Settings,
+    Update,
     /// Show last saved file.
     Reveal,
     Quit,
+}
+
+fn update_label(macos: bool) -> String {
+    match &state().lock().unwrap().available_update {
+        Some(release) if macos => format!("Update Available (v{})…", release.version),
+        Some(release) => format!("Update available (v{})...", release.version),
+        None if macos => "Check for Updates".into(),
+        None => "Check for updates".into(),
+    }
 }
 
 fn activate(item: Item) {
@@ -1051,6 +1067,41 @@ fn activate(item: Item) {
         Item::Login => toggle_login(),
         // The tray refreshes its checkmarks when the window closes (see `listen`).
         Item::Settings => open_shortcut_editor("--settings"),
+        Item::Update => {
+            let existing = state().lock().unwrap().available_update.clone();
+            if let Some(release) = existing {
+                crate::update::open_release_page(&release.url);
+            } else {
+                let mut guard = state().lock().unwrap();
+                if !guard.checking_updates {
+                    guard.checking_updates = true;
+                    drop(guard);
+                    std::thread::spawn(|| {
+                        let outcome = crate::update::check_latest();
+                        {
+                            let mut guard = state().lock().unwrap();
+                            guard.checking_updates = false;
+                            if let Ok(crate::update::CheckResult::UpdateAvailable(ref release)) = outcome {
+                                guard.available_update = Some(release.clone());
+                            }
+                        }
+                        match outcome {
+                            Ok(crate::update::CheckResult::UpdateAvailable(release)) => {
+                                tray::refresh();
+                                notify(&format!(
+                                    "Enquadre v{} is available. Choose Update available in the tray menu to download.",
+                                    release.version
+                                ));
+                            }
+                            Ok(crate::update::CheckResult::UpToDate) => {
+                                notify(&format!("Enquadre {} is up to date.", env!("CARGO_PKG_VERSION")));
+                            }
+                            Err(error) => notify(&format!("Could not check for updates: {error}")),
+                        }
+                    });
+                }
+            }
+        }
         Item::Quit => std::process::exit(0),
     }
     tray::refresh();
@@ -1154,6 +1205,14 @@ fn start_tray() -> Option<std::fs::File> {
     } else if taken {
         open_shortcut_editor("--settings");
     }
+    crate::update::spawn_background_check(|release| {
+        state().lock().unwrap().available_update = Some(release.clone());
+        tray::refresh();
+        notify(&format!(
+            "Enquadre v{} is available. Choose Update available in the tray menu to download.",
+            release.version
+        ));
+    });
     Some(lock)
 }
 
@@ -1234,7 +1293,7 @@ mod tray {
                 }
                 .into()
             };
-            vec![
+            let mut entries = vec![
                 item(capture_label(), Item::Capture),
                 SubMenu {
                     label: "Delayed capture".into(),
@@ -1255,9 +1314,13 @@ mod tray {
                 check("Include cursor", saved.cursor, Item::Cursor),
                 check("Start at login", starts_at_login(), Item::Login),
                 item("Settings...".into(), Item::Settings),
-                MenuItem::Separator,
-                item("Quit".into(), Item::Quit),
-            ]
+            ];
+            if !crate::update::install_method().is_managed() {
+                entries.push(item(update_label(false), Item::Update));
+            }
+            entries.push(MenuItem::Separator);
+            entries.push(item("Quit".into(), Item::Quit));
+            entries
         }
     }
 
@@ -1305,6 +1368,7 @@ mod tray {
         icon_only: CheckMenuItem,
         cursor: CheckMenuItem,
         login: CheckMenuItem,
+        update: Option<MenuItem>,
         ids: Vec<(tray_icon::menu::MenuId, Item)>,
     }
 
@@ -1328,6 +1392,9 @@ mod tray {
                 items.icon_only.set_checked(settings::load().icon_only);
                 items.cursor.set_checked(settings::load().cursor);
                 items.login.set_checked(starts_at_login());
+                if let Some(update) = &items.update {
+                    update.set_text(update_label(true));
+                }
             }
         });
     }
@@ -1361,6 +1428,8 @@ mod tray {
         let icon_only = CheckMenuItem::new("Icon-Only Buttons", true, settings::load().icon_only, None);
         let login = CheckMenuItem::new("Start at Login", true, starts_at_login(), None);
         let settings_file = MenuItem::new("Settings…", true, None);
+        let update = (!crate::update::install_method().is_managed())
+            .then(|| MenuItem::new(update_label(true), true, None));
         let quit = MenuItem::new("Quit Enquadre", true, None);
         let _ = menu.append_items(&[
             &capture,
@@ -1375,10 +1444,12 @@ mod tray {
             &cursor,
             &login,
             &settings_file,
-            &PredefinedMenuItem::separator(),
-            &quit,
         ]);
-        let ids = vec![
+        if let Some(ref update_item) = update {
+            let _ = menu.append_items(&[update_item as &dyn tray_icon::menu::IsMenuItem]);
+        }
+        let _ = menu.append_items(&[&PredefinedMenuItem::separator(), &quit]);
+        let mut ids = vec![
             (capture.id().clone(), Item::Capture),
             (open.id().clone(), Item::Open),
             (reveal.id().clone(), Item::Reveal),
@@ -1394,7 +1465,10 @@ mod tray {
             (settings_file.id().clone(), Item::Settings),
             (quit.id().clone(), Item::Quit),
         ];
-        ITEMS.set(Some(Items { capture, snap, magnifier, icon_only, cursor, login, ids }));
+        if let Some(ref update_item) = update {
+            ids.push((update_item.id().clone(), Item::Update));
+        }
+        ITEMS.set(Some(Items { capture, snap, magnifier, icon_only, cursor, login, update, ids }));
 
         // A template image: macOS tints it to match the menu bar.
         let sprite = icon_pixels(44, false);

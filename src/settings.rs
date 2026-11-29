@@ -57,6 +57,8 @@ pub struct Settings {
     /// The editor's one-time GitHub star reminder was answered or dismissed; it never shows
     /// again. Internal state, not an option.
     pub star_answered: bool,
+    /// Check GitHub Releases once a day for newer versions (direct installs only).
+    pub check_updates: bool,
 }
 
 /// Where a quick action (copy or save on release) lives: off, on the main shortcut, or on a
@@ -143,6 +145,7 @@ impl Default for Settings {
             delay: 0,
             exports: 0,
             star_answered: false,
+            check_updates: true,
         }
     }
 }
@@ -222,6 +225,7 @@ fn parse(text: &str) -> Settings {
             "after" if !value.trim().is_empty() => settings.after = Some(value.trim().to_owned()),
             "exports" => settings.exports = value.parse().unwrap_or(0),
             "star-answered" => settings.star_answered = value == "on",
+            "check-updates" => settings.check_updates = value == "on",
             "region" => {
                 let parts: Vec<&str> = value.split(' ').collect();
                 if let [name, rest @ ..] = &parts[..]
@@ -300,6 +304,7 @@ fn format(settings: &Settings) -> String {
     if settings.star_answered {
         text += "star-answered on\n";
     }
+    text += &format!("check-updates {}\n", if settings.check_updates { "on" } else { "off" });
     text
 }
 
@@ -331,6 +336,7 @@ mod tests {
             delay: 3,
             exports: 7,
             star_answered: true,
+            check_updates: false,
         };
         assert_eq!(parse(&format(&settings)), settings);
         assert_eq!(parse("garbage\nsnap on"), Settings::default());
