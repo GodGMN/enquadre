@@ -52,7 +52,15 @@ const OVERLAY: usize = 1;
 const COUNTDOWN: usize = 4;
 /// A settings or welcome process exited; the saved shortcuts may have changed.
 const SETTINGS_CLOSED: u32 = WM_APP + 3;
+/// An update check finished on a worker thread.
+const UPDATE_CHECKED: u32 = WM_APP + 4;
 thread_local! { static APP: RefCell<App> = RefCell::new(App::default()); }
+
+#[derive(Clone)]
+enum NotificationTarget {
+    File(PathBuf),
+    Url(String),
+}
 
 #[derive(Default)]
 struct App {
@@ -74,8 +82,12 @@ struct App {
     /// A capture waiting out the delay: whether it copies on release, the seconds left and
     /// the countdown window by the pointer.
     countdown: Option<(settings::QuickActions, u8, HWND)>,
-    /// The file the latest notification is about; clicking the notification shows it.
-    notified: Option<PathBuf>,
+    /// What clicking the latest tray notification opens.
+    notified: Option<NotificationTarget>,
+    /// Newer release found by the background or manual update check.
+    available_update: Option<crate::update::Release>,
+    /// True while a manual update check is in flight.
+    checking_updates: bool,
 }
 
 fn text16(text: &str) -> Vec<u16> {
@@ -468,6 +480,11 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
                     notify(&message);
                     return 0;
                 }
+                UPDATE_CHECKED => {
+                    let outcome = Box::from_raw(lp as *mut Result<crate::update::CheckResult, String>);
+                    handle_update_result(wp != 0, *outcome);
+                    return 0;
+                }
                 WM_TIMER if wp == DELAY_TIMER => {
                     countdown_tick(hwnd);
                     return 0;
@@ -487,8 +504,11 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
                         WM_LBUTTONUP => start_capture(settings::Trigger::Main),
                         // NIN_BALLOONUSERCLICK: the notification was clicked.
                         0x405 => {
-                            if let Some(path) = APP.with(|app| app.borrow().notified.clone()) {
-                                reveal(&path);
+                            if let Some(target) = APP.with(|app| app.borrow().notified.clone()) {
+                                match target {
+                                    NotificationTarget::File(path) => reveal(&path),
+                                    NotificationTarget::Url(url) => crate::update::open_release_page(&url),
+                                }
                             }
                         }
                         WM_RBUTTONUP | WM_CONTEXTMENU => tray_menu(hwnd),

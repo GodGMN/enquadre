@@ -123,8 +123,50 @@ pub(super) fn notify(message: &str) {
 
 /// A notification about the saved file `path`; clicking it shows the file in Explorer.
 pub(super) fn notify_saved(message: &str, path: &std::path::Path) {
-    APP.with(|app| app.borrow_mut().notified = Some(path.to_owned()));
+    APP.with(|app| app.borrow_mut().notified = Some(NotificationTarget::File(path.to_owned())));
     show_notification(message);
+}
+
+/// A notification about an available update; clicking it opens the release page.
+pub(super) fn notify_update(message: &str, url: &str) {
+    APP.with(|app| app.borrow_mut().notified = Some(NotificationTarget::Url(url.to_owned())));
+    show_notification(message);
+}
+
+pub(super) fn post_update_result(
+    tray: HWND,
+    manual: bool,
+    outcome: Result<crate::update::CheckResult, String>,
+) {
+    let payload = Box::into_raw(Box::new(outcome));
+    if unsafe { PostMessageW(tray, UPDATE_CHECKED, usize::from(manual), payload as isize) } == 0 {
+        drop(unsafe { Box::from_raw(payload) });
+    }
+}
+
+pub(super) fn handle_update_result(
+    manual: bool,
+    outcome: Result<crate::update::CheckResult, String>,
+) {
+    if manual {
+        APP.with(|app| app.borrow_mut().checking_updates = false);
+    }
+    match outcome {
+        Ok(crate::update::CheckResult::UpdateAvailable(release)) => {
+            APP.with(|app| app.borrow_mut().available_update = Some(release.clone()));
+            notify_update(
+                &format!("Enquadre v{} is available. Click to open the download page.", release.version),
+                &release.url,
+            );
+        }
+        Ok(crate::update::CheckResult::UpToDate) if manual => {
+            notify(&format!("Enquadre {} is up to date.", env!("CARGO_PKG_VERSION")));
+        }
+        Err(error) if manual => {
+            notify(&format!("Could not check for updates: {error}"));
+        }
+        _ => {}
+    }
 }
 
 fn show_notification(message: &str) {
@@ -156,11 +198,12 @@ pub(super) fn tray_menu(hwnd: HWND) {
     const CURSOR: usize = 9;
     const SETTINGS: usize = 11;
     const REVEAL: usize = 13;
+    const UPDATE: usize = 14;
     const DELAY: usize = 20; // 20 + seconds
     let previous = unsafe { GetForegroundWindow() };
-    let (shortcut, snap) = APP.with(|app| {
+    let (shortcut, snap, available_update) = APP.with(|app| {
         let app = app.borrow();
-        (app.shortcut.map(shortcut_name), settings::load().snap)
+        (app.shortcut.map(shortcut_name), settings::load().snap, app.available_update.clone())
     });
     // The shortcut sits right-aligned after the tab, where menus show accelerators.
     let capture_label = shortcut.map_or("Capture".to_owned(), |s| format!("Capture\t{s}"));
@@ -212,6 +255,13 @@ pub(super) fn tray_menu(hwnd: HWND) {
         );
         AppendMenuW(popup, MF_STRING | check(starts_with_windows()), STARTUP, w!("Start with Windows"));
         AppendMenuW(popup, MF_STRING, SETTINGS, w!("Settings..."));
+        if !crate::update::install_method().is_managed() {
+            let label = match &available_update {
+                Some(release) => format!("Update available (v{})...", release.version),
+                None => "Check for updates".to_owned(),
+            };
+            AppendMenuW(popup, MF_STRING, UPDATE, text16(&label).as_ptr());
+        }
         AppendMenuW(popup, MF_SEPARATOR, 0, null());
         AppendMenuW(popup, MF_STRING, QUIT, w!("Quit"));
         // Bold marks what a left click on the icon does.
@@ -259,6 +309,26 @@ pub(super) fn tray_menu(hwnd: HWND) {
             },
             SNAP => toggle_snap(),
             SETTINGS => open_shortcut_window("--settings"),
+            UPDATE => {
+                if let Some(release) = available_update {
+                    crate::update::open_release_page(&release.url);
+                } else {
+                    let start = APP.with(|app| {
+                        let mut app = app.borrow_mut();
+                        if app.checking_updates {
+                            None
+                        } else {
+                            app.checking_updates = true;
+                            Some(app.tray as usize)
+                        }
+                    });
+                    if let Some(tray_addr) = start {
+                        std::thread::spawn(move || {
+                            post_update_result(tray_addr as HWND, true, crate::update::check_latest());
+                        });
+                    }
+                }
+            }
             STARTUP => toggle_startup(),
             MAGNIFIER => toggle_magnifier(),
             ICON_ONLY => {
@@ -345,6 +415,14 @@ pub(super) fn init_tray() -> bool {
             );
             open_shortcut_window("--settings");
         }
+        let tray_addr = tray as usize;
+        crate::update::spawn_background_check(move |release| {
+            post_update_result(
+                tray_addr as HWND,
+                false,
+                Ok(crate::update::CheckResult::UpdateAvailable(release)),
+            );
+        });
         true
     }
 }

@@ -12,7 +12,7 @@
 
 ---
 
-press a shortcut, drag a region or click a window, then copy it, save it or open it in the editor. enquadre works offline and needs no account. it only goes online if you set up your own command to run after a capture.
+press a shortcut, drag a region or click a window, then copy it, save it or open it in the editor. enquadre works offline and needs no account. direct installs check github releases once a day for updates (can be turned off in settings; package-manager installs skip update checks), and nothing else goes online unless you set up an after-capture command.
 
 [documentation](https://enquadre.micr.dev/docs) | [releases](https://github.com/Microck/enquadre/releases) | [changelog](CHANGELOG.md)
 
@@ -67,7 +67,7 @@ the editor runs in its own process so the tray stays small while idle. every dra
 
 ## after capture
 
-enquadre never goes online by itself, but it can run your command after every copy or save. set the command in **settings...** or `settings.txt`:
+enquadre sends no telemetry and never uploads captures on its own, but it can run your command after every copy or save. set the command in **settings...** or `settings.txt`:
 
 ```text
 after curl -s -F file=@{file} https://example.com/upload

@@ -15,6 +15,7 @@ mod selector;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod settings;
 mod settings_ui;
+mod update;
 mod welcome;
 #[cfg(windows)]
 mod pixels;
