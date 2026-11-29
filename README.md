@@ -23,7 +23,7 @@ on one pc, enquadre showed its capture screen in 59 ms, the fastest of 13 tools 
 - press a shortcut to drag a region or click a window, with snapping to windows and panes and a magnifier for pixel-exact edges
 - pick copy, save or edit from a small bar under the selection, or skip the bar with quick copy and quick save
 - mark up captures in the editor with arrows, text, rectangles, highlights, redaction, crop, numbered steps and a background frame
-- copy the text in a capture with the system's own ocr
+- copy the text in a capture with system ocr or optional offline PaddleOCR
 - run your own command after every capture, for example an upload that copies the link
 
 ## install
@@ -63,7 +63,7 @@ on linux, the tray requires a statusnotifieritem host such as kde, xfce, cinnamo
 
 ## edit
 
-the editor runs in its own process so the tray stays small while idle. every drawing stays editable until you copy or save, so you can select it to move, resize, restyle, reorder, duplicate or delete it. press **ctrl+shift+c** to copy text from the capture using windows.media.ocr on windows, vision on macos or `tesseract` on linux. see the [docs](https://enquadre.micr.dev/docs/editor) for the full shortcut list.
+the editor runs in its own process so the tray stays small while idle. every drawing stays editable until you copy or save, so you can select it to move, resize, restyle, reorder, duplicate or delete it. press **ctrl+shift+c** to copy text from the capture using system ocr or the optional PaddleOCR download. see the [docs](https://enquadre.micr.dev/docs/editor) for the full shortcut list.
 
 ## after capture
 

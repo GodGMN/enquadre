@@ -59,6 +59,13 @@ pub struct Settings {
     pub star_answered: bool,
     /// Check GitHub Releases once a day for newer versions (direct installs only).
     pub check_updates: bool,
+    pub ocr_engine: Option<OcrEngine>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum OcrEngine {
+    System,
+    Paddle,
 }
 
 /// Where a quick action (copy or save on release) lives: off, on the main shortcut, or on a
@@ -146,6 +153,7 @@ impl Default for Settings {
             exports: 0,
             star_answered: false,
             check_updates: true,
+            ocr_engine: None,
         }
     }
 }
@@ -225,6 +233,11 @@ fn parse(text: &str) -> Settings {
             "after" if !value.trim().is_empty() => settings.after = Some(value.trim().to_owned()),
             "exports" => settings.exports = value.parse().unwrap_or(0),
             "star-answered" => settings.star_answered = value == "on",
+            "ocr-engine" => settings.ocr_engine = match value {
+                "system" => Some(OcrEngine::System),
+                "paddle" => Some(OcrEngine::Paddle),
+                _ => None,
+            },
             "check-updates" => settings.check_updates = value == "on",
             "region" => {
                 let parts: Vec<&str> = value.split(' ').collect();
@@ -304,6 +317,9 @@ fn format(settings: &Settings) -> String {
     if settings.star_answered {
         text += "star-answered on\n";
     }
+    if let Some(engine) = settings.ocr_engine {
+        text += match engine { OcrEngine::System => "ocr-engine system\n", OcrEngine::Paddle => "ocr-engine paddle\n" };
+    }
     text += &format!("check-updates {}\n", if settings.check_updates { "on" } else { "off" });
     text
 }
@@ -337,6 +353,7 @@ mod tests {
             exports: 7,
             star_answered: true,
             check_updates: false,
+            ocr_engine: Some(OcrEngine::Paddle),
         };
         assert_eq!(parse(&format(&settings)), settings);
         assert_eq!(parse("garbage\nsnap on"), Settings::default());
