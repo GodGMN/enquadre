@@ -191,15 +191,14 @@ define_class!(
         fn perform_key_equivalent(&self, event: &NSEvent) -> bool {
             use NSEventModifierFlags as Flags;
             let chord = Flags::Command | Flags::Control | Flags::Option | Flags::Shift;
-            if event.modifierFlags() & chord != Flags::Command
-                || !event.charactersIgnoringModifiers().is_some_and(|s| s.to_string().eq_ignore_ascii_case("c"))
-            {
-                return false;
+            let copy = event.modifierFlags() & chord == Flags::Command
+                && event.charactersIgnoringModifiers().is_some_and(|s| s.to_string().eq_ignore_ascii_case("c"));
+            if copy {
+                if let Some(response) = with_open(|open| open.sel.key(Key::Copy, Mods::default())) {
+                    respond(response);
+                }
             }
-            if let Some(response) = with_open(|open| open.sel.key(Key::Copy, Mods::default())) {
-                respond(response);
-            }
-            true
+            copy
         }
 
         #[unsafe(method(keyDown:))]
