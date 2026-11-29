@@ -108,9 +108,9 @@ fn main() {
     win::run(launch);
 }
 
-/// macOS and Linux: the same roles as Windows plus the capture screen and shortcut dialog as
-/// their own GPUI processes (see `unix`). `--preview <in.png> [out.png]` opens the editor with
-/// Copy and Save writing to a file, for rendering the interface in scripted checks.
+/// macOS and Linux: the same roles as Windows plus the capture screen as its own GPUI process
+/// (see `unix`). `--preview <in.png> [out.png]` opens the editor with Copy and Save writing to
+/// a file, for rendering the interface in scripted checks.
 #[cfg(not(windows))]
 fn main() {
     let mut args = std::env::args_os().skip(1);
@@ -131,7 +131,6 @@ fn main() {
             Some("--select") => unix::Launch::Select,
             Some("--editor") => unix::Launch::Editor,
             Some("--open") => unix::Launch::Open,
-            Some("--shortcut") => unix::Launch::Shortcut,
             Some("--settings") => return settings_ui::run(),
             Some("--welcome") => return welcome::run(),
             Some("--preview") => {

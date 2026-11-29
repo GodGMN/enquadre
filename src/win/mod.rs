@@ -1,13 +1,13 @@
-//! Windows shell: the tray process (tray icon, hotkey, capture screen, shortcut dialog) and the
-//! editor processes it starts. This file holds the shared state, window plumbing and output
-//! (copy, save, after-capture); each part lives in its own submodule.
+//! Windows shell: the tray process (tray icon, hotkeys, capture screen) and the editor processes
+//! it starts. This file holds the shared state, window plumbing and output (copy, save,
+//! after-capture); each part lives in its own submodule.
 
 mod editor;
 mod overlay;
 mod shortcut;
 mod tray;
 
-pub(crate) use shortcut::DEFAULT_KEY;
+pub(crate) use shortcut::{DEFAULT_KEY, forward_print_screen, shortcut_name};
 pub(crate) use tray::{set_start_with_windows, starts_with_windows};
 
 use editor::*;
@@ -49,7 +49,6 @@ const NOTIFY: u32 = WM_APP + 2;
 const CLASS: PCWSTR = w!("Enquadre.Window");
 use windows_sys::core::PCWSTR;
 const OVERLAY: usize = 1;
-const SHORTCUT: usize = 3;
 const COUNTDOWN: usize = 4;
 /// A settings or welcome process exited; the saved shortcuts may have changed.
 const SETTINGS_CLOSED: u32 = WM_APP + 3;
@@ -72,14 +71,6 @@ struct App {
     last_region: Option<(RECT, RECT)>,
     shortcut: Option<(u32, u32)>,
     shortcut_windows: usize,
-    focus: Option<usize>,
-    pressed: Option<usize>,
-    /// The shortcut displayed before the dialog records a draft.
-    shortcut_initial: (u32, u32),
-    /// Shortcut dialog: the keys pressed so far, what is wrong with them, the hovered button.
-    draft: Option<(u32, u32)>,
-    problem: Option<String>,
-    hot: Option<usize>,
     /// A capture waiting out the delay: whether it copies on release, the seconds left and
     /// the countdown window by the pointer.
     countdown: Option<(settings::QuickActions, u8, HWND)>,
@@ -121,10 +112,6 @@ fn dip(hwnd: HWND, px: i32) -> i32 {
     ((unsafe { GetDpiForWindow(hwnd) }.max(96) as i32) * px + 48) / 96
 }
 
-fn dpi_scale(hwnd: HWND) -> f32 {
-    unsafe { GetDpiForWindow(hwnd) }.max(96) as f32 / 96.
-}
-
 fn alert(owner: HWND, message: &str) {
     unsafe {
         MessageBoxW(
@@ -163,8 +150,6 @@ fn show(hwnd: HWND, previous: HWND) {
         let mut app = app.borrow_mut();
         app.window = hwnd;
         app.previous = previous;
-        app.focus = None;
-        app.pressed = None;
     });
     unsafe {
         SetWindowPos(
@@ -441,26 +426,13 @@ fn repaint(hwnd: HWND) {
 }
 
 fn keydown(hwnd: HWND, kind: usize, key: u32) {
-    match kind {
-        SHORTCUT if key == VK_ESCAPE as u32 => {
-            close_shortcut(hwnd);
-        }
-        SHORTCUT => shortcut_key(hwnd, key),
-        OVERLAY => overlay_key(hwnd, key),
-        _ => {}
+    if kind == OVERLAY {
+        overlay_key(hwnd, key);
     }
 }
 
 fn held(key: u16) -> bool {
     unsafe { GetKeyState(key as i32) < 0 }
-}
-
-fn cycle_focus(hwnd: HWND, count: usize) {
-    APP.with(|app| {
-        let mut app = app.borrow_mut();
-        app.focus = Some(chrome::cycle_focus(app.focus, count, held(VK_SHIFT)));
-    });
-    repaint(hwnd);
 }
 
 unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
@@ -544,15 +516,10 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
                     paint(hwnd, kind);
                     return 0;
                 }
-                WM_LBUTTONDOWN | WM_LBUTTONUP | WM_MOUSEMOVE if kind != SHORTCUT => {
+                WM_LBUTTONDOWN | WM_LBUTTONUP | WM_MOUSEMOVE => {
                     pointer(hwnd, msg, mouse(lp));
                     return 0;
                 }
-                WM_LBUTTONDOWN | WM_LBUTTONUP | WM_MOUSEMOVE => {
-                    dialog_pointer(hwnd, msg, mouse(lp));
-                    return 0;
-                }
-                // Print Screen sends no key-down, only a key-up.
                 WM_KEYUP if kind == OVERLAY && wp == VK_SPACE as usize => {
                     APP.with(|app| {
                         if let Some(overlay) = app.borrow_mut().overlay.as_mut() {
@@ -561,15 +528,9 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
                     });
                     return 0;
                 }
-                WM_KEYUP if kind == SHORTCUT && wp == VK_SNAPSHOT as usize => {
-                    shortcut_key(hwnd, wp as u32);
-                    return 0;
-                }
                 WM_CAPTURECHANGED => {
                     APP.with(|app| {
-                        let mut app = app.borrow_mut();
-                        app.pressed = None;
-                        if let Some(overlay) = app.overlay.as_mut() {
+                        if let Some(overlay) = app.borrow_mut().overlay.as_mut() {
                             overlay.sel.lost_capture();
                         }
                     });
@@ -594,11 +555,7 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
                     return 1;
                 }
                 WM_CLOSE => {
-                    if kind == SHORTCUT {
-                        close_shortcut(hwnd);
-                    } else {
-                        close(hwnd, true);
-                    }
+                    close(hwnd, true);
                     return 0;
                 }
                 _ => {}
@@ -624,7 +581,7 @@ fn paint(hwnd: HWND, kind: usize) {
             true
         });
         if !plain {
-            paint_buffered(hwnd, kind, dc, ps.rcPaint);
+            paint_buffered(kind, dc, ps.rcPaint);
         }
         EndPaint(hwnd, &ps);
         if kind == OVERLAY && crate::tracing() && APP.with(|app| app.borrow().overlay.as_ref().is_some_and(|o| o.trace_first_paint.replace(false))) {
@@ -634,7 +591,7 @@ fn paint(hwnd: HWND, kind: usize) {
     }
 }
 
-fn paint_buffered(hwnd: HWND, kind: usize, dc: HDC, area: RECT) {
+fn paint_buffered(kind: usize, dc: HDC, area: RECT) {
     unsafe {
         // Paint only the invalid area through a buffer of its size: the magnifier invalidates a
         // small rect per mouse move, and a full-desktop buffer per move would be wasted work.
@@ -646,35 +603,15 @@ fn paint_buffered(hwnd: HWND, kind: usize, dc: HDC, area: RECT) {
         SetViewportOrgEx(buffer, -area.left, -area.top, null_mut());
         IntersectClipRect(buffer, area.left, area.top, area.right, area.bottom);
         APP.with(|app| {
-            let app = app.borrow();
-            match kind {
-                OVERLAY => {
-                    if let Some(o) = &app.overlay {
-                        paint_overlay(buffer, o);
-                        // The magnifier helps place a corner; once a selection exists it would
-                        // only cover the action bar.
-                        if !o.sel.selected && o.sel.loupe {
-                            paint_loupe(buffer, o);
-                        }
-                    }
+            if kind == OVERLAY
+                && let Some(o) = &app.borrow().overlay
+            {
+                paint_overlay(buffer, o);
+                // The magnifier helps place a corner; once a selection exists it would only
+                // cover the action bar.
+                if !o.sel.selected && o.sel.loupe {
+                    paint_loupe(buffer, o);
                 }
-                SHORTCUT => {
-                    let keys = shortcut_parts(app.draft.unwrap_or(app.shortcut_initial));
-                    let dialog = chrome::shortcut_dialog(
-                        dpi_scale(hwnd),
-                        &chrome::DialogState {
-                            keys: &keys,
-                            pending: app.draft.is_some(),
-                            problem: app.problem.as_deref(),
-                            hot: app.hot,
-                            focus: app.focus,
-                            pressed: app.pressed,
-                            can_save: app.draft.is_some() && app.problem.is_none(),
-                        },
-                    );
-                    pixels::blend(buffer, 0, 0, &dialog);
-                }
-                _ => {}
             }
         });
         BitBlt(dc, area.left, area.top, width, height, buffer, area.left, area.top, SRCCOPY);

@@ -4,7 +4,7 @@
 //! proportions, text at Inter SemiBold with 1.25 line height, redaction cell sizes scaled to the
 //! image, and the mesh-gradient frame presets with ambient plus contact shadow.
 
-use crate::edit::{Background, Document, Kind, Layout, Orient, Pt, Rect, RedactStyle, Shape, pt};
+use crate::edit::{Background, Document, Kind, Layer, Layout, Orient, Pt, Rect, RedactStyle, Shape, pt};
 use ab_glyph::{Font, FontRef, PxScale, ScaleFont};
 use image::{Rgba, RgbaImage, imageops};
 use std::{cell::RefCell, sync::LazyLock};
@@ -30,7 +30,7 @@ pub fn compose(
 ) -> RgbaImage {
     let mut image = oriented(source, doc.turns, doc.flip);
     for shape in &doc.shapes {
-        draw(&mut image, &shape.map(|p| orient.fwd(p)));
+        draw(&mut image, &shape.map(|p| orient.fwd(p)), doc.turns, doc.flip);
     }
     let (x0, y0, x1, y1) = layout.visible.pixels(image.width(), image.height());
     let cropped = if (x0, y0, x1, y1) == (0, 0, image.width(), image.height()) {
@@ -111,8 +111,20 @@ fn oriented(source: &RgbaImage, turns: u8, flip: bool) -> RgbaImage {
     }
 }
 
-/// Draws one shape given in oriented space.
-pub fn draw(image: &mut RgbaImage, shape: &Shape) {
+/// Undoes [`oriented`]: the image that becomes `image` once flipped then turned.
+pub fn unoriented(image: &RgbaImage, turns: u8, flip: bool) -> RgbaImage {
+    let turned = match turns % 4 {
+        1 => imageops::rotate270(image),
+        2 => imageops::rotate180(image),
+        3 => imageops::rotate90(image),
+        _ => image.clone(),
+    };
+    if flip { imageops::flip_horizontal(&turned) } else { turned }
+}
+
+/// Draws one shape given in oriented space. `turns` and `flip` are the document's orientation,
+/// which image layers apply to their pixels.
+pub fn draw(image: &mut RgbaImage, shape: &Shape, turns: u8, flip: bool) {
     let color = shape.color;
     match &shape.kind {
         Kind::Pen(points) => {
@@ -190,7 +202,71 @@ pub fn draw(image: &mut RgbaImage, shape: &Shape) {
             let ink = if crate::chrome::marker_on(color) == [0, 0, 0] { [28, 28, 30] } else { [255; 3] };
             digits.paint(image, ink, 1.);
         }
+        Kind::Image(r, layer) => {
+            let (w, h) = (r.w.round().max(1.) as u32, r.h.round().max(1.) as u32);
+            let (x, y) = (r.x.round() as i64, r.y.round() as i64);
+            with_layer(layer, (w, h), turns, flip, |pixels| imageops::overlay(image, pixels, x, y));
+        }
     }
+}
+
+thread_local! {
+    /// Image layers scaled and oriented for their boxes, most recently used first. Dragging
+    /// anything repaints the image on every move, and rescaling a large picture each time
+    /// would make that slow; only resizing a layer needs a new copy.
+    static LAYERS: RefCell<Vec<(LayerKey, RgbaImage)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// A layer (compared by its shared pixels, which the key keeps alive so the pointer can't be
+/// reused), its box size, and the document's orientation.
+type LayerKey = (Layer, (u32, u32), u8, bool);
+const CACHED_LAYERS: usize = 4;
+
+/// Runs `paint` with `layer` scaled to `size` (oriented pixels) and oriented like the document.
+fn with_layer(layer: &Layer, size: (u32, u32), turns: u8, flip: bool, paint: impl FnOnce(&RgbaImage)) {
+    let key = (layer.clone(), size, turns, flip);
+    LAYERS.with_borrow_mut(|cache| {
+        match cache.iter().position(|(cached, _)| *cached == key) {
+            Some(i) => cache[..=i].rotate_right(1),
+            None => {
+                // Scale in source orientation (the box's axes swap on odd turns), then orient.
+                let (w, h) = if turns % 2 == 1 { (size.1, size.0) } else { size };
+                let source = &*layer.0;
+                let scaled = if source.dimensions() == (w, h) {
+                    oriented(source, turns, flip)
+                } else {
+                    oriented(&resize_layer(source, w, h), turns, flip)
+                };
+                cache.insert(0, (key, scaled));
+                cache.truncate(CACHED_LAYERS);
+            }
+        }
+        paint(&cache[0].1);
+    });
+}
+
+/// `source` (straight RGBA) scaled to `w` x `h`, straight again for `overlay`. The filter mixes
+/// neighbouring pixels, which `image` expects in premultiplied form: in straight RGBA the colour
+/// of a transparent pixel (often black) would bleed into the visible pixels beside it and darken
+/// the picture's edges. Weighting each colour by its alpha first keeps that colour out.
+fn resize_layer(source: &RgbaImage, w: u32, h: u32) -> RgbaImage {
+    let mut premultiplied = source.clone();
+    for pixel in premultiplied.pixels_mut() {
+        let a = u32::from(pixel[3]);
+        for c in &mut pixel.0[..3] {
+            *c = ((u32::from(*c) * a + 127) / 255) as u8;
+        }
+    }
+    let mut scaled = imageops::resize(&premultiplied, w, h, imageops::FilterType::Triangle);
+    for pixel in scaled.pixels_mut() {
+        let a = u32::from(pixel[3]);
+        if a > 0 {
+            for c in &mut pixel.0[..3] {
+                *c = ((u32::from(*c) * 255 + a / 2) / a).min(255) as u8;
+            }
+        }
+    }
+    scaled
 }
 
 /// Arrow head (length, half width) for a stroke width, as in edit.here.
@@ -813,6 +889,8 @@ mod tests {
         draw(
             &mut image,
             &Shape { kind: Kind::Pen(vec![pt(4.5, 4.5)]), color, size: 4. },
+            0,
+            false,
         );
         draw(
             &mut image,
@@ -821,6 +899,8 @@ mod tests {
                 color,
                 size: 4.,
             },
+            0,
+            false,
         );
         assert_eq!(*image.get_pixel(4, 4), Rgba([230, 40, 20, 255]));
         assert_eq!(*image.get_pixel(6, 4), Rgba([230, 40, 20, 128]));
@@ -838,6 +918,8 @@ mod tests {
                 color: [0; 3],
                 size: 4.,
             },
+            0,
+            false,
         );
         assert_eq!(*image.get_pixel(7, 7), Rgba([0, 0, 0, 255]));
         assert_eq!(*image.get_pixel(4, 7), Rgba([200, 200, 200, 255]));
@@ -855,8 +937,37 @@ mod tests {
                 color: [255, 0, 0],
                 size: 4.,
             },
+            0,
+            false,
         );
         assert!(image.pixels().any(|p| p.0[0] == 255 && p.0[1] < 50));
+    }
+
+    #[test]
+    fn unoriented_undoes_every_orientation() {
+        let mut image = RgbaImage::new(3, 2);
+        for (i, pixel) in image.pixels_mut().enumerate() {
+            *pixel = Rgba([i as u8, 0, 0, 255]);
+        }
+        for turns in 0..4 {
+            for flip in [false, true] {
+                assert_eq!(oriented(&unoriented(&image, turns, flip), turns, flip), image, "turns {turns} flip {flip}");
+            }
+        }
+    }
+
+    #[test]
+    fn scaled_layers_keep_their_edge_colour() {
+        // Opaque red beside transparent black: scaling blends the two into half-transparent
+        // edge pixels, which must stay red rather than darken towards the black.
+        let mut layer = RgbaImage::new(2, 1);
+        layer.put_pixel(0, 0, Rgba([255, 0, 0, 255]));
+        let scaled = resize_layer(&layer, 8, 4);
+        let edges: Vec<_> = scaled.pixels().filter(|p| p[3] > 0 && p[3] < 255).collect();
+        assert!(!edges.is_empty(), "the edge blends: {scaled:?}");
+        for pixel in edges {
+            assert_eq!(pixel.0[..3], [255, 0, 0], "edge pixel {pixel:?}");
+        }
     }
 
     #[test]

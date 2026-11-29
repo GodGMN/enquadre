@@ -149,7 +149,6 @@ pub(super) fn tray_menu(hwnd: HWND) {
     const OPEN: usize = 2;
     const PASTE: usize = 3;
     const SNAP: usize = 4;
-    const SHORTCUT_ITEM: usize = 5;
     const QUIT: usize = 6;
     const STARTUP: usize = 7;
     const MAGNIFIER: usize = 8;
@@ -212,7 +211,6 @@ pub(super) fn tray_menu(hwnd: HWND) {
             w!("Icon-only buttons"),
         );
         AppendMenuW(popup, MF_STRING | check(starts_with_windows()), STARTUP, w!("Start with Windows"));
-        AppendMenuW(popup, MF_STRING, SHORTCUT_ITEM, w!("Change shortcut..."));
         AppendMenuW(popup, MF_STRING, SETTINGS, w!("Settings..."));
         AppendMenuW(popup, MF_SEPARATOR, 0, null());
         AppendMenuW(popup, MF_STRING, QUIT, w!("Quit"));
@@ -272,7 +270,6 @@ pub(super) fn tray_menu(hwnd: HWND) {
             n if (DELAY + 3..=DELAY + 10).contains(&n) => {
                 begin_countdown(settings::load().quick_actions(settings::Trigger::Main), (n - DELAY) as u8);
             }
-            SHORTCUT_ITEM => choose_shortcut(previous),
             QUIT => {
                 DestroyWindow(hwnd);
             }
@@ -342,15 +339,11 @@ pub(super) fn init_tray() -> bool {
             register(key);
             open_shortcut_window("--welcome");
         } else if !register(key) {
-            let previous = GetForegroundWindow();
             alert(
                 null_mut(),
-                &format!(
-                    "{} is unavailable. Choose another capture shortcut.",
-                    shortcut_name(key)
-                ),
+                &format!("{} is taken by Windows or another app. Choose another in Settings.", shortcut_name(key)),
             );
-            choose_shortcut(previous);
+            open_shortcut_window("--settings");
         }
         true
     }

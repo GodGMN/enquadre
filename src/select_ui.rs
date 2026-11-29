@@ -8,7 +8,7 @@
 //! resizes, Ctrl steps 10 px), Enter copies, Tab and Space work the buttons, Escape cancels.
 
 use crate::editor_ui::{
-    ACCENT, BUTTON_BOTTOM, BUTTON_HOVER, BUTTON_PRESSED, BUTTON_TOP, EDGE, FOCUS, HOVER, MONO_FONT, PRESSED, QUIET, SUBTLE, TEXT,
+    ACCENT, BUTTON_BOTTOM, BUTTON_HOVER, BUTTON_PRESSED, BUTTON_TOP, EDGE, FOCUS, HOVER, MONO_FONT, PRESSED, SUBTLE, TEXT,
     UI_FONT, icon_svg, panel,
 };
 use crate::chrome::{Action, Buttons};
@@ -16,7 +16,7 @@ use crate::selector::{Key, Mods, Response, Selector};
 use crate::protocol::{Rect, Selection};
 use gpui::prelude::*;
 use gpui::{
-    App, Bounds, FocusHandle, FontWeight, KeyDownEvent, SharedString, KeyUpEvent, MouseButton, MouseDownEvent,
+    App, Bounds, FocusHandle, FontWeight, KeyDownEvent, KeyUpEvent, MouseButton, MouseDownEvent,
     MouseMoveEvent, ObjectFit, Pixels, RenderImage, Window, canvas, div, fill, img,
     linear_color_stop, linear_gradient, point, px, rgb, rgba, size,
 };
@@ -418,180 +418,6 @@ fn badge(text: String) -> gpui::Div {
         .text_size(px(12.))
         .text_color(rgb(SUBTLE))
         .child(text)
-}
-
-// ---- shortcut dialog (macOS and Linux) ------------------------------------------------------------
-
-/// The capture-shortcut dialog for macOS and Linux, as its own small process: press keys to
-/// see them as caps, with an inline note when the combination can't be used; Save reports the
-/// accelerator to the tray. Mirrors the Windows dialog in `win.rs`.
-pub struct ShortcutView {
-    focus: FocusHandle,
-    current: String,
-    draft: Option<String>,
-    problem: Option<String>,
-}
-
-/// Whether `accelerator` can be registered right now (another app may own it).
-fn available(accelerator: &str) -> Result<(), String> {
-    let hotkey: global_hotkey::hotkey::HotKey = accelerator.parse().map_err(|e| format!("{e}"))?;
-    let manager = global_hotkey::GlobalHotKeyManager::new().map_err(|e| format!("{e}"))?;
-    manager
-        .register(hotkey)
-        .map_err(|_| format!("{} is taken by the system or another app.", crate::settings_ui::hotkey_label(accelerator)))?;
-    let _ = manager.unregister(hotkey);
-    Ok(())
-}
-
-impl ShortcutView {
-    fn save(&mut self, window: &mut Window) {
-        if let (Some(draft), None) = (&self.draft, &self.problem) {
-            let mut out = std::io::stdout().lock();
-            let _ = crate::protocol::Report::Shortcut(draft.clone()).write(&mut out);
-            window.remove_window();
-        }
-    }
-
-    fn set(&mut self, accelerator: String) {
-        self.problem = if accelerator == self.current { None } else { available(&accelerator).err() };
-        self.draft = Some(accelerator);
-    }
-}
-
-impl Render for ShortcutView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let shown = self.draft.clone().unwrap_or_else(|| self.current.clone());
-        let pending = self.draft.is_some();
-        let label = crate::settings_ui::hotkey_label(&shown);
-        let mut caps = div().flex().items_center().gap(px(6.));
-        for (i, key) in label.split('+').enumerate() {
-            if i > 0 {
-                caps = caps.child(div().text_color(rgb(QUIET)).child("+"));
-            }
-            caps = caps.child(
-                div()
-                    .px(px(10.))
-                    .h(px(32.))
-                    .flex()
-                    .items_center()
-                    .rounded(px(7.))
-                    .border_1()
-                    .border_color(if pending { rgb(ACCENT) } else { rgba(EDGE) })
-                    .bg(rgb(if pending { 0x3a1a26 } else { 0x2a2a2e }))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(rgb(if pending { TEXT } else { SUBTLE }))
-                    .child(key.to_owned()),
-            );
-        }
-        let status = match (&self.problem, pending) {
-            (Some(problem), _) => (problem.clone(), 0xff8a8a),
-            (None, true) => ("Enter saves · Esc cancels".to_owned(), SUBTLE),
-            (None, false) => ("Current shortcut · Esc closes".to_owned(), QUIET),
-        };
-        let can_save = pending && self.problem.is_none();
-        let button = |id: &'static str, text: SharedString, primary: bool| {
-            let enabled = !primary || can_save;
-            div()
-                .id(id)
-                .h(px(32.))
-                .px(px(16.))
-                .flex()
-                .items_center()
-                .rounded(px(8.))
-                .border_1()
-                .border_color(rgba(EDGE))
-                .font_weight(FontWeight::MEDIUM)
-                .when(enabled, |b| b.cursor_pointer())
-                // Disabled Save has its own quiet colors rather than a faded copy of itself.
-                .when(primary && !enabled, |b| b.bg(rgb(0x3a2a30)).text_color(rgb(QUIET)))
-                .when(primary && enabled, |b| {
-                    b.bg(linear_gradient(
-                        180.,
-                        linear_color_stop(rgb(BUTTON_TOP), 0.),
-                        linear_color_stop(rgb(BUTTON_BOTTOM), 1.),
-                    ))
-                    .hover(|s| s.bg(rgb(BUTTON_HOVER)))
-                    .active(|s| s.bg(rgb(BUTTON_PRESSED)))
-                })
-                .when(!primary, |b| b.hover(|s| s.bg(rgba(HOVER))).active(|s| s.bg(rgba(PRESSED))))
-                .child(text)
-        };
-        div()
-            .track_focus(&self.focus)
-            .size_full()
-            .flex()
-            .flex_col()
-            .gap(px(12.))
-            .p(px(24.))
-            .bg(rgb(0x171719))
-            .font_family(UI_FONT)
-            .text_color(rgb(TEXT))
-            .text_size(px(14.))
-            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                let stroke = &event.keystroke;
-                let plain = !stroke.modifiers.modified();
-                match stroke.key.as_str() {
-                    "escape" if plain => return window.remove_window(),
-                    "enter" if plain => return this.save(window),
-                    "shift" | "control" | "alt" | "platform" | "function" => return,
-                    _ => match crate::settings_ui::accelerator(stroke) {
-                        Ok(accelerator) => this.set(accelerator),
-                        Err(problem) => this.problem = Some(problem),
-                    },
-                }
-                cx.notify();
-            }))
-            .child(div().text_size(px(16.)).font_weight(FontWeight::MEDIUM).child("Capture shortcut"))
-            .child(div().text_color(rgb(SUBTLE)).text_size(px(13.)).child("Press the keys you want to use."))
-            .child(caps)
-            .child(div().text_size(px(12.)).text_color(rgb(status.1)).child(status.0))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .child(
-                        button("reset", format!("Reset to {}", crate::settings_ui::hotkey_label(crate::unix::DEFAULT_HOTKEY)).into(), false)
-                            .border_color(gpui::transparent_black())
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.set(crate::unix::DEFAULT_HOTKEY.to_owned());
-                                cx.notify();
-                            })),
-                    )
-                    .child(div().flex_1())
-                    .child(button("cancel", "Cancel".into(), false).on_click(|_, window, _| window.remove_window()))
-                    .child(button("save", "Save".into(), true).on_click(cx.listener(|this, _, window, _| this.save(window)))),
-            )
-    }
-}
-
-pub fn run_shortcut_dialog() {
-    let current = crate::settings::load()
-        .hotkey
-        .unwrap_or_else(|| crate::unix::DEFAULT_HOTKEY.to_owned());
-    crate::editor_ui::application().run(move |cx| {
-        crate::editor_ui::init(cx);
-        cx.on_window_closed(|cx| cx.quit()).detach();
-        let (w, h) = crate::chrome::DIALOG;
-        let bounds = Bounds::centered(None, size(px(w), px(h)), cx);
-        let options = gpui::WindowOptions {
-            window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
-            titlebar: Some(gpui::TitlebarOptions {
-                title: Some("Capture shortcut".into()),
-                ..Default::default()
-            }),
-            is_resizable: false,
-            ..Default::default()
-        };
-        let _ = cx.open_window(options, |window, cx| {
-            cx.new(|cx| {
-                let focus = cx.focus_handle();
-                focus.focus(window);
-                ShortcutView { focus, current, draft: None, problem: None }
-            })
-        });
-        cx.activate(true);
-    });
 }
 
 /// The capture-delay countdown (`Enquadre --countdown <seconds>`): the seconds left in a small

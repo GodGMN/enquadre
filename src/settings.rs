@@ -49,6 +49,12 @@ pub struct Settings {
     /// Wayland: the last region used and its output's name, for R (each capture there is a
     /// fresh process, so it can't stay in memory).
     pub region: Option<(String, [i32; 4])>,
+    /// Copies and saves made from the editor, counted until the star reminder is answered
+    /// (`editor_ui::star_wait`). Internal state, not an option.
+    pub exports: u32,
+    /// The editor's one-time GitHub star reminder was answered or dismissed; it never shows
+    /// again. Internal state, not an option.
+    pub star_answered: bool,
 }
 
 /// Where a quick action (copy or save on release) lives: off, on the main shortcut, or on a
@@ -132,6 +138,8 @@ impl Default for Settings {
             last_save: None,
             onboarded: false,
             delay: 0,
+            exports: 0,
+            star_answered: false,
         }
     }
 }
@@ -159,13 +167,17 @@ pub fn load() -> Settings {
     parse(&std::fs::read_to_string(file()).unwrap_or_default())
 }
 
-/// Applies `change` to the settings on disk and writes them back.
-pub fn update(change: impl FnOnce(&mut Settings)) -> std::io::Result<()> {
+/// Applies `change` to the settings on disk, writes them back and returns what `change`
+/// returned. A change that must be checked against other settings (a shortcut against the
+/// others) checks the ones it is given, read from the file just now, rather than a copy another
+/// window may have made stale; to refuse, it leaves them as they are.
+pub fn update<T>(change: impl FnOnce(&mut Settings) -> T) -> std::io::Result<T> {
     let mut settings = load();
-    change(&mut settings);
+    let answer = change(&mut settings);
     let path = file();
     std::fs::create_dir_all(path.parent().expect("settings file has a folder"))?;
-    std::fs::write(path, format(&settings))
+    std::fs::write(path, format(&settings))?;
+    Ok(answer)
 }
 
 fn parse(text: &str) -> Settings {
@@ -204,6 +216,8 @@ fn parse(text: &str) -> Settings {
                 }
             }
             "after" if !value.trim().is_empty() => settings.after = Some(value.trim().to_owned()),
+            "exports" => settings.exports = value.parse().unwrap_or(0),
+            "star-answered" => settings.star_answered = value == "on",
             "region" => {
                 let parts: Vec<&str> = value.split(' ').collect();
                 if let [name, rest @ ..] = &parts[..]
@@ -275,6 +289,12 @@ fn format(settings: &Settings) -> String {
     if let Some((name, r)) = &settings.region {
         text += &format!("region {name} {} {} {} {}\n", r[0], r[1], r[2], r[3]);
     }
+    if settings.exports > 0 {
+        text += &format!("exports {}\n", settings.exports);
+    }
+    if settings.star_answered {
+        text += "star-answered on\n";
+    }
     text
 }
 
@@ -303,6 +323,8 @@ mod tests {
             last_save: Some(r"C:\Users\me\Pictures\Enquadre 1.png".into()),
             onboarded: true,
             delay: 3,
+            exports: 7,
+            star_answered: true,
         };
         assert_eq!(parse(&format(&settings)), settings);
         assert_eq!(parse("garbage\nsnap on"), Settings::default());

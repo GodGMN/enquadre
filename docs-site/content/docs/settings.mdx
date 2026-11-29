@@ -16,13 +16,16 @@ Choose **Settings...** in the tray menu. Every change saves at once.
 
 **Start with Windows**, named **Start at login** on macOS and Linux, adds Enquadre to the startup programs of your user account. The setting needs no admin rights. If you move the executable, turn the setting off and on again from the new location.
 
-## Change shortcut
+## Capture shortcut
 
-On Windows, **Change shortcut...** opens a small dialog. Press the keys you want. The dialog shows them as key caps and tells you at once if Windows or another app already uses that combination.
+The **Shortcut** section shows the capture shortcut as key caps. To change it, click the caps and press the keys you want. Enquadre saves them as soon as you press them. If Windows or another app already uses that combination, the window says so and waits for other keys.
 
-- To apply the new shortcut, press **Enter** or click **Save**.
-- To keep the current shortcut, press **Esc** or click **Cancel**.
-- To go back to **Ctrl+PrtSc**, click **Reset to default**.
+- To stop without a change, press **Esc** or **Enter**, or click anywhere else.
+- To go back to the default, click **Reset to** under the caps. The default is **Ctrl+PrtSc** on Windows, **Cmd+Shift+1** on macOS and **Super+Shift+S** on Linux.
+
+Enquadre turns its shortcuts off while the settings window is open, so you can choose the current keys again. The new shortcut works as soon as you close the window.
+
+On Wayland, apps get no global shortcuts. Bind `Enquadre --capture` in your desktop's keyboard settings instead. **Copy command** copies the exact command for your install.
 
 ## The settings file
 

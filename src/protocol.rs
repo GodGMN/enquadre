@@ -187,8 +187,6 @@ pub enum Report {
     Text(String),
     /// An image was saved here (for the after-capture command).
     Saved(String),
-    /// The shortcut dialog's choice, as a `global-hotkey` accelerator ("shift+super+KeyS").
-    Shortcut(String),
 }
 
 impl Report {
@@ -204,13 +202,8 @@ impl Report {
                 rect.iter().for_each(|&v| put_i32(&mut bytes, v));
                 out.write_all(&bytes)?;
             }
-            Report::Text(text) | Report::Shortcut(text) | Report::Saved(text) => {
-                let tag = match self {
-                    Report::Text(_) => b'T',
-                    Report::Shortcut(_) => b'S',
-                    _ => b'P',
-                };
-                let mut bytes = vec![tag];
+            Report::Text(text) | Report::Saved(text) => {
+                let mut bytes = vec![if matches!(self, Report::Text(_)) { b'T' } else { b'P' }];
                 put_string(&mut bytes, text);
                 out.write_all(&bytes)?;
             }
@@ -234,7 +227,6 @@ impl Report {
                 Some(Report::Region(rect))
             }
             b'T' => get_string(input).ok().map(Report::Text),
-            b'S' => get_string(input).ok().map(Report::Shortcut),
             b'P' => get_string(input).ok().map(Report::Saved),
             _ => None,
         }
@@ -268,7 +260,6 @@ mod tests {
         let mut bytes = Vec::new();
         Handoff { image: image.clone(), name: "shot.png".into(), anchor: (5, -6), previous: 42 }.write(&mut bytes).unwrap();
         Report::Region([1, 2, 3, 4]).write(&mut bytes).unwrap();
-        Report::Shortcut("shift+super+KeyS".into()).write(&mut bytes).unwrap();
         Report::Copy(image.clone()).write(&mut bytes).unwrap();
         Report::Saved("/tmp/a b.png".into()).write(&mut bytes).unwrap();
         Report::QuickCopy(image.clone()).write(&mut bytes).unwrap();
@@ -277,7 +268,6 @@ mod tests {
         let handoff = Handoff::read(&mut input).unwrap();
         assert_eq!((handoff.anchor, handoff.previous, handoff.name.as_str(), handoff.image), ((5, -6), 42, "shot.png", image.clone()));
         assert!(matches!(Report::read(&mut input), Some(Report::Region([1, 2, 3, 4]))));
-        assert!(matches!(Report::read(&mut input), Some(Report::Shortcut(s)) if s == "shift+super+KeyS"));
         assert!(matches!(Report::read(&mut input), Some(Report::Copy(c)) if c == image));
         assert!(matches!(Report::read(&mut input), Some(Report::Saved(p)) if p == "/tmp/a b.png"));
         assert!(matches!(Report::read(&mut input), Some(Report::QuickCopy(c)) if c == image));
