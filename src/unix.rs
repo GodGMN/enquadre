@@ -11,8 +11,10 @@
 //! - `--editor` / `<image>` / `--open`: the editor on a handoff, a file, or a file chosen in a
 //!   dialog. `--settings` / `--welcome`: the settings and first-launch windows, which save
 //!   shortcuts to the settings file; the tray releases its shortcuts while they are open.
-//! Children report copies, regions and saves on stdout (`protocol::Report`) when the tray
-//! started them (`ENQUADRE_TRAY` is set); a standalone editor uses GPUI's clipboard directly.
+//! Children report copies, regions and saves on a dedicated report pipe (`protocol::Report`)
+//! when a tray or standalone `--capture` coordinator started them (`ENQUADRE_REPORT_FD`);
+//! stdout stays untouched so library output cannot corrupt reports, and a standalone editor uses
+//! GPUI's clipboard directly.
 
 use crate::{
     editor_ui,
@@ -25,7 +27,11 @@ use gpui::{AppContext, Bounds, Point, WindowBounds, WindowOptions, point, px, si
 use image::RgbaImage;
 use std::{
     collections::HashMap,
-    io::Write,
+    ffi::c_int,
+    fs::{File, OpenOptions, TryLockError},
+    io::PipeReader,
+    os::fd::{AsRawFd, FromRawFd, RawFd},
+    os::unix::process::CommandExt,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     rc::Rc,
@@ -54,6 +60,7 @@ pub const DEFAULT_HOTKEY: &str = if cfg!(target_os = "macos") {
 };
 
 pub fn run(launch: Launch) {
+    init_report_writer();
     match launch {
         Launch::Tray => tray::run(),
         // For desktops without global hotkeys (Wayland): bind a shortcut to `Enquadre
@@ -61,6 +68,15 @@ pub fn run(launch: Launch) {
         // capture screen and then for the copy to be replaced before exiting.
         #[cfg(target_os = "linux")]
         Launch::Capture(trigger) if crate::wayland::is_session() => {
+            // When started by the tray, the tray already holds the capture lock.
+            let _guard = if reports_to_tray() {
+                None
+            } else {
+                let Some(guard) = begin_capture() else {
+                    return;
+                };
+                Some(guard)
+            };
             let saved = settings::load();
             let delay = std::env::var("ENQUADRE_CAPTURE_DELAY").ok().and_then(|delay| delay.parse().ok());
             wait_delay(delay.unwrap_or(saved.delay));
@@ -69,9 +85,12 @@ pub fn run(launch: Launch) {
             }
         }
         Launch::Capture(trigger) => {
+            let Some(guard) = begin_capture() else {
+                return;
+            };
             wait_delay(settings::load().delay);
-            if let Some((child, monitor)) = capture(trigger, cursor()) {
-                let _ = listen(child, Some(monitor), false).join();
+            if let Some((child, reports, monitor)) = capture(trigger, cursor()) {
+                let _ = track_capture(guard, child, reports, Some(monitor)).join();
             }
             hold_clipboard();
         }
@@ -121,22 +140,188 @@ struct State {
     /// The last thing this process copied, for `hold_clipboard`.
     held: Option<Clip>,
     /// Reserved throughout the delay, screenshot, and selection.
-    capturing: Option<Capture>,
+    capturing: CaptureSlot,
     /// Last region per monitor (by name), for R.
     last: HashMap<String, Rect>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+/// Dedicated report pipe fd inherited by children that report back to a coordinator.
+const REPORT_FD_ENV: &str = "ENQUADRE_REPORT_FD";
+const F_GETFD: c_int = 1;
+const F_SETFD: c_int = 2;
+const FD_CLOEXEC: c_int = 1;
+
+unsafe extern "C" {
+    fn fcntl(fd: c_int, cmd: c_int, ...) -> c_int;
+}
+
+fn set_cloexec(fd: RawFd) -> std::io::Result<()> {
+    if unsafe { fcntl(fd, F_SETFD, FD_CLOEXEC) } == -1 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+fn clear_cloexec(fd: RawFd) -> std::io::Result<()> {
+    if unsafe { fcntl(fd, F_SETFD, 0) } == -1 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+/// Passes `fd` across `exec` for one child process; the parent keeps `FD_CLOEXEC` set.
+unsafe fn inherit_report_fd(command: &mut Command, fd: RawFd) {
+    command.env(REPORT_FD_ENV, fd.to_string());
+    unsafe {
+        command.pre_exec(move || clear_cloexec(fd));
+    }
+}
+
+static REPORT_WRITER: OnceLock<Mutex<File>> = OnceLock::new();
+
+/// Adopts the inherited report pipe at startup and marks it `FD_CLOEXEC` so helper commands
+/// (`notify-send`, `osascript`, `date`, after-capture shells) never inherit or corrupt it.
+fn init_report_writer() {
+    let Some(raw) = std::env::var_os(REPORT_FD_ENV) else {
+        return;
+    };
+    // Called once at the single-threaded entry of `unix::run`.
+    unsafe { std::env::remove_var(REPORT_FD_ENV) };
+    let Ok(fd) = raw.to_string_lossy().parse::<RawFd>() else {
+        return;
+    };
+    if fd < 3 || unsafe { fcntl(fd, F_GETFD) } == -1 {
+        return;
+    }
+    if set_cloexec(fd).is_ok() {
+        let _ = REPORT_WRITER.set(Mutex::new(unsafe { File::from_raw_fd(fd) }));
+    }
+}
+
 enum Capture {
-    Starting,
-    Selecting(u32),
+    Starting { lock: Option<File> },
+    Selecting { id: u32, _lock: Option<File> },
+}
+
+enum LockOutcome {
+    Acquired(File),
+    Busy,
+    Unavailable,
+}
+
+fn try_lock_capture(path: &Path) -> LockOutcome {
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let Ok(file) = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(path) else {
+        return LockOutcome::Unavailable;
+    };
+    match file.try_lock() {
+        Ok(()) => LockOutcome::Acquired(file),
+        Err(TryLockError::WouldBlock) => LockOutcome::Busy,
+        Err(TryLockError::Error(_)) => LockOutcome::Unavailable,
+    }
+}
+
+/// Guards the capture phase (delay, screenshot, selection) both in-process and across processes
+/// via `capture.lock`. Released as soon as the capture screen closes so open editors never block
+/// the next capture.
+#[derive(Default)]
+struct CaptureSlot {
+    phase: Option<Capture>,
+}
+
+impl CaptureSlot {
+    fn begin(&mut self, lock_path: Option<&Path>) -> bool {
+        if self.phase.is_some() {
+            return false;
+        }
+        let lock = match lock_path.map(try_lock_capture) {
+            Some(LockOutcome::Acquired(file)) => Some(file),
+            Some(LockOutcome::Busy) => return false,
+            Some(LockOutcome::Unavailable) | None => None,
+        };
+        self.phase = Some(Capture::Starting { lock });
+        true
+    }
+
+    fn attach(&mut self, id: u32) {
+        let lock = match self.phase.take() {
+            Some(Capture::Starting { lock }) => lock,
+            other => {
+                self.phase = other;
+                return;
+            }
+        };
+        self.phase = Some(Capture::Selecting { id, _lock: lock });
+    }
+
+    fn abort_starting(&mut self) {
+        if matches!(self.phase, Some(Capture::Starting { .. })) {
+            self.phase = None;
+        }
+    }
+
+    fn finish_selection(&mut self, id: u32) -> bool {
+        if matches!(self.phase, Some(Capture::Selecting { id: active, .. }) if active == id) {
+            self.phase = None;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn finish_standalone(&mut self) -> bool {
+        if matches!(self.phase, Some(Capture::Starting { .. })) {
+            self.phase = None;
+            true
+        } else {
+            false
+        }
+    }
+}
+
+/// Releases `Capture::Starting` (and its `capture.lock`) if startup exits early or panics before
+/// `track_capture` attaches a child.
+struct StartingGuard {
+    armed: bool,
+}
+
+impl StartingGuard {
+    fn disarm(&mut self) {
+        self.armed = false;
+    }
+}
+
+impl Drop for StartingGuard {
+    fn drop(&mut self) {
+        if self.armed {
+            state().lock().unwrap().capturing.abort_starting();
+        }
+    }
+}
+
+fn capture_lock_path() -> PathBuf {
+    settings::file().with_file_name("capture.lock")
+}
+
+fn begin_capture_at(lock_path: Option<&Path>) -> Option<StartingGuard> {
+    // Release the state lock before constructing `StartingGuard` (and never construct a guard on
+    // failure, because its `Drop` locks `state()` again).
+    let acquired = state().lock().unwrap().capturing.begin(lock_path);
+    acquired.then(|| StartingGuard { armed: true })
+}
+
+fn begin_capture() -> Option<StartingGuard> {
+    let path = capture_lock_path();
+    begin_capture_at(Some(&path))
 }
 
 fn state() -> &'static Mutex<State> {
     static STATE: OnceLock<Mutex<State>> = OnceLock::new();
     STATE.get_or_init(|| {
         Mutex::new(State {
-            hotkeys: GlobalHotKeyManager::new().ok(),
+            hotkeys: None,
             hotkey: None,
             copy_hotkey: None,
             save_hotkey: None,
@@ -144,15 +329,15 @@ fn state() -> &'static Mutex<State> {
             tray: false,
             clipboard: arboard::Clipboard::new().ok(),
             held: None,
-            capturing: None,
+            capturing: CaptureSlot::default(),
             last: HashMap::new(),
         })
     })
 }
 
-/// Whether this process was started by the tray, which reads its reports.
+/// Whether this process was started by a tray or `--capture` coordinator that reads its reports.
 pub(crate) fn reports_to_tray() -> bool {
-    std::env::var_os("ENQUADRE_TRAY").is_some()
+    REPORT_WRITER.get().is_some()
 }
 
 pub(crate) fn report(message: Report) {
@@ -160,7 +345,10 @@ pub(crate) fn report(message: Report) {
 }
 
 fn send_report(message: Report) -> std::io::Result<()> {
-    message.write(&mut std::io::stdout().lock())
+    let Some(writer) = REPORT_WRITER.get() else {
+        return Err(std::io::Error::new(std::io::ErrorKind::NotConnected, "no report pipe"));
+    };
+    message.write(&mut *writer.lock().unwrap())
 }
 
 /// Registers `accelerator` as the capture shortcut, replacing the current one.
@@ -200,7 +388,7 @@ fn wait_delay(seconds: u8) {
     if crate::wayland::is_session() {
         return std::thread::sleep(std::time::Duration::from_secs(seconds.into()));
     }
-    match spawn(&["--countdown", &seconds.to_string()]) {
+    match spawn_plain(&["--countdown", &seconds.to_string()]) {
         Some(mut child) => {
             let _ = child.wait();
         }
@@ -212,13 +400,9 @@ fn wait_delay(seconds: u8) {
 
 /// All tray entry points reserve the same slot before counting down or taking the screenshot.
 fn start_capture(trigger: settings::Trigger, delay_override: Option<u8>) {
-    {
-        let mut state = state().lock().unwrap();
-        if state.capturing.is_some() {
-            return;
-        }
-        state.capturing = Some(Capture::Starting);
-    }
+    let Some(guard) = begin_capture() else {
+        return;
+    };
     std::thread::spawn(move || {
         #[cfg(target_os = "linux")]
         if crate::wayland::is_session() {
@@ -227,10 +411,8 @@ fn start_capture(trigger: settings::Trigger, delay_override: Option<u8>) {
                 settings::Trigger::Copy => &["--capture", "--copy"],
                 settings::Trigger::Save => &["--capture", "--save"],
             };
-            if let Some(child) = spawn_with_delay(args, delay_override) {
-                track_capture(child, None);
-            } else {
-                state().lock().unwrap().capturing = None;
+            if let Some((child, reports)) = spawn_with_delay(args, delay_override) {
+                track_capture(guard, child, reports, None);
             }
             return;
         }
@@ -246,21 +428,28 @@ fn start_capture(trigger: settings::Trigger, delay_override: Option<u8>) {
         };
         #[cfg(not(target_os = "macos"))]
         let position = cursor();
-        if let Some((child, monitor)) = capture(trigger, position) {
-            track_capture(child, Some(monitor));
-        } else {
-            state().lock().unwrap().capturing = None;
+        if let Some((child, reports, monitor)) = capture(trigger, position) {
+            track_capture(guard, child, reports, Some(monitor));
         }
     });
 }
 
-fn track_capture(child: Child, monitor: Option<String>) {
-    state().lock().unwrap().capturing = Some(Capture::Selecting(child.id()));
-    listen(child, monitor, false);
+fn track_capture(
+    mut guard: StartingGuard,
+    child: Child,
+    reports: PipeReader,
+    monitor: Option<String>,
+) -> std::thread::JoinHandle<()> {
+    {
+        let mut state = state().lock().unwrap();
+        state.capturing.attach(child.id());
+        guard.disarm();
+    }
+    listen(child, Some(reports), monitor, false)
 }
 
 /// Takes a screenshot of the monitor under the pointer and opens the capture screen on it.
-fn capture(trigger: settings::Trigger, (x, y): (i32, i32)) -> Option<(Child, String)> {
+fn capture(trigger: settings::Trigger, (x, y): (i32, i32)) -> Option<(Child, PipeReader, String)> {
     let Ok(monitor) = xcap::Monitor::from_point(x, y).or_else(|_| {
         xcap::Monitor::all().and_then(|all| all.into_iter().next().ok_or_else(|| xcap::XCapError::new("no monitor")))
     }) else {
@@ -277,7 +466,7 @@ fn capture(trigger: settings::Trigger, (x, y): (i32, i32)) -> Option<(Child, Str
     let (mx, my) = (monitor.x().unwrap_or(0), monitor.y().unwrap_or(0));
     crate::trace("capture-done");
     // Start GPUI while enumerating snap targets, after the desktop has been frozen.
-    let mut child = spawn(&["--select"])?;
+    let (mut child, reports) = spawn(&["--select"])?;
     let (mw, _) = (monitor.width().unwrap_or(image.width()), monitor.height().unwrap_or(image.height()));
     // Image pixels per monitor coordinate: the Retina factor on macOS (monitor sizes are in
     // points), 1 on Linux (sizes are pixels).
@@ -296,7 +485,7 @@ fn capture(trigger: settings::Trigger, (x, y): (i32, i32)) -> Option<(Child, Str
     if let Some(mut stdin) = child.stdin.take() {
         let _ = selection.write(&mut stdin);
     }
-    Some((child, name))
+    Some((child, reports, name))
 }
 
 /// Visible windows on `monitor`, front to back, in image pixels relative to it.
@@ -322,25 +511,41 @@ fn snap_targets(monitor: &xcap::Monitor, k: f32) -> Vec<Rect> {
     targets
 }
 
-/// Starts `Enquadre <args>` with stdin and stdout piped to this process.
-fn spawn(args: &[&str]) -> Option<Child> {
+/// Starts `Enquadre <args>` with stdin piped and a dedicated report pipe to this process.
+fn spawn(args: &[&str]) -> Option<(Child, PipeReader)> {
     spawn_with_delay(args, None)
 }
 
-fn spawn_with_delay(args: &[&str], delay: Option<u8>) -> Option<Child> {
+fn spawn_with_delay(args: &[&str], delay: Option<u8>) -> Option<(Child, PipeReader)> {
     let exe = std::env::current_exe().ok()?;
+    let (reader, writer) = std::io::pipe()
+        .map_err(|error| eprintln!("Could not open report pipe for {}: {error}", args.join(" ")))
+        .ok()?;
+    let report_fd = writer.as_raw_fd();
     let mut command = Command::new(exe);
-    command
-        .args(args)
-        .env("ENQUADRE_TRAY", "1")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped());
+    command.args(args).stdin(Stdio::piped());
+    unsafe { inherit_report_fd(&mut command, report_fd) };
     if let Some(delay) = delay {
         command.env("ENQUADRE_CAPTURE_DELAY", delay.to_string());
     } else {
         command.env_remove("ENQUADRE_CAPTURE_DELAY");
     }
-    command
+    let child = command
+        .spawn()
+        .map_err(|error| eprintln!("Could not start {}: {error}", args.join(" ")))
+        .ok()?;
+    // Closing the parent's copy of the write end lets `reader` hit EOF once children exit.
+    drop(writer);
+    Some((child, reader))
+}
+
+/// Starts `Enquadre <args>` without a report pipe (countdown, settings, welcome).
+fn spawn_plain(args: &[&str]) -> Option<Child> {
+    let exe = std::env::current_exe().ok()?;
+    Command::new(exe)
+        .args(args)
+        .env_remove(REPORT_FD_ENV)
+        .env_remove("ENQUADRE_CAPTURE_DELAY")
         .spawn()
         .map_err(|error| eprintln!("Could not start {}: {error}", args.join(" ")))
         .ok()
@@ -348,12 +553,16 @@ fn spawn_with_delay(args: &[&str], delay: Option<u8>) -> Option<Child> {
 
 /// Reads a child's reports until it exits: copies go to the clipboard and regions are remembered
 /// for `monitor`. When the child `edits_shortcuts`, its exit registers the saved shortcuts.
-fn listen(mut child: Child, monitor: Option<String>, edits_shortcuts: bool) -> std::thread::JoinHandle<()> {
+fn listen(
+    mut child: Child,
+    reports: Option<PipeReader>,
+    monitor: Option<String>,
+    edits_shortcuts: bool,
+) -> std::thread::JoinHandle<()> {
     let id = child.id();
-    let stdout = child.stdout.take();
     std::thread::spawn(move || {
-        if let Some(mut stdout) = stdout {
-            while let Some(message) = Report::read(&mut stdout) {
+        if let Some(mut reports) = reports {
+            while let Some(message) = Report::read(&mut reports) {
                 match message {
                     Report::SelectionFinished => release_capture(id),
                     Report::Copy(image) => on_copy(Clip::Image(image), false),
@@ -383,16 +592,15 @@ fn listen(mut child: Child, monitor: Option<String>, edits_shortcuts: bool) -> s
 }
 
 fn release_capture(id: u32) {
-    let mut state = state().lock().unwrap();
-    if state.capturing == Some(Capture::Selecting(id)) {
-        state.capturing = None;
-    }
+    state().lock().unwrap().capturing.finish_selection(id);
 }
 
 /// The capture window is gone, but this process may still have clipboard or save reports.
 pub(crate) fn selection_finished() {
     if reports_to_tray() {
         report(Report::SelectionFinished);
+    } else {
+        state().lock().unwrap().capturing.finish_standalone();
     }
 }
 
@@ -633,11 +841,16 @@ pub(crate) fn hand_to(arg: &str, image: RgbaImage, anchor: (i32, i32)) {
     };
     let mut command = Command::new(exe);
     command.arg(arg).stdin(Stdio::piped());
-    // Under the tray, the child's copies go through it like ours would.
-    if !reports_to_tray() {
-        command.env_remove("ENQUADRE_TRAY");
-    }
-    if let Ok(mut child) = command.spawn() {
+    // Under the tray, forward the dedicated report pipe so the child's copies go through it.
+    let spawned = if let Some(writer) = REPORT_WRITER.get() {
+        let guard = writer.lock().unwrap();
+        unsafe { inherit_report_fd(&mut command, guard.as_raw_fd()) };
+        command.spawn()
+    } else {
+        command.env_remove(REPORT_FD_ENV);
+        command.spawn()
+    };
+    if let Ok(mut child) = spawned {
         let handoff = Handoff { image, name: crate::protocol::CAPTURE.to_owned(), anchor, previous: 0 };
         if let Some(mut stdin) = child.stdin.take() {
             let _ = handoff.write(&mut stdin);
@@ -657,25 +870,25 @@ fn edit_clipboard() {
     let Some(image) = image else {
         return;
     };
-    if let Some(mut child) = spawn(&["--editor"]) {
+    if let Some((mut child, reports)) = spawn(&["--editor"]) {
         let handoff = Handoff { image, name: crate::protocol::CLIPBOARD.to_owned(), anchor: cursor(), previous: 0 };
         if child.stdin.take().is_some_and(|mut stdin| handoff.write(&mut stdin).is_ok()) {
-            listen(child, None, false);
+            listen(child, Some(reports), None, false);
         }
     }
 }
 
 fn open_image() {
-    if let Some(child) = spawn(&["--open"]) {
-        listen(child, None, false);
+    if let Some((child, reports)) = spawn(&["--open"]) {
+        listen(child, Some(reports), None, false);
     }
 }
 
 fn open_shortcut_editor(arg: &str) {
     suspend_shortcuts();
-    match spawn(&[arg]) {
+    match spawn_plain(&[arg]) {
         Some(child) => {
-            listen(child, None, true);
+            listen(child, None, None, true);
         }
         None => shortcut_editor_closed(),
     }
@@ -922,7 +1135,11 @@ fn single_instance() -> Option<std::fs::File> {
 
 fn start_tray() -> Option<std::fs::File> {
     let lock = single_instance()?;
-    state().lock().unwrap().tray = true;
+    {
+        let mut state = state().lock().unwrap();
+        state.tray = true;
+        state.hotkeys = GlobalHotKeyManager::new().ok();
+    }
     let saved = settings::load().hotkey.unwrap_or_else(|| DEFAULT_HOTKEY.to_owned());
     // Wayland has no global shortcuts, so there nothing can be taken.
     let global = state().lock().unwrap().hotkeys.is_some();
@@ -1250,6 +1467,134 @@ mod platform {
         let reply = conn.query_pointer(root).ok()?.reply().ok()?;
         Some((reply.root_x.into(), reply.root_y.into()))
     }
+
+    /// Places the X11 capture window fullscreen and above open windows (including editors) using
+    /// idempotent `_NET_WM_STATE_ADD` requests instead of GPUI's `toggle_fullscreen`, then
+    /// activates it via `_NET_ACTIVE_WINDOW`. Window managers process `MapRequest` asynchronously,
+    /// so we briefly retry the idempotent add while the capture window stays open and un-fullscreen.
+    pub fn cover_screen(window: &mut gpui::Window, cx: &gpui::App) {
+        if !cover_screen_x11(true) && !window.is_fullscreen() {
+            window.toggle_fullscreen();
+        }
+        window.activate_window();
+        window
+            .spawn(cx, async move |cx| {
+                for delay_ms in [25u64, 75, 180] {
+                    cx.background_executor()
+                        .timer(std::time::Duration::from_millis(delay_ms))
+                        .await;
+                    let Ok(fullscreen) = cx.update(|window, _| {
+                        let already = window.is_fullscreen();
+                        // Re-assert post-map once even if already fullscreen so _NET_WM_STATE_ABOVE
+                        // and focus stick after the WM finishes managing the window.
+                        if !already || delay_ms == 25 {
+                            cover_screen_x11(false);
+                            window.activate_window();
+                        }
+                        already
+                    }) else {
+                        break;
+                    };
+                    if fullscreen && delay_ms > 25 {
+                        break;
+                    }
+                }
+            })
+            .detach();
+    }
+
+    fn cover_screen_x11(set_initial_property: bool) -> bool {
+        use x11rb::connection::Connection;
+        use x11rb::protocol::xproto::{
+            Atom, AtomEnum, ClientMessageEvent, ConfigureWindowAux, ConnectionExt, EventMask,
+            PropMode, StackMode,
+        };
+        use x11rb::wrapper::ConnectionExt as _;
+
+        let Ok((conn, screen)) = x11rb::connect(None) else {
+            return false;
+        };
+        let Some(root) = conn.setup().roots.get(screen).map(|s| s.root) else {
+            return false;
+        };
+        let atom = |name: &[u8]| -> Option<Atom> {
+            Some(conn.intern_atom(false, name).ok()?.reply().ok()?.atom)
+        };
+        let (Some(wm_pid), Some(wm_state), Some(fullscreen), Some(above)) = (
+            atom(b"_NET_WM_PID"),
+            atom(b"_NET_WM_STATE"),
+            atom(b"_NET_WM_STATE_FULLSCREEN"),
+            atom(b"_NET_WM_STATE_ABOVE"),
+        ) else {
+            return false;
+        };
+        let Some(win) = find_own_capture_window(&conn, root, wm_pid) else {
+            return false;
+        };
+        if set_initial_property {
+            // If the WM hasn't handled MapRequest yet, EWMH reads _NET_WM_STATE from the property.
+            let _ = conn.change_property32(
+                PropMode::REPLACE,
+                win,
+                wm_state,
+                AtomEnum::ATOM,
+                &[fullscreen, above],
+            );
+        }
+        // If the WM already mapped the window, idempotent _NET_WM_STATE_ADD (= 1) applies both.
+        for state_atom in [fullscreen, above] {
+            let event = ClientMessageEvent::new(32, win, wm_state, [1, state_atom, 0, 1, 0]);
+            let _ = conn.send_event(
+                false,
+                root,
+                EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
+                event,
+            );
+        }
+        let _ = conn.configure_window(win, &ConfigureWindowAux::new().stack_mode(StackMode::ABOVE));
+        let _ = conn.flush();
+        true
+    }
+
+    /// Locates this process's mapped capture window on X11; GPUI 0.2.2's `X11Window::window_handle`
+    /// is `unimplemented!()`, so we match `_NET_WM_PID` and `WM_NAME`.
+    fn find_own_capture_window<C: x11rb::connection::Connection>(
+        conn: &C,
+        root: x11rb::protocol::xproto::Window,
+        wm_pid: x11rb::protocol::xproto::Atom,
+    ) -> Option<x11rb::protocol::xproto::Window> {
+        use x11rb::protocol::xproto::{AtomEnum, ConnectionExt};
+
+        let pid = std::process::id();
+        let mut queue = std::collections::VecDeque::from([(root, 0u8)]);
+        while let Some((parent, depth)) = queue.pop_front() {
+            let Ok(tree) = conn.query_tree(parent).ok().and_then(|c| c.reply().ok()).ok_or(()) else {
+                continue;
+            };
+            for &child in tree.children.iter().rev() {
+                let matches_pid = conn
+                    .get_property(false, child, wm_pid, AtomEnum::CARDINAL, 0, 1)
+                    .ok()
+                    .and_then(|c| c.reply().ok())
+                    .and_then(|r| r.value32()?.next())
+                    == Some(pid);
+                if matches_pid {
+                    let name = conn
+                        .get_property(false, child, AtomEnum::WM_NAME, AtomEnum::STRING, 0, 64)
+                        .ok()
+                        .and_then(|c| c.reply().ok())
+                        .map(|r| r.value);
+                    if name.as_deref() == Some(b"Enquadre capture") {
+                        return Some(child);
+                    }
+                }
+                if depth < 2 {
+                    queue.push_back((child, depth + 1));
+                }
+            }
+        }
+        None
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -1257,7 +1602,7 @@ mod platform {
     /// Not drawn on macOS yet: the system screenshot API used here leaves the pointer out.
     pub fn draw_cursor(_: &mut image::RgbaImage, _: (i32, i32)) {}
 
-    use objc2_app_kit::{NSEvent, NSScreen};
+    use objc2_app_kit::{NSApplication, NSEvent, NSScreen};
     use objc2::MainThreadMarker;
 
     /// The pointer in points with a top-left origin, matching `xcap`'s monitor coordinates
@@ -1269,30 +1614,56 @@ mod platform {
         Some((location.x as i32, (height - location.y) as i32))
     }
 
-    /// Makes a GPUI window a borderless panel over the menu bar and Dock covering its screen,
-    /// which GPUI's window options can't express.
-    pub fn cover_screen(window: &gpui::Window) {
+    fn native_window(window: &gpui::Window) -> Option<*mut objc2::runtime::AnyObject> {
         use objc2::{msg_send, runtime::AnyObject};
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};
         // GPUI's own `window_handle` method shadows the raw-window-handle trait's.
         let Ok(RawWindowHandle::AppKit(handle)) = HasWindowHandle::window_handle(window).map(|h| h.as_raw()) else {
+            return None;
+        };
+        let view = handle.ns_view.as_ptr() as *mut AnyObject;
+        let ns_window: *mut AnyObject = unsafe { msg_send![view, window] };
+        (!ns_window.is_null()).then_some(ns_window)
+    }
+
+    /// Makes a GPUI window a borderless panel over the menu bar, Dock and open editor windows,
+    /// which GPUI's window options can't express.
+    pub fn cover_screen(window: &gpui::Window, _: &gpui::App) {
+        use objc2::{msg_send, runtime::AnyObject};
+        let Some(ns_window) = native_window(window) else {
             return;
         };
         unsafe {
-            let view = handle.ns_view.as_ptr() as *mut AnyObject;
-            let ns_window: *mut AnyObject = msg_send![view, window];
-            if ns_window.is_null() {
-                return;
-            }
             let _: () = msg_send![ns_window, setStyleMask: 0usize];
-            // NSScreenSaverWindowLevel: above the menu bar and the Dock.
+            // NSScreenSaverWindowLevel: above the menu bar, the Dock, and open editor windows.
             let _: () = msg_send![ns_window, setLevel: 1000isize];
+            // CanJoinAllSpaces (1 << 0) | FullScreenAuxiliary (1 << 8): stay on the active Space
+            // even when another app or editor is fullscreen.
+            let behavior: usize = (1 << 0) | (1 << 8);
+            let _: () = msg_send![ns_window, setCollectionBehavior: behavior];
             let screen: *mut AnyObject = msg_send![ns_window, screen];
             if !screen.is_null() {
                 let frame: objc2_foundation::NSRect = msg_send![screen, frame];
                 let _: () = msg_send![ns_window, setFrame: frame, display: true];
             }
+            if let Some(mtm) = MainThreadMarker::new() {
+                #[allow(deprecated)]
+                NSApplication::sharedApplication(mtm).activateIgnoringOtherApps(true);
+            }
+            let _: () = msg_send![ns_window, orderFrontRegardless];
             let _: () = msg_send![ns_window, makeKeyAndOrderFront: std::ptr::null::<AnyObject>()];
+        }
+    }
+
+    /// Orders the level-1000 capture window off screen immediately; GPUI's `MacWindow::drop`
+    /// closes the `NSWindow` asynchronously, which can leave it on screen past `selection_finished`.
+    pub fn dismiss_window(window: &gpui::Window) {
+        use objc2::{msg_send, runtime::AnyObject};
+        let Some(ns_window) = native_window(window) else {
+            return;
+        };
+        unsafe {
+            let _: () = msg_send![ns_window, orderOut: std::ptr::null::<AnyObject>()];
         }
     }
 }
@@ -1409,7 +1780,11 @@ fn open_editor_window(image: RgbaImage, name: String, anchor: (i32, i32), cx: &m
     let mut options = editor_ui::window_options(bounds);
     options.display_id = display.map(|d| d.id());
     let hooks = hooks();
-    let _ = cx.open_window(options, |window, cx| cx.new(|cx| editor_ui::EditorView::new(image, name.into(), hooks, window, cx)));
+    let _ = cx.open_window(options, |window, cx| {
+        #[cfg(target_os = "linux")]
+        window.activate_window();
+        cx.new(|cx| editor_ui::EditorView::new(image, name.into(), hooks, window, cx))
+    });
     cx.activate(true);
 }
 
@@ -1527,6 +1902,8 @@ fn run_select() {
             {
                 report(Report::Region(r));
             }
+            #[cfg(target_os = "macos")]
+            platform::dismiss_window(window);
             window.remove_window();
             if let Outcome::Edit(image, r) = outcome {
                 // Keep a window open so the GPUI app doesn't quit with the selector.
@@ -1551,11 +1928,9 @@ fn run_select() {
             }
         });
         let options = WindowOptions {
-            window_bounds: Some(if cfg!(target_os = "macos") {
-                WindowBounds::Windowed(bounds)
-            } else {
-                WindowBounds::Fullscreen(bounds)
-            }),
+            // Request Windowed on both macOS and X11; `platform::cover_screen` applies the
+            // native fullscreen/overlay state once mapped so X11 doesn't send a double toggle.
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
             titlebar: Some(gpui::TitlebarOptions {
                 title: Some("Enquadre capture".into()),
                 ..Default::default()
@@ -1570,13 +1945,7 @@ fn run_select() {
             ..Default::default()
         };
         let opened = cx.open_window(options, |window, cx| {
-            #[cfg(target_os = "macos")]
-            platform::cover_screen(window);
-            // Some window managers ignore fullscreen requested at creation; ask again once open.
-            #[cfg(target_os = "linux")]
-            if !window.is_fullscreen() {
-                window.toggle_fullscreen();
-            }
+            platform::cover_screen(window, cx);
             crate::trace("window-shown");
             if crate::tracing() {
                 // GPUI runs frame callbacks before presenting. The following refresh is an
@@ -1596,7 +1965,151 @@ fn run_select() {
     });
 }
 
-#[allow(dead_code)]
-fn flush() {
-    let _ = std::io::stdout().flush();
+#[cfg(test)]
+mod capture_tests {
+    use super::*;
+
+    fn temp_lock_path(name: &str) -> PathBuf {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        std::env::temp_dir().join(format!("enquadre-{name}-{}-{nonce}.lock", std::process::id()))
+    }
+
+    #[test]
+    fn capture_slot_blocks_overlap_and_releases_when_editor_opens() {
+        let lock = temp_lock_path("slot");
+        let mut first = CaptureSlot::default();
+        let mut second = CaptureSlot::default();
+
+        assert!(first.begin(Some(&lock)));
+        assert!(!first.begin(Some(&lock)));
+        assert!(!second.begin(Some(&lock)));
+
+        first.attach(101);
+        assert!(!first.begin(Some(&lock)));
+        assert!(!second.begin(Some(&lock)));
+
+        // Capture screen closes to open editor #1: slot and cross-process lock release immediately.
+        assert!(first.finish_selection(101));
+        assert!(second.begin(Some(&lock)));
+        second.attach(202);
+
+        // Editor #1 closing later must not release capture #2.
+        assert!(!second.finish_selection(101));
+        assert!(!first.begin(Some(&lock)));
+
+        assert!(second.finish_selection(202));
+        assert!(first.begin(Some(&lock)));
+        first.abort_starting();
+        let _ = std::fs::remove_file(&lock);
+    }
+
+    #[test]
+    fn capture_slot_abort_starting_only_clears_starting_phase() {
+        let lock = temp_lock_path("abort");
+        let mut slot = CaptureSlot::default();
+        let mut peer = CaptureSlot::default();
+
+        assert!(slot.begin(Some(&lock)));
+        slot.abort_starting();
+        assert!(peer.begin(Some(&lock)));
+        peer.abort_starting();
+
+        assert!(slot.begin(Some(&lock)));
+        slot.attach(303);
+        slot.abort_starting();
+        assert!(!peer.begin(Some(&lock)));
+        assert!(slot.finish_selection(303));
+        let _ = std::fs::remove_file(&lock);
+    }
+
+    #[test]
+    fn standalone_selection_finish_releases_capture_lock_for_next_capture() {
+        let lock = temp_lock_path("standalone");
+        let mut capture_one = CaptureSlot::default();
+        let mut capture_two = CaptureSlot::default();
+
+        assert!(capture_one.begin(Some(&lock)));
+        assert!(!capture_two.begin(Some(&lock)));
+
+        assert!(capture_one.finish_standalone());
+        assert!(capture_two.begin(Some(&lock)));
+        assert!(capture_two.finish_standalone());
+        let _ = std::fs::remove_file(&lock);
+    }
+
+    #[test]
+    fn dedicated_report_pipe_ignores_child_stdout_output() {
+        if std::env::var_os("ENQUADRE_TEST_REPORT_CHILD").is_some() {
+            println!("unknown appearance: HighContrast");
+            init_report_writer();
+            assert!(reports_to_tray());
+            report(Report::SelectionFinished);
+            report(Report::Text("ok".into()));
+            return;
+        }
+        let (mut reader, writer) = std::io::pipe().unwrap();
+        let report_fd = writer.as_raw_fd();
+        let mut command = Command::new(std::env::current_exe().unwrap());
+        command
+            .args([
+                "--exact",
+                "unix::capture_tests::dedicated_report_pipe_ignores_child_stdout_output",
+                "--nocapture",
+            ])
+            .env("ENQUADRE_TEST_REPORT_CHILD", "1")
+            .stdout(Stdio::piped());
+        unsafe { inherit_report_fd(&mut command, report_fd) };
+        let child = command.spawn().unwrap();
+        drop(writer);
+
+        assert!(matches!(Report::read(&mut reader), Some(Report::SelectionFinished)));
+        assert!(matches!(Report::read(&mut reader), Some(Report::Text(ref t)) if t == "ok"));
+        assert!(Report::read(&mut reader).is_none());
+        let output = child.wait_with_output().unwrap();
+        assert!(output.status.success());
+        assert!(String::from_utf8_lossy(&output.stdout).contains("unknown appearance: HighContrast"));
+    }
+
+    #[test]
+    fn cloexec_report_fd_is_not_inherited_by_helper_subprocesses() {
+        if let Some(raw) = std::env::var_os("ENQUADRE_TEST_CLOEXEC_FD") {
+            let fd: RawFd = raw.to_string_lossy().parse().unwrap();
+            assert_eq!(unsafe { fcntl(fd, F_GETFD) }, -1);
+            return;
+        }
+        let (mut reader, writer) = std::io::pipe().unwrap();
+        let report_fd = writer.as_raw_fd();
+        set_cloexec(report_fd).unwrap();
+
+        let mut helper = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "unix::capture_tests::cloexec_report_fd_is_not_inherited_by_helper_subprocesses",
+            ])
+            .env("ENQUADRE_TEST_CLOEXEC_FD", report_fd.to_string())
+            .spawn()
+            .unwrap();
+        drop(writer);
+
+        // Because FD_CLOEXEC closed the write end in the helper, the reader sees clean EOF immediately.
+        assert!(Report::read(&mut reader).is_none());
+        assert!(helper.wait().unwrap().success());
+    }
+
+    #[test]
+    fn begin_capture_rejects_second_press_without_deadlocking() {
+        let lock = temp_lock_path("reenter");
+        let first = begin_capture_at(Some(&lock));
+        assert!(first.is_some());
+        // Regression test: dropping a rejected guard must never re-enter the state mutex.
+        assert!(begin_capture_at(Some(&lock)).is_none());
+        drop(first);
+        let second = begin_capture_at(Some(&lock));
+        assert!(second.is_some());
+        drop(second);
+        let _ = std::fs::remove_file(&lock);
+    }
 }

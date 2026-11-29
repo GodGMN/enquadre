@@ -152,14 +152,15 @@ fn show(hwnd: HWND, previous: HWND) {
         app.previous = previous;
     });
     unsafe {
+        // Re-assert topmost Z-order so the capture screen covers any open editor window.
         SetWindowPos(
             hwnd,
-            null_mut(),
+            HWND_TOPMOST,
             0,
             0,
             0,
             0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_SHOWWINDOW,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW,
         );
         activate(hwnd);
     }
@@ -176,6 +177,7 @@ unsafe fn activate(hwnd: HWND) {
                 && owner == current
                 && windows_sys::Win32::System::Threading::AttachThreadInput(current, foreground, 1)
                     != 0;
+            BringWindowToTop(hwnd);
             SetForegroundWindow(hwnd);
             if attached {
                 windows_sys::Win32::System::Threading::AttachThreadInput(current, foreground, 0);
@@ -561,6 +563,17 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
                 }
                 WM_CLOSE => {
                     close(hwnd, true);
+                    return 0;
+                }
+                WM_DESTROY if kind == OVERLAY => {
+                    APP.with(|app| {
+                        let mut app = app.borrow_mut();
+                        if app.window == hwnd {
+                            app.window = null_mut();
+                            app.overlay = None;
+                            app.editor = None;
+                        }
+                    });
                     return 0;
                 }
                 _ => {}

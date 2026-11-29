@@ -1,5 +1,5 @@
 //! Messages between the tray process and the GPUI processes it starts, over their stdin and
-//! stdout. All integers are little-endian; images are raw RGBA.
+//! a dedicated report pipe. All integers are little-endian; images are raw RGBA.
 //!
 //! - `Handoff` (tray to editor, every platform): an image for `Enquadre --editor`.
 //! - `Selection` (tray to capture screen, macOS and Linux): a monitor's screenshot for
