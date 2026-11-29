@@ -341,6 +341,9 @@ pub fn open(shot: Shot, on_done: DoneHandler) {
     }
     // Show the snapped window and magnifier under the pointer before it first moves.
     open.sel.pointer_move(at, None);
+    // The first frozen frame already has the correct exposure inside the snapped window.
+    let live = open.sel.live().map(|rect| open.frame_px(rect));
+    open.surface.dim_around(live, frame.size);
     let (panel, view) = (open.surface.panel.clone(), open.surface.view.clone());
     OPEN.set(Some(open));
 
@@ -480,7 +483,23 @@ impl Surface {
 /// thread, so the first capture doesn't pay for the window, loading fonts and blurring the
 /// bar's shadow (tens of milliseconds at Retina scale).
 pub fn prewarm(mtm: MainThreadMarker) {
-    SPARE.set(Some(Surface::new(mtm)));
+    let surface = Surface::new(mtm);
+    if let Some(screen) = NSScreen::mainScreen(mtm) {
+        surface.prepare(&screen);
+        CATransaction::flush();
+    }
+    // Initialize Core Graphics capture with only the tray's own blank window.
+    let window = surface.panel.windowNumber() as u32;
+    std::thread::spawn(move || {
+        #[allow(deprecated)]
+        let _ = objc2_core_graphics::CGWindowListCreateImage(
+            CGRect::new(CGPoint::ZERO, CGSize::new(1., 1.)),
+            CGWindowListOption::OptionIncludingWindow,
+            window,
+            CGWindowImageOption::Default,
+        );
+    });
+    SPARE.set(Some(surface));
     let scale = NSScreen::mainScreen(mtm).map_or(2., |s| s.backingScaleFactor()) as f32;
     std::thread::spawn(move || {
         chrome::badge(scale, "0 × 0");

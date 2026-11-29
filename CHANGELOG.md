@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 0.1.5
+
+- On macOS, the first capture after launch opens faster: the tray prepares the capture screen at startup, and the first frame already shows the selection at its final brightness. On an M5 Mac the frozen screenshot appears 65 to 75 ms after the shortcut, down from about 103 ms.
+
 ### 0.1.4
 
 - Press Ctrl+C, or Cmd+C on macOS, on the capture screen to copy the selection, even when Save or Edit has focus.
