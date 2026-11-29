@@ -114,13 +114,37 @@ pub(super) fn dark_menus() {
     }
 }
 
+/// Upper bound on how long a saved-file balloon is treated as active if Explorer never delivers
+/// `NIN_BALLOONTIMEOUT` (for example under Focus Assist).
+const BALLOON_ACTIVE_WINDOW: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// Process-owned queue for update-check results; `UPDATE_CHECKED` only wakes the tray window so
+/// external processes posting `WM_APP` messages can never pass arbitrary pointers to the tray.
+static UPDATE_RESULTS: std::sync::Mutex<
+    std::collections::VecDeque<(bool, Result<crate::update::CheckResult, String>)>,
+> = std::sync::Mutex::new(std::collections::VecDeque::new());
+
+fn file_balloon_active() -> bool {
+    APP.with(|app| {
+        let app = app.borrow();
+        matches!(app.notified, Some(NotificationTarget::File(_)))
+            && app.balloon_shown_at.is_some_and(|shown| shown.elapsed() < BALLOON_ACTIVE_WINDOW)
+    })
+}
+
 /// A short, silent notification from the tray icon, skipped when tray notifications are off.
 /// Realtime: Windows drops it rather than queueing it in the notification center when it can't
 /// show it right away.
 pub(super) fn notify(message: &str) {
-    APP.with(|app| app.borrow_mut().notified = None);
-    if settings::load().notifications {
-        show_notification(message);
+    if !settings::load().notifications {
+        return;
+    }
+    if show_notification(message) {
+        APP.with(|app| {
+            let mut app = app.borrow_mut();
+            app.notified = None;
+            app.balloon_shown_at = Some(std::time::Instant::now());
+        });
     }
 }
 
@@ -128,24 +152,53 @@ pub(super) fn notify(message: &str) {
 /// when tray notifications are off.
 pub(super) fn notify_saved(message: &str, path: &std::path::Path) {
     if !settings::load().notifications {
-        APP.with(|app| app.borrow_mut().notified = None);
         return;
     }
-    APP.with(|app| app.borrow_mut().notified = Some(NotificationTarget::File(path.to_owned())));
-    show_notification(message);
+    if show_notification(message) {
+        APP.with(|app| {
+            let mut app = app.borrow_mut();
+            app.notified = Some(NotificationTarget::File(path.to_owned()));
+            app.balloon_shown_at = Some(std::time::Instant::now());
+        });
+    }
 }
 
 /// A tray notification for an error or shortcut conflict; always shown even when tray
 /// notifications are off, so failures are never lost silently.
 pub(super) fn notify_error(message: &str) {
-    APP.with(|app| app.borrow_mut().notified = None);
-    show_notification(message);
+    if show_notification(message) {
+        APP.with(|app| {
+            let mut app = app.borrow_mut();
+            app.notified = None;
+            app.balloon_shown_at = Some(std::time::Instant::now());
+        });
+    }
 }
 
-/// A notification about an available update; clicking it opens the release page.
+/// A notification about an available update; clicking it opens the release page. If a saved-file
+/// balloon is currently displayed, defers showing the update balloon until that balloon finishes
+/// so clicking the visible saved-file balloon never opens the release page by mistake.
 pub(super) fn notify_update(message: &str, url: &str) {
-    APP.with(|app| app.borrow_mut().notified = Some(NotificationTarget::Url(url.to_owned())));
-    show_notification(message);
+    if file_balloon_active() {
+        APP.with(|app| {
+            app.borrow_mut().pending_update_balloon = Some((message.to_owned(), url.to_owned()));
+        });
+        return;
+    }
+    if show_notification(message) {
+        APP.with(|app| {
+            let mut app = app.borrow_mut();
+            app.notified = Some(NotificationTarget::Url(url.to_owned()));
+            app.balloon_shown_at = Some(std::time::Instant::now());
+        });
+    }
+}
+
+pub(super) fn flush_pending_update_balloon() {
+    let pending = APP.with(|app| app.borrow_mut().pending_update_balloon.take());
+    if let Some((message, url)) = pending {
+        notify_update(&message, &url);
+    }
 }
 
 pub(super) fn post_update_result(
@@ -153,13 +206,28 @@ pub(super) fn post_update_result(
     manual: bool,
     outcome: Result<crate::update::CheckResult, String>,
 ) {
-    let payload = Box::into_raw(Box::new(outcome));
-    if unsafe { PostMessageW(tray, UPDATE_CHECKED, usize::from(manual), payload as isize) } == 0 {
-        drop(unsafe { Box::from_raw(payload) });
+    if tray.is_null() {
+        return;
+    }
+    if let Ok(mut queue) = UPDATE_RESULTS.lock() {
+        queue.push_back((manual, outcome));
+        if unsafe { PostMessageW(tray, UPDATE_CHECKED, 0, 0) } == 0 {
+            queue.pop_back();
+        }
     }
 }
 
-pub(super) fn handle_update_result(
+pub(super) fn drain_update_results() {
+    loop {
+        let next = UPDATE_RESULTS.lock().ok().and_then(|mut queue| queue.pop_front());
+        let Some((manual, outcome)) = next else {
+            break;
+        };
+        handle_update_result(manual, outcome);
+    }
+}
+
+fn handle_update_result(
     manual: bool,
     outcome: Result<crate::update::CheckResult, String>,
 ) {
@@ -175,8 +243,13 @@ pub(super) fn handle_update_result(
             );
         }
         Ok(crate::update::CheckResult::UpToDate) if manual => {
-            APP.with(|app| app.borrow_mut().notified = None);
-            show_notification(&format!("Enquadre {} is up to date.", env!("CARGO_PKG_VERSION")));
+            if show_notification(&format!("Enquadre {} is up to date.", env!("CARGO_PKG_VERSION"))) {
+                APP.with(|app| {
+                    let mut app = app.borrow_mut();
+                    app.notified = None;
+                    app.balloon_shown_at = Some(std::time::Instant::now());
+                });
+            }
         }
         Err(error) if manual => {
             notify_error(&format!("Could not check for updates: {error}"));
@@ -185,7 +258,7 @@ pub(super) fn handle_update_result(
     }
 }
 
-fn show_notification(message: &str) {
+fn show_notification(message: &str) -> bool {
     let mut icon = NOTIFYICONDATAW {
         cbSize: size_of::<NOTIFYICONDATAW>() as u32,
         hWnd: APP.with(|app| app.borrow().tray),
@@ -199,7 +272,7 @@ fn show_notification(message: &str) {
     icon.szInfo[..len].copy_from_slice(&text[..len]);
     let title = text16("Enquadre");
     icon.szInfoTitle[..title.len()].copy_from_slice(&title);
-    unsafe { Shell_NotifyIconW(NIM_MODIFY, &icon) };
+    unsafe { Shell_NotifyIconW(NIM_MODIFY, &icon) != 0 }
 }
 
 pub(super) fn tray_menu(hwnd: HWND) {

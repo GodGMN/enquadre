@@ -141,8 +141,10 @@ pub enum InstallMethod {
     Direct,
     /// Linux AppImage (`APPIMAGE` environment variable set).
     AppImage,
-    /// Homebrew Cask or Formula.
-    Homebrew,
+    /// Homebrew Cask (`/Applications/Enquadre.app` managed by `brew install --cask`).
+    HomebrewCask,
+    /// Homebrew Formula (macOS Cellar or Linuxbrew).
+    HomebrewFormula,
     /// Windows Scoop package.
     Scoop,
     /// Linux Flatpak sandbox (`FLATPAK_ID` or `/.flatpak-info`).
@@ -162,7 +164,7 @@ impl InstallMethod {
     /// Display name of the package manager for managed installs.
     pub fn manager_name(self) -> Option<&'static str> {
         match self {
-            Self::Homebrew => Some("Homebrew"),
+            Self::HomebrewCask | Self::HomebrewFormula => Some("Homebrew"),
             Self::Scoop => Some("Scoop"),
             Self::Flatpak => Some("Flatpak"),
             Self::Snap => Some("Snap"),
@@ -174,7 +176,8 @@ impl InstallMethod {
     /// Upgrade command shown in Settings for package managers with a single known command.
     pub fn upgrade_command(self) -> Option<&'static str> {
         match self {
-            Self::Homebrew => Some("brew upgrade --cask enquadre"),
+            Self::HomebrewCask => Some("brew upgrade --cask enquadre"),
+            Self::HomebrewFormula => Some("brew upgrade enquadre"),
             Self::Scoop => Some("scoop update enquadre"),
             Self::Flatpak => Some("flatpak update dev.micr.enquadre"),
             Self::Snap => Some("snap refresh enquadre"),
@@ -212,7 +215,8 @@ pub struct InstallContext {
     pub scoop: Option<String>,
     pub scoop_global: Option<String>,
     pub home: Option<PathBuf>,
-    /// True when a Homebrew `Caskroom/enquadre` directory exists on disk.
+    /// True when a Homebrew `Caskroom/enquadre/<current_version>` directory exists for the
+    /// running version with `Enquadre.app` moved out into Applications.
     pub homebrew_cask_present: bool,
 }
 
@@ -220,7 +224,9 @@ pub struct InstallContext {
 pub fn install_method() -> InstallMethod {
     static METHOD: OnceLock<InstallMethod> = OnceLock::new();
     *METHOD.get_or_init(|| {
-        let exe = std::env::current_exe().unwrap_or_default();
+        let exe = std::env::current_exe()
+            .map(|p| std::fs::canonicalize(&p).unwrap_or(p))
+            .unwrap_or_default();
         let home = std::env::var_os("HOME").map(PathBuf::from);
         let homebrew_cask_present = if cfg!(target_os = "macos") {
             let mut roots = Vec::with_capacity(3);
@@ -229,7 +235,7 @@ pub fn install_method() -> InstallMethod {
             }
             roots.push(PathBuf::from("/opt/homebrew"));
             roots.push(PathBuf::from("/usr/local"));
-            has_homebrew_cask(&roots)
+            has_homebrew_cask_version(&roots, env!("CARGO_PKG_VERSION"))
         } else {
             false
         };
@@ -251,13 +257,25 @@ fn env_non_empty(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|v| !v.is_empty())
 }
 
-/// Checks whether any Homebrew prefix contains a `Caskroom/enquadre` directory.
-pub fn has_homebrew_cask(roots: &[PathBuf]) -> bool {
-    roots.iter().any(|root| root.join("Caskroom").join("enquadre").is_dir())
+/// Checks whether any Homebrew prefix holds a `Caskroom/enquadre/<version>` entry whose
+/// `Enquadre.app` bundle was moved out into Applications (not a stale different-version dir or an
+/// unmoved archive).
+pub fn has_homebrew_cask_version(roots: &[PathBuf], version: &str) -> bool {
+    roots.iter().any(|root| {
+        let version_dir = root.join("Caskroom").join("enquadre").join(version);
+        version_dir.is_dir() && !version_dir.join("Enquadre.app").exists()
+    })
 }
 
 fn normalize_path(path: &Path) -> String {
-    path.to_string_lossy().replace('\\', "/")
+    let norm = path.to_string_lossy().replace('\\', "/");
+    if let Some(stripped) = norm.strip_prefix("//?/UNC/").or_else(|| norm.strip_prefix("//?/unc/")) {
+        format!("//{stripped}")
+    } else if let Some(stripped) = norm.strip_prefix("//?/") {
+        stripped.to_owned()
+    } else {
+        norm
+    }
 }
 
 fn is_macos_app_bundle_install(norm_exe: &str, home: Option<&Path>) -> bool {
@@ -292,7 +310,7 @@ pub fn detect_install_method(platform: Platform, exe: &Path, ctx: &InstallContex
                 return InstallMethod::AppImage;
             }
             if norm.contains("/linuxbrew/") || norm.contains("/Cellar/") {
-                return InstallMethod::Homebrew;
+                return InstallMethod::HomebrewFormula;
             }
             if (norm.starts_with("/usr/") && !norm.starts_with("/usr/local/"))
                 || norm.starts_with("/bin/")
@@ -306,11 +324,14 @@ pub fn detect_install_method(platform: Platform, exe: &Path, ctx: &InstallContex
             InstallMethod::Direct
         }
         Platform::MacOs => {
-            if norm.contains("/Cellar/") || norm.contains("/Caskroom/") {
-                return InstallMethod::Homebrew;
+            if norm.contains("/Cellar/") {
+                return InstallMethod::HomebrewFormula;
+            }
+            if norm.contains("/Caskroom/") {
+                return InstallMethod::HomebrewCask;
             }
             if ctx.homebrew_cask_present && is_macos_app_bundle_install(&norm, ctx.home.as_deref()) {
-                return InstallMethod::Homebrew;
+                return InstallMethod::HomebrewCask;
             }
             if norm.starts_with("/nix/store/") || norm.starts_with("/opt/local/") {
                 return InstallMethod::DistroPackage;
@@ -358,15 +379,27 @@ fn unix_now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs()
 }
 
-/// Restricts URLs opened from release metadata to Enquadre's own GitHub releases namespace.
+/// Restricts URLs opened from release metadata to Enquadre's own GitHub releases namespace,
+/// rejecting traversal segments or encoded path separators that browsers normalize away.
 pub fn safe_release_url(url: &str) -> &str {
-    if (url == RELEASES_URL || url.starts_with(RELEASES_PREFIX))
-        && !url.chars().any(|c| c.is_whitespace() || c.is_control())
-    {
-        url
-    } else {
-        RELEASES_URL
+    if url == RELEASES_URL {
+        return url;
     }
+    let Some(rest) = url.strip_prefix(RELEASES_PREFIX) else {
+        return RELEASES_URL;
+    };
+    if rest.is_empty() || url.chars().any(|c| c.is_whitespace() || c.is_control() || c == '\\') {
+        return RELEASES_URL;
+    }
+    let path_part = rest.split(['?', '#']).next().unwrap_or("");
+    let lower_path = path_part.to_ascii_lowercase();
+    if lower_path.contains("%2e") || lower_path.contains("%2f") || lower_path.contains("%5c") {
+        return RELEASES_URL;
+    }
+    if path_part.split('/').any(|seg| seg == "." || seg == "..") {
+        return RELEASES_URL;
+    }
+    url
 }
 
 /// Parses GitHub's `/releases/latest` JSON payload and compares it against `current`.
@@ -396,13 +429,44 @@ pub fn parse_latest_release(json: &str) -> Result<Option<Release>, String> {
     Ok(Some(Release { version, url }))
 }
 
-/// Queries GitHub for the latest release, records the check timestamp on success, and reports
-/// whether a newer stable version is available. Blocks on the network; run off the UI thread.
+/// Dedicated state file next to `settings.txt` storing the Unix timestamp (seconds) of the last
+/// update-check attempt. Kept separate from `settings.txt` so the tray worker never races with
+/// concurrent preference writes from `Enquadre --settings`.
+fn update_state_file() -> PathBuf {
+    crate::settings::file().with_file_name("update-check")
+}
+
+fn read_last_attempt(path: &Path) -> u64 {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| text.trim().parse::<u64>().ok())
+        .unwrap_or(0)
+}
+
+fn write_last_attempt(path: &Path, now_secs: u64) -> std::io::Result<()> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
+
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let tmp = path.with_extension(format!("tmp.{}.{seq}", std::process::id()));
+    std::fs::write(&tmp, format!("{now_secs}\n"))?;
+    if let Err(err) = std::fs::rename(&tmp, path) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(err);
+    }
+    Ok(())
+}
+
+/// Queries GitHub for the latest release and reports whether a newer stable version is available.
+/// Manual checks are never throttled by the 24-hour automatic cooldown; on success they also
+/// refresh the cooldown state file best-effort. Blocks on the network; run off the UI thread.
 pub fn check_latest() -> Result<CheckResult, String> {
     let body = fetch_latest_release_json()?;
     let outcome = evaluate_release(&current_version(), &body)?;
-    let now = unix_now();
-    let _ = crate::settings::update(|saved| saved.last_update_check = now);
+    let _ = write_last_attempt(&update_state_file(), unix_now());
     Ok(outcome)
 }
 
@@ -435,26 +499,44 @@ fn has_executable_in_path(name: &str, path_env: &std::ffi::OsStr) -> bool {
 
 /// Spawns one low-overhead background thread that checks for updates at most once every 24 hours
 /// when automatic checks are enabled. Managed installs return immediately without spawning a thread.
+///
+/// The attempt timestamp is recorded in memory and in the dedicated `update-check` state file
+/// before each network request so failed attempts and read-only config directories both respect
+/// the 24-hour cooldown without ever writing to `settings.txt`. If `curl` is missing on Linux,
+/// the worker stays asleep and resumes automatically once `curl` becomes available.
 pub fn spawn_background_check(on_update: impl Fn(Release) + Send + 'static) {
     if install_method().is_managed() {
         return;
     }
-    if !transport_available() {
-        eprintln!("Update checks require curl; skipping background check.");
-        return;
-    }
     let _ = std::thread::Builder::new().name("enquadre-update".into()).spawn(move || {
         std::thread::sleep(Duration::from_secs(STARTUP_DELAY_SECS));
+        let state_path = update_state_file();
+        let mut last_attempt = read_last_attempt(&state_path);
         let mut notified: Option<Version> = None;
+        let mut logged_missing_transport = false;
         loop {
+            if !transport_available() {
+                if !logged_missing_transport {
+                    eprintln!("Update checks require curl; waiting until curl is available.");
+                    logged_missing_transport = true;
+                }
+                std::thread::sleep(Duration::from_secs(POLL_INTERVAL_SECS));
+                continue;
+            }
+            logged_missing_transport = false;
+
             let saved = crate::settings::load();
-            if saved.check_updates
-                && due_for_check(unix_now(), saved.last_update_check)
-                && let Ok(CheckResult::UpdateAvailable(release)) = check_latest()
-                && notified.as_ref() != Some(&release.version)
-            {
-                notified = Some(release.version.clone());
-                on_update(release);
+            last_attempt = last_attempt.max(read_last_attempt(&state_path));
+            let now = unix_now();
+            if saved.check_updates && due_for_check(now, last_attempt) {
+                last_attempt = now;
+                let _ = write_last_attempt(&state_path, now);
+                if let Ok(CheckResult::UpdateAvailable(release)) = check_latest()
+                    && notified.as_ref() != Some(&release.version)
+                {
+                    notified = Some(release.version.clone());
+                    on_update(release);
+                }
             }
             std::thread::sleep(Duration::from_secs(POLL_INTERVAL_SECS));
         }
@@ -676,13 +758,14 @@ struct ReleaseFields {
 }
 
 struct JsonReader<'a> {
+    src: &'a str,
     bytes: &'a [u8],
     pos: usize,
 }
 
 impl<'a> JsonReader<'a> {
     fn new(input: &'a str) -> Self {
-        Self { bytes: input.as_bytes(), pos: 0 }
+        Self { src: input, bytes: input.as_bytes(), pos: 0 }
     }
 
     fn skip_ws(&mut self) {
@@ -768,48 +851,86 @@ impl<'a> JsonReader<'a> {
         self.pos += 1;
         let mut out = String::new();
         while self.pos < self.bytes.len() {
-            let b = self.bytes[self.pos];
+            let start = self.pos;
+            while self.pos < self.bytes.len() {
+                let b = self.bytes[self.pos];
+                if b == b'"' || b == b'\\' {
+                    break;
+                }
+                self.pos += 1;
+            }
+            if self.pos > start {
+                // Both `start` and `self.pos` stop only on ASCII `"` or `\`, so they are always
+                // valid UTF-8 boundaries inside `self.src` without re-validating the remainder.
+                out.push_str(&self.src[start..self.pos]);
+            }
+            let Some(&b) = self.bytes.get(self.pos) else {
+                break;
+            };
             if b == b'"' {
                 self.pos += 1;
                 return Ok(out);
+            }
+            self.pos += 1;
+            let esc = *self.bytes.get(self.pos).ok_or("unterminated JSON escape")?;
+            self.pos += 1;
+            match esc {
+                b'"' => out.push('"'),
+                b'\\' => out.push('\\'),
+                b'/' => out.push('/'),
+                b'b' => out.push('\u{0008}'),
+                b'f' => out.push('\u{000C}'),
+                b'n' => out.push('\n'),
+                b'r' => out.push('\r'),
+                b't' => out.push('\t'),
+                b'u' => {
+                    let code = self.parse_hex4()?;
+                    if (0xD800..=0xDBFF).contains(&code)
+                        && self.bytes.get(self.pos..self.pos + 2) == Some(b"\\u")
+                    {
+                        self.pos += 2;
+                        let low = self.parse_hex4()?;
+                        if (0xDC00..=0xDFFF).contains(&low) {
+                            let scalar = 0x10000 + (((code as u32 - 0xD800) << 10) | (low as u32 - 0xDC00));
+                            if let Some(ch) = char::from_u32(scalar) {
+                                out.push(ch);
+                            }
+                        }
+                    } else if let Some(ch) = char::from_u32(code as u32) {
+                        out.push(ch);
+                    }
+                }
+                _ => return Err("invalid JSON escape".to_owned()),
+            }
+        }
+        Err("unterminated JSON string".to_owned())
+    }
+
+    /// Scans past a JSON string in O(n) without allocating, for ignored fields like `body`.
+    fn skip_string(&mut self) -> Result<(), String> {
+        if self.peek() != Some(b'"') {
+            return Err("expected JSON string".to_owned());
+        }
+        self.pos += 1;
+        while self.pos < self.bytes.len() {
+            let b = self.bytes[self.pos];
+            if b == b'"' {
+                self.pos += 1;
+                return Ok(());
             }
             if b == b'\\' {
                 self.pos += 1;
                 let esc = *self.bytes.get(self.pos).ok_or("unterminated JSON escape")?;
                 self.pos += 1;
                 match esc {
-                    b'"' => out.push('"'),
-                    b'\\' => out.push('\\'),
-                    b'/' => out.push('/'),
-                    b'b' => out.push('\u{0008}'),
-                    b'f' => out.push('\u{000C}'),
-                    b'n' => out.push('\n'),
-                    b'r' => out.push('\r'),
-                    b't' => out.push('\t'),
+                    b'"' | b'\\' | b'/' | b'b' | b'f' | b'n' | b'r' | b't' => {}
                     b'u' => {
-                        let code = self.parse_hex4()?;
-                        if (0xD800..=0xDBFF).contains(&code)
-                            && self.bytes.get(self.pos..self.pos + 2) == Some(b"\\u")
-                        {
-                            self.pos += 2;
-                            let low = self.parse_hex4()?;
-                            if (0xDC00..=0xDFFF).contains(&low) {
-                                let scalar = 0x10000 + (((code as u32 - 0xD800) << 10) | (low as u32 - 0xDC00));
-                                if let Some(ch) = char::from_u32(scalar) {
-                                    out.push(ch);
-                                }
-                            }
-                        } else if let Some(ch) = char::from_u32(code as u32) {
-                            out.push(ch);
-                        }
+                        let _ = self.parse_hex4()?;
                     }
                     _ => return Err("invalid JSON escape".to_owned()),
                 }
             } else {
-                let rest = std::str::from_utf8(&self.bytes[self.pos..]).map_err(|_| "invalid UTF-8")?;
-                let ch = rest.chars().next().ok_or("unterminated JSON string")?;
-                out.push(ch);
-                self.pos += ch.len_utf8();
+                self.pos += 1;
             }
         }
         Err("unterminated JSON string".to_owned())
@@ -829,10 +950,7 @@ impl<'a> JsonReader<'a> {
         }
         self.skip_ws();
         match self.peek() {
-            Some(b'"') => {
-                let _ = self.parse_string()?;
-                Ok(())
-            }
+            Some(b'"') => self.skip_string(),
             Some(b'{') => {
                 self.pos += 1;
                 self.skip_ws();
@@ -842,7 +960,7 @@ impl<'a> JsonReader<'a> {
                 }
                 loop {
                     self.skip_ws();
-                    let _ = self.parse_string()?;
+                    self.skip_string()?;
                     self.skip_ws();
                     if self.peek() != Some(b':') {
                         return Err("expected ':' in nested object".to_owned());
@@ -1011,14 +1129,25 @@ mod tests {
     fn detects_macos_install_methods_with_real_caskroom_dir() {
         let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
         let temp_prefix = std::env::temp_dir().join(format!("enquadre-brew-{}-{nonce}", std::process::id()));
-        let cask_dir = temp_prefix.join("Caskroom").join("enquadre");
-        std::fs::create_dir_all(&cask_dir).unwrap();
+        let old_cask_dir = temp_prefix.join("Caskroom").join("enquadre").join("0.1.1");
+        std::fs::create_dir_all(&old_cask_dir).unwrap();
 
-        assert!(has_homebrew_cask(std::slice::from_ref(&temp_prefix)));
+        // A stale Caskroom directory for an older version must not claim the running 0.1.2 copy.
+        assert!(!has_homebrew_cask_version(std::slice::from_ref(&temp_prefix), "0.1.2"));
+
+        // Matching version directory with Enquadre.app still unmoved inside Caskroom does not claim /Applications.
+        let matching_dir = temp_prefix.join("Caskroom").join("enquadre").join("0.1.2");
+        let unmoved_app = matching_dir.join("Enquadre.app");
+        std::fs::create_dir_all(&unmoved_app).unwrap();
+        assert!(!has_homebrew_cask_version(std::slice::from_ref(&temp_prefix), "0.1.2"));
+
+        // Once Homebrew moves Enquadre.app out into /Applications, the version dir matches.
+        std::fs::remove_dir_all(&unmoved_app).unwrap();
+        assert!(has_homebrew_cask_version(std::slice::from_ref(&temp_prefix), "0.1.2"));
 
         let brew_ctx = InstallContext {
             home: Some(PathBuf::from("/Users/alice")),
-            homebrew_cask_present: has_homebrew_cask(std::slice::from_ref(&temp_prefix)),
+            homebrew_cask_present: has_homebrew_cask_version(std::slice::from_ref(&temp_prefix), "0.1.2"),
             ..Default::default()
         };
         assert_eq!(
@@ -1027,8 +1156,9 @@ mod tests {
                 Path::new("/Applications/Enquadre.app/Contents/MacOS/Enquadre"),
                 &brew_ctx,
             ),
-            InstallMethod::Homebrew
+            InstallMethod::HomebrewCask
         );
+        assert_eq!(InstallMethod::HomebrewCask.upgrade_command(), Some("brew upgrade --cask enquadre"));
         // A local dev binary on a machine that also has Homebrew Cask installed stays Direct.
         assert_eq!(
             detect_install_method(
@@ -1040,7 +1170,7 @@ mod tests {
         );
 
         std::fs::remove_dir_all(&temp_prefix).unwrap();
-        assert!(!has_homebrew_cask(&[temp_prefix]));
+        assert!(!has_homebrew_cask_version(&[temp_prefix], "0.1.2"));
 
         // Plain DMG drag-install to /Applications with no Caskroom entry is Direct.
         let dmg_ctx = InstallContext {
@@ -1056,15 +1186,24 @@ mod tests {
             ),
             InstallMethod::Direct
         );
-        // Symlinked Caskroom or Cellar executable is always Homebrew.
+        // Caskroom executable is HomebrewCask; Cellar executable is HomebrewFormula.
         assert_eq!(
             detect_install_method(
                 Platform::MacOs,
                 Path::new("/opt/homebrew/Caskroom/enquadre/0.1.2/Enquadre.app/Contents/MacOS/Enquadre"),
                 &dmg_ctx,
             ),
-            InstallMethod::Homebrew
+            InstallMethod::HomebrewCask
         );
+        assert_eq!(
+            detect_install_method(
+                Platform::MacOs,
+                Path::new("/opt/homebrew/Cellar/enquadre/0.1.2/bin/Enquadre"),
+                &dmg_ctx,
+            ),
+            InstallMethod::HomebrewFormula
+        );
+        assert_eq!(InstallMethod::HomebrewFormula.upgrade_command(), Some("brew upgrade enquadre"));
     }
 
     #[test]
@@ -1091,12 +1230,20 @@ mod tests {
             ),
             InstallMethod::Scoop
         );
-        // Custom SCOOP root via env var.
+        // Custom SCOOP root via env var, including Windows verbatim \\?\ paths from canonicalize().
         let custom_scoop = InstallContext { scoop: Some(r"D:\Tools\MyScoop".into()), ..Default::default() };
         assert_eq!(
             detect_install_method(
                 Platform::Windows,
                 Path::new(r"d:\tools\myscoop\apps\enquadre\current\Enquadre.exe"),
+                &custom_scoop,
+            ),
+            InstallMethod::Scoop
+        );
+        assert_eq!(
+            detect_install_method(
+                Platform::Windows,
+                Path::new(r"\\?\D:\Tools\MyScoop\apps\enquadre\0.1.2\Enquadre.exe"),
                 &custom_scoop,
             ),
             InstallMethod::Scoop
@@ -1151,6 +1298,54 @@ mod tests {
                 url: RELEASES_URL.into(),
             })
         );
+
+        // Traversal segments, encoded separators, and backslashes must fall back to RELEASES_URL.
+        assert_eq!(
+            safe_release_url("https://github.com/Microck/enquadre/releases/tag/../../other/repo"),
+            RELEASES_URL
+        );
+        assert_eq!(
+            safe_release_url("https://github.com/Microck/enquadre/releases/%2e%2e/issues"),
+            RELEASES_URL
+        );
+        assert_eq!(
+            safe_release_url("https://github.com/Microck/enquadre/releases/tag/v0.2.0%2f.."),
+            RELEASES_URL
+        );
+        assert_eq!(
+            safe_release_url("https://github.com/Microck/enquadre/releases/tag\\..\\evil"),
+            RELEASES_URL
+        );
+        assert_eq!(
+            safe_release_url("https://github.com/Microck/enquadre/releases/tag/v0.2.0"),
+            "https://github.com/Microck/enquadre/releases/tag/v0.2.0"
+        );
+    }
+
+    #[test]
+    fn skips_large_release_body_linearly_and_persists_attempt_state() {
+        let big_body = "note ✨ ".repeat(20_000);
+        let payload = format!(
+            r#"{{"body":"{big_body}","tag_name":"v0.3.0","html_url":"https://github.com/Microck/enquadre/releases/tag/v0.3.0","draft":false,"prerelease":false}}"#
+        );
+        let current = Version::parse("0.1.2").unwrap();
+        assert_eq!(
+            evaluate_release(&current, &payload).unwrap(),
+            CheckResult::UpdateAvailable(Release {
+                version: Version::parse("0.3.0").unwrap(),
+                url: "https://github.com/Microck/enquadre/releases/tag/v0.3.0".into(),
+            })
+        );
+
+        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let dir = std::env::temp_dir().join(format!("enquadre-state-{}-{nonce}", std::process::id()));
+        let state = dir.join("update-check");
+        assert_eq!(read_last_attempt(&state), 0);
+        write_last_attempt(&state, 1_700_000_123).unwrap();
+        assert_eq!(read_last_attempt(&state), 1_700_000_123);
+        write_last_attempt(&state, 1_700_090_000).unwrap();
+        assert_eq!(read_last_attempt(&state), 1_700_090_000);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

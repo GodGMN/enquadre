@@ -59,8 +59,6 @@ pub struct Settings {
     pub star_answered: bool,
     /// Check GitHub Releases once a day for newer versions (direct installs only).
     pub check_updates: bool,
-    /// Unix timestamp (seconds) of the last completed update check. Internal state, not an option.
-    pub last_update_check: u64,
 }
 
 /// Where a quick action (copy or save on release) lives: off, on the main shortcut, or on a
@@ -148,7 +146,6 @@ impl Default for Settings {
             exports: 0,
             star_answered: false,
             check_updates: true,
-            last_update_check: 0,
         }
     }
 }
@@ -229,7 +226,6 @@ fn parse(text: &str) -> Settings {
             "exports" => settings.exports = value.parse().unwrap_or(0),
             "star-answered" => settings.star_answered = value == "on",
             "check-updates" => settings.check_updates = value == "on",
-            "last-update-check" => settings.last_update_check = value.parse().unwrap_or(0),
             "region" => {
                 let parts: Vec<&str> = value.split(' ').collect();
                 if let [name, rest @ ..] = &parts[..]
@@ -309,9 +305,6 @@ fn format(settings: &Settings) -> String {
         text += "star-answered on\n";
     }
     text += &format!("check-updates {}\n", if settings.check_updates { "on" } else { "off" });
-    if settings.last_update_check > 0 {
-        text += &format!("last-update-check {}\n", settings.last_update_check);
-    }
     text
 }
 
@@ -344,7 +337,6 @@ mod tests {
             exports: 7,
             star_answered: true,
             check_updates: false,
-            last_update_check: 1_700_000_123,
         };
         assert_eq!(parse(&format(&settings)), settings);
         assert_eq!(parse("garbage\nsnap on"), Settings::default());
