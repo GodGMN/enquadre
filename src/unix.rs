@@ -103,8 +103,7 @@ pub fn run(launch: Launch) {
             app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
             let position = cursor();
             std::thread::spawn(move || {
-                capture_native(trigger, position, move || {
-                    drop(guard);
+                capture_native(trigger, position, guard, || {
                     if let Some(mtm) = objc2::MainThreadMarker::new() {
                         NSApplication::sharedApplication(mtm).terminate(None);
                     }
@@ -457,7 +456,7 @@ fn start_capture(trigger: settings::Trigger, delay_override: Option<u8>) {
             receive.recv().expect("main queue dropped cursor query")
         };
         #[cfg(target_os = "macos")]
-        capture_native(trigger, position, move || drop(guard));
+        capture_native(trigger, position, guard, || {});
         #[cfg(target_os = "linux")]
         capture(trigger, guard);
     });
@@ -531,21 +530,25 @@ fn capture(trigger: settings::Trigger, guard: StartingGuard) {
 }
 
 /// Takes a screenshot (on this thread) and opens the native capture screen on it (on the main
-/// thread). `finished` runs on the main thread once the outcome is handled, or at once when
-/// there is no screenshot; it releases the capture slot.
+/// thread). `guard` holds the capture slot until the capture screen closes. The outcome is then
+/// handled on a worker thread, because copies and saves can run a blocking after-capture command
+/// that must not stall AppKit's main thread; `after` runs on the main thread once it is handled,
+/// or at once when there is no screenshot.
 #[cfg(target_os = "macos")]
-fn capture_native(trigger: settings::Trigger, position: (i32, i32), finished: impl FnOnce() + Send + 'static) {
+fn capture_native(trigger: settings::Trigger, position: (i32, i32), guard: StartingGuard, after: fn()) {
     use crate::mac_overlay::{self, Shot};
     let Some(monitor) = monitor_at(position) else {
-        return dispatch2::DispatchQueue::main().exec_async(finished);
+        drop(guard);
+        return dispatch2::DispatchQueue::main().exec_async(after);
     };
     let origin = (monitor.x().unwrap_or(0), monitor.y().unwrap_or(0));
     dispatch2::DispatchQueue::main().exec_async(move || mac_overlay::prepare(origin));
     let Some(image) = monitor.id().ok().and_then(mac_overlay::screenshot) else {
         eprintln!("Could not capture the screen.");
+        drop(guard);
         return dispatch2::DispatchQueue::main().exec_async(move || {
             mac_overlay::cancel_preparation();
-            finished();
+            after();
         });
     };
     crate::trace("capture-done");
@@ -557,8 +560,11 @@ fn capture_native(trigger: settings::Trigger, position: (i32, i32), finished: im
         mac_overlay::open(
             shot,
             Box::new(move |outcome, anchor| {
-                native_outcome(outcome, anchor, &name);
-                finished();
+                drop(guard);
+                std::thread::spawn(move || {
+                    native_outcome(outcome, anchor, &name);
+                    dispatch2::DispatchQueue::main().exec_async(after);
+                });
             }),
         );
     });

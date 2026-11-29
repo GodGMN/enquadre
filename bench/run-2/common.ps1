@@ -59,7 +59,11 @@ function Restore-SnagitData {
   Start-Sleep 2
   $i = 0
   # /MIR makes each folder an exact copy of its backup (removes the captures added by the runs).
-  foreach ($d in $SnagitDirs) { robocopy "$SnagitBackup\$i" $d /MIR /COPY:DAT /DCOPY:T /R:1 /W:1 /NFL /NDL /NJH /NJS | Out-Null; "robocopy $d exit $LASTEXITCODE"; $i++ }
+  foreach ($d in $SnagitDirs) { robocopy "$SnagitBackup\$i" $d /MIR /COPY:DAT /DCOPY:T /R:1 /W:1 /NFL /NDL /NJH /NJS | Out-Null
+    # Robocopy exit codes 8 and up mean some files were not copied; FAILED keeps the backup.
+    if ($LASTEXITCODE -ge 8) { "robocopy $d FAILED with exit $LASTEXITCODE" } else { "robocopy $d exit $LASTEXITCODE" }
+    $i++
+  }
   reg delete HKCU\Software\TechSmith /f | Out-Null
   reg import "$SnagitBackup\techsmith.reg" 2>&1 | Out-Null
   if ($LASTEXITCODE -ne 0) { "REG IMPORT FAILED: restore $SnagitBackup\techsmith.reg by hand" } else { "snagit data restored" }
