@@ -4,10 +4,10 @@
 //! - Tray: `tray-icon` on macOS (menu bar), `ksni` on Linux (StatusNotifierItem over D-Bus,
 //!   which avoids GTK). Hotkey: `global-hotkey` (Carbon on macOS, X11 grabs on Linux; Wayland
 //!   has no global hotkeys, so there the tray menu or a desktop shortcut running
-//!   `Enquadre --capture` starts a capture). Capture: `xcap`. Clipboard: `arboard`, held by
-//!   the tray, because on Linux copied data lives only as long as the process that copied it.
-//! - `--select`: the capture screen (`select_ui`), fed a `Selection` on stdin. Edit turns it
-//!   into the editor in the same process.
+//!   `Enquadre --capture` starts a capture). X11 captures with x11rb and macOS with CoreGraphics.
+//!   Clipboard: `arboard`, held by the tray, because on Linux copied data lives only as long
+//!   as the process that copied it.
+//! - The tray draws the native capture screen on X11 and macOS.
 //! - `--editor` / `<image>` / `--open`: the editor on a handoff, a file, or a file chosen in a
 //!   dialog. `--settings` / `--welcome`: the settings and first-launch windows, which save
 //!   shortcuts to the settings file; the tray releases its shortcuts while they are open.
@@ -18,12 +18,12 @@
 
 use crate::{
     editor_ui,
-    protocol::{Handoff, Rect, Report, Selection},
+    protocol::{Handoff, Rect, Report},
     render::{self, Format},
-    select_ui, settings,
+    settings,
 };
 use global_hotkey::{GlobalHotKeyManager, hotkey::HotKey};
-use gpui::{AppContext, Bounds, Point, WindowBounds, WindowOptions, point, px, size};
+use gpui::{AppContext, Bounds, point, px, size};
 use image::RgbaImage;
 use std::{
     collections::HashMap,
@@ -44,19 +44,16 @@ pub enum Launch {
     /// the desktop's keyboard settings).
     Capture(settings::Trigger),
     Save,
-    Select,
     Editor,
     Open,
     File(PathBuf),
 }
 
-/// The shortcut when none is saved. Delete (the Windows default) can't work here: macOS has
-/// no Delete key and Linux desktops use it everywhere. These avoid the system screenshot keys
-/// (Cmd+Shift+3/4/5/6 on macOS, Print on most Linux desktops).
+/// Cinnamon reserves Super shortcuts. Ctrl+Shift+F9 avoids its desklets binding.
 pub const DEFAULT_HOTKEY: &str = if cfg!(target_os = "macos") {
     "super+shift+Digit1"
 } else {
-    "super+shift+KeyS"
+    "control+shift+F9"
 };
 
 pub fn run(launch: Launch) {
@@ -84,17 +81,36 @@ pub fn run(launch: Launch) {
                 eprintln!("Capture failed: {error}");
             }
         }
+        #[cfg(target_os = "linux")]
         Launch::Capture(trigger) => {
             let Some(guard) = begin_capture() else {
                 return;
             };
             wait_delay(settings::load().delay);
-            if let Some((child, reports, monitor)) = capture(trigger, cursor()) {
-                let _ = track_capture(guard, child, reports, Some(monitor)).join();
-            }
+            capture(trigger, guard);
             hold_clipboard();
         }
-        Launch::Select => run_select(),
+        // The capture screen needs an AppKit run loop; it quits once the capture is handled.
+        #[cfg(target_os = "macos")]
+        Launch::Capture(trigger) => {
+            use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
+            let Some(guard) = begin_capture() else {
+                return;
+            };
+            wait_delay(settings::load().delay);
+            let mtm = objc2::MainThreadMarker::new().expect("--capture runs on the main thread");
+            let app = NSApplication::sharedApplication(mtm);
+            app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
+            let position = cursor();
+            std::thread::spawn(move || {
+                capture_native(trigger, position, guard, || {
+                    if let Some(mtm) = objc2::MainThreadMarker::new() {
+                        NSApplication::sharedApplication(mtm).terminate(None);
+                    }
+                })
+            });
+            app.run();
+        }
         Launch::Save => run_save(),
         Launch::Editor => {
             let (sender, receiver) = async_channel::bounded(1);
@@ -202,6 +218,9 @@ fn init_report_writer() {
     }
 }
 
+// macOS captures stay in the tray process, so only Wayland's `--capture` child moves the slot
+// to `Selecting` and finishes it from another process.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
 enum Capture {
     Starting { lock: Option<File> },
     Selecting { id: u32, _lock: Option<File> },
@@ -235,6 +254,7 @@ struct CaptureSlot {
     phase: Option<Capture>,
 }
 
+#[cfg_attr(target_os = "macos", allow(dead_code))]
 impl CaptureSlot {
     fn begin(&mut self, lock_path: Option<&Path>) -> bool {
         if self.phase.is_some() {
@@ -292,6 +312,8 @@ struct StartingGuard {
 }
 
 impl StartingGuard {
+    /// Only Wayland's `--capture` child hands the slot to `track_capture`.
+    #[cfg(target_os = "linux")]
     fn disarm(&mut self) {
         self.armed = false;
     }
@@ -321,8 +343,9 @@ fn begin_capture() -> Option<StartingGuard> {
     begin_capture_at(Some(&path))
 }
 
+static STATE: OnceLock<Mutex<State>> = OnceLock::new();
+
 fn state() -> &'static Mutex<State> {
-    static STATE: OnceLock<Mutex<State>> = OnceLock::new();
     STATE.get_or_init(|| {
         Mutex::new(State {
             hotkeys: None,
@@ -432,14 +455,14 @@ fn start_capture(trigger: settings::Trigger, delay_override: Option<u8>) {
             });
             receive.recv().expect("main queue dropped cursor query")
         };
-        #[cfg(not(target_os = "macos"))]
-        let position = cursor();
-        if let Some((child, reports, monitor)) = capture(trigger, position) {
-            track_capture(guard, child, reports, Some(monitor));
-        }
+        #[cfg(target_os = "macos")]
+        capture_native(trigger, position, guard, || {});
+        #[cfg(target_os = "linux")]
+        capture(trigger, guard);
     });
 }
 
+#[cfg(target_os = "linux")]
 fn track_capture(
     mut guard: StartingGuard,
     child: Child,
@@ -454,65 +477,127 @@ fn track_capture(
     listen(child, Some(reports), monitor, false)
 }
 
-/// Takes a screenshot of the monitor under the pointer and opens the capture screen on it.
-fn capture(trigger: settings::Trigger, (x, y): (i32, i32)) -> Option<(Child, PipeReader, String)> {
-    let Ok(monitor) = xcap::Monitor::from_point(x, y).or_else(|_| {
-        xcap::Monitor::all().and_then(|all| all.into_iter().next().ok_or_else(|| xcap::XCapError::new("no monitor")))
-    }) else {
-        eprintln!("No monitor to capture.");
-        return None;
-    };
-    let Ok(mut image) = monitor.capture_image() else {
-        eprintln!("Could not capture the screen.");
-        return None;
-    };
-    if settings::load().cursor {
-        platform::draw_cursor(&mut image, (monitor.x().unwrap_or(0), monitor.y().unwrap_or(0)));
-    }
+/// The macOS monitor under the pointer, in screen points.
+#[cfg(target_os = "macos")]
+fn monitor_at((x, y): (i32, i32)) -> Option<xcap::Monitor> {
+    xcap::Monitor::from_point(x, y)
+        .or_else(|_| xcap::Monitor::all().and_then(|all| all.into_iter().next().ok_or_else(|| xcap::XCapError::new("no monitor"))))
+        .map_err(|_| eprintln!("No monitor to capture."))
+        .ok()
+}
+
+/// Everything a capture screen over `monitor` needs besides the screenshot (`width` pixels
+/// wide): where it is, its scale, snap targets, the last region there and the quick actions.
+#[cfg(target_os = "macos")]
+struct Layout {
+    origin: (i32, i32),
+    scale: f32,
+    targets: Vec<Rect>,
+    last: Option<Rect>,
+    quick: settings::QuickActions,
+    /// The monitor's name, the key for `last`.
+    name: String,
+}
+
+#[cfg(target_os = "macos")]
+fn layout(monitor: &xcap::Monitor, width: u32, trigger: settings::Trigger) -> Layout {
     let (mx, my) = (monitor.x().unwrap_or(0), monitor.y().unwrap_or(0));
-    crate::trace("capture-done");
-    // Start GPUI while enumerating snap targets, after the desktop has been frozen.
-    let (mut child, reports) = spawn(&["--select"])?;
-    let (mw, _) = (monitor.width().unwrap_or(image.width()), monitor.height().unwrap_or(image.height()));
-    // Image pixels per monitor coordinate: the Retina factor on macOS (monitor sizes are in
-    // points), 1 on Linux (sizes are pixels).
-    let k = image.width() as f32 / mw.max(1) as f32;
-    let scale = if cfg!(target_os = "macos") { k } else { monitor.scale_factor().unwrap_or(1.) };
+    let mw = monitor.width().unwrap_or(width);
+    // CoreGraphics images use pixels, while AppKit monitor sizes use points.
+    let scale = width as f32 / mw.max(1) as f32;
     let name = monitor.name().unwrap_or_default();
-    let targets = snap_targets(&monitor, k);
+    let targets = snap_targets(monitor, scale);
+    crate::trace("snap-targets-done");
     let last = state().lock().unwrap().last.get(&name).copied();
-    let origin = if cfg!(target_os = "macos") {
-        (mx, my)
-    } else {
-        ((mx as f32 / scale) as i32, (my as f32 / scale) as i32)
-    };
-    let quick = settings::load().quick_actions(trigger);
-    let selection = Selection { image, origin, scale, targets, last, quick };
-    if let Some(mut stdin) = child.stdin.take() {
-        let _ = selection.write(&mut stdin);
+    let origin = (mx, my);
+    Layout { origin, scale, targets, last, quick: settings::load().quick_actions(trigger), name }
+}
+
+/// Captures one X11 monitor and handles the result after releasing the overlay grabs. `guard`
+/// holds the capture slot until the capture screen closes, so open editors never block the next
+/// capture.
+#[cfg(target_os = "linux")]
+fn capture(trigger: settings::Trigger, guard: StartingGuard) {
+    let saved = settings::load();
+    let capture = crate::x11_overlay::capture(saved.cursor, saved.quick_actions(trigger), |monitor| {
+        state().lock().unwrap().last.get(monitor).copied()
+    });
+    drop(guard);
+    match capture {
+        Ok((outcome, anchor, name)) => native_outcome(outcome, anchor, &name),
+        Err(error) => eprintln!("Could not open the X11 capture screen: {error}"),
     }
-    Some((child, reports, name))
+}
+
+/// Takes a screenshot (on this thread) and opens the native capture screen on it (on the main
+/// thread). `guard` holds the capture slot until the capture screen closes. The outcome is then
+/// handled on a worker thread, because copies and saves can run a blocking after-capture command
+/// that must not stall AppKit's main thread; `after` runs on the main thread once it is handled,
+/// or at once when there is no screenshot.
+#[cfg(target_os = "macos")]
+fn capture_native(trigger: settings::Trigger, position: (i32, i32), guard: StartingGuard, after: fn()) {
+    use crate::mac_overlay::{self, Shot};
+    let Some(monitor) = monitor_at(position) else {
+        drop(guard);
+        return dispatch2::DispatchQueue::main().exec_async(after);
+    };
+    let origin = (monitor.x().unwrap_or(0), monitor.y().unwrap_or(0));
+    dispatch2::DispatchQueue::main().exec_async(move || mac_overlay::prepare(origin));
+    let Some(image) = monitor.id().ok().and_then(mac_overlay::screenshot) else {
+        eprintln!("Could not capture the screen.");
+        drop(guard);
+        return dispatch2::DispatchQueue::main().exec_async(move || {
+            mac_overlay::cancel_preparation();
+            after();
+        });
+    };
+    crate::trace("capture-done");
+    let l = layout(&monitor, image.width(), trigger);
+    let cursor = settings::load().cursor;
+    let shot = Shot { image, origin: l.origin, scale: l.scale, targets: l.targets, last: l.last, quick: l.quick, cursor };
+    let name = l.name;
+    dispatch2::DispatchQueue::main().exec_async(move || {
+        mac_overlay::open(
+            shot,
+            Box::new(move |outcome, anchor| {
+                drop(guard);
+                std::thread::spawn(move || {
+                    native_outcome(outcome, anchor, &name);
+                    dispatch2::DispatchQueue::main().exec_async(after);
+                });
+            }),
+        );
+    });
+}
+
+/// Handles native captures after the overlay has released its window and input grabs.
+fn native_outcome(outcome: crate::protocol::Outcome, anchor: (i32, i32), monitor: &str) {
+    use crate::protocol::Outcome;
+    if let Some(r) = outcome.region() {
+        state().lock().unwrap().last.insert(monitor.to_owned(), r);
+    }
+    match outcome {
+        Outcome::Cancel => {}
+        Outcome::Copy(image, _) => on_copy(Clip::Image(image), false),
+        Outcome::Quick(image, _, quick) => quick_finish(image, quick),
+        Outcome::Save(image, _) => hand_to("--save", image, anchor),
+        Outcome::Edit(image, _) => hand_to("--editor", image, anchor),
+    }
 }
 
 /// Visible windows on `monitor`, front to back, in image pixels relative to it.
+#[cfg(target_os = "macos")]
 fn snap_targets(monitor: &xcap::Monitor, k: f32) -> Vec<Rect> {
     let (mx, my) = (monitor.x().unwrap_or(0), monitor.y().unwrap_or(0));
     let (mw, mh) = (monitor.width().unwrap_or(0) as i32, monitor.height().unwrap_or(0) as i32);
-    let own = std::process::id();
-    let mut windows: Vec<(i32, Rect)> = xcap::Window::all()
-        .unwrap_or_default()
+    let mut targets: Vec<Rect> = platform::windows()
         .into_iter()
-        .filter(|w| !w.is_minimized().unwrap_or(true) && w.pid().ok() != Some(own))
-        .filter_map(|w| {
-            let (x, y) = (w.x().ok()? - mx, w.y().ok()? - my);
-            let (ww, wh) = (w.width().ok()? as i32, w.height().ok()? as i32);
+        .filter_map(|(x, y, ww, wh)| {
+            let (x, y) = (x - mx, y - my);
             let r = [x.max(0), y.max(0), (x + ww).min(mw), (y + wh).min(mh)];
-            (r[2] - r[0] > 8 && r[3] - r[1] > 8).then(|| (w.z().unwrap_or(0), r.map(|v| (v as f32 * k) as i32)))
+            (r[2] - r[0] > 8 && r[3] - r[1] > 8).then(|| r.map(|v| (v as f32 * k) as i32))
         })
         .collect();
-    // Higher z is closer to the front.
-    windows.sort_by(|a, b| b.0.cmp(&a.0));
-    let mut targets: Vec<Rect> = windows.into_iter().map(|(_, r)| r).collect();
     targets.push([0, 0, (mw as f32 * k) as i32, (mh as f32 * k) as i32]);
     targets
 }
@@ -602,6 +687,7 @@ fn release_capture(id: u32) {
 }
 
 /// The capture window is gone, but this process may still have clipboard or save reports.
+#[cfg(target_os = "linux")]
 pub(crate) fn selection_finished() {
     if reports_to_tray() {
         report(Report::SelectionFinished);
@@ -818,7 +904,9 @@ fn deliver_copy(clip: Clip, quick: bool) {
         return;
     }
     on_copy(clip, quick);
-    hold_clipboard();
+    if !state().lock().unwrap().tray {
+        hold_clipboard();
+    }
 }
 
 /// Linux: keeps the last copy available until another app owns the clipboard. macOS keeps
@@ -842,12 +930,27 @@ fn hold_clipboard() {
 
 /// Starts `Enquadre <arg>` on `image` (an editor or the save dialog) and leaves it running.
 pub(crate) fn hand_to(arg: &str, image: RgbaImage, anchor: (i32, i32)) {
+    let handoff = Handoff { image, name: crate::protocol::CAPTURE.to_owned(), anchor, previous: 0 };
+    let send = |child: &mut Child| {
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = handoff.write(&mut stdin);
+        }
+    };
+    // The tray opens native capture screens in its own process, so it reads this child's
+    // reports itself, as it does for children it starts from the menu.
+    if STATE.get().is_some_and(|state| state.lock().unwrap().tray) {
+        if let Some((mut child, reports)) = spawn(&[arg]) {
+            send(&mut child);
+            listen(child, Some(reports), None, false);
+        }
+        return;
+    }
     let Some(exe) = std::env::current_exe().ok() else {
         return;
     };
     let mut command = Command::new(exe);
     command.arg(arg).stdin(Stdio::piped());
-    // Under the tray, forward the dedicated report pipe so the child's copies go through it.
+    // Under a coordinator, forward the dedicated report pipe so the child's copies go through it.
     let spawned = if let Some(writer) = REPORT_WRITER.get() {
         let guard = writer.lock().unwrap();
         unsafe { inherit_report_fd(&mut command, guard.as_raw_fd()) };
@@ -857,10 +960,7 @@ pub(crate) fn hand_to(arg: &str, image: RgbaImage, anchor: (i32, i32)) {
         command.spawn()
     };
     if let Ok(mut child) = spawned {
-        let handoff = Handoff { image, name: crate::protocol::CAPTURE.to_owned(), anchor, previous: 0 };
-        if let Some(mut stdin) = child.stdin.take() {
-            let _ = handoff.write(&mut stdin);
-        }
+        send(&mut child);
     }
 }
 
@@ -1121,6 +1221,13 @@ fn on_hotkey(event: global_hotkey::GlobalHotKeyEvent) {
         Some(2) => settings::Trigger::Save,
         _ => return,
     };
+    #[cfg(target_os = "macos")]
+    if crate::tracing() {
+        unsafe extern "C" {
+            fn mach_absolute_time() -> u64;
+        }
+        eprintln!("hotkey-ticks {}", unsafe { mach_absolute_time() });
+    }
     crate::trace("hotkey-received");
     start_capture(trigger, None);
 }
@@ -1491,47 +1598,13 @@ mod tray {
             }
         })));
         global_hotkey::GlobalHotKeyEvent::set_event_handler(Some(on_hotkey));
+        crate::mac_overlay::prewarm(mtm);
         app.run();
     }
 }
 
 #[cfg(target_os = "linux")]
 mod platform {
-    /// X11: draws the pointer (XFixes cursor image) into a capture of the monitor at `origin`.
-    pub fn draw_cursor(image: &mut image::RgbaImage, origin: (i32, i32)) {
-        use x11rb::protocol::xfixes::ConnectionExt;
-        let Ok((conn, _)) = x11rb::connect(None) else {
-            return;
-        };
-        if conn.xfixes_query_version(5, 0).ok().and_then(|c| c.reply().ok()).is_none() {
-            return;
-        }
-        let Some(cursor) = conn.xfixes_get_cursor_image().ok().and_then(|c| c.reply().ok()) else {
-            return;
-        };
-        let left = i32::from(cursor.x) - i32::from(cursor.xhot) - origin.0;
-        let top = i32::from(cursor.y) - i32::from(cursor.yhot) - origin.1;
-        for row in 0..i32::from(cursor.height) {
-            for col in 0..i32::from(cursor.width) {
-                let (x, y) = (left + col, top + row);
-                if x < 0 || y < 0 || x >= image.width() as i32 || y >= image.height() as i32 {
-                    continue;
-                }
-                // Premultiplied ARGB.
-                let argb = cursor.cursor_image[(row * i32::from(cursor.width) + col) as usize];
-                let a = argb >> 24;
-                if a == 0 {
-                    continue;
-                }
-                let pixel = image.get_pixel_mut(x as u32, y as u32);
-                for (i, shift) in [16, 8, 0].into_iter().enumerate() {
-                    let c = (argb >> shift) & 0xff;
-                    pixel.0[i] = (c + u32::from(pixel.0[i]) * (255 - a) / 255).min(255) as u8;
-                }
-            }
-        }
-    }
-
     /// The pointer on X11; Wayland doesn't share it, so captures there use the first monitor.
     pub fn cursor() -> Option<(i32, i32)> {
         use x11rb::connection::Connection;
@@ -1542,142 +1615,56 @@ mod platform {
         Some((reply.root_x.into(), reply.root_y.into()))
     }
 
-    /// Places the X11 capture window fullscreen and above open windows (including editors) using
-    /// idempotent `_NET_WM_STATE_ADD` requests instead of GPUI's `toggle_fullscreen`, then
-    /// activates it via `_NET_ACTIVE_WINDOW`. Window managers process `MapRequest` asynchronously,
-    /// so we briefly retry the idempotent add while the capture window stays open and un-fullscreen.
-    pub fn cover_screen(window: &mut gpui::Window, cx: &gpui::App) {
-        if !cover_screen_x11(true) && !window.is_fullscreen() {
-            window.toggle_fullscreen();
-        }
-        window.activate_window();
-        window
-            .spawn(cx, async move |cx| {
-                for delay_ms in [25u64, 75, 180] {
-                    cx.background_executor()
-                        .timer(std::time::Duration::from_millis(delay_ms))
-                        .await;
-                    let Ok(fullscreen) = cx.update(|window, _| {
-                        let already = window.is_fullscreen();
-                        // Re-assert post-map once even if already fullscreen so _NET_WM_STATE_ABOVE
-                        // and focus stick after the WM finishes managing the window.
-                        if !already || delay_ms == 25 {
-                            cover_screen_x11(false);
-                            window.activate_window();
-                        }
-                        already
-                    }) else {
-                        break;
-                    };
-                    if fullscreen && delay_ms > 25 {
-                        break;
-                    }
-                }
-            })
-            .detach();
-    }
-
-    fn cover_screen_x11(set_initial_property: bool) -> bool {
-        use x11rb::connection::Connection;
-        use x11rb::protocol::xproto::{
-            Atom, AtomEnum, ClientMessageEvent, ConfigureWindowAux, ConnectionExt, EventMask,
-            PropMode, StackMode,
-        };
-        use x11rb::wrapper::ConnectionExt as _;
-
-        let Ok((conn, screen)) = x11rb::connect(None) else {
-            return false;
-        };
-        let Some(root) = conn.setup().roots.get(screen).map(|s| s.root) else {
-            return false;
-        };
-        let atom = |name: &[u8]| -> Option<Atom> {
-            Some(conn.intern_atom(false, name).ok()?.reply().ok()?.atom)
-        };
-        let (Some(wm_pid), Some(wm_state), Some(fullscreen), Some(above)) = (
-            atom(b"_NET_WM_PID"),
-            atom(b"_NET_WM_STATE"),
-            atom(b"_NET_WM_STATE_FULLSCREEN"),
-            atom(b"_NET_WM_STATE_ABOVE"),
-        ) else {
-            return false;
-        };
-        let Some(win) = find_own_capture_window(&conn, root, wm_pid) else {
-            return false;
-        };
-        if set_initial_property {
-            // If the WM hasn't handled MapRequest yet, EWMH reads _NET_WM_STATE from the property.
-            let _ = conn.change_property32(
-                PropMode::REPLACE,
-                win,
-                wm_state,
-                AtomEnum::ATOM,
-                &[fullscreen, above],
-            );
-        }
-        // If the WM already mapped the window, idempotent _NET_WM_STATE_ADD (= 1) applies both.
-        for state_atom in [fullscreen, above] {
-            let event = ClientMessageEvent::new(32, win, wm_state, [1, state_atom, 0, 1, 0]);
-            let _ = conn.send_event(
-                false,
-                root,
-                EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
-                event,
-            );
-        }
-        let _ = conn.configure_window(win, &ConfigureWindowAux::new().stack_mode(StackMode::ABOVE));
-        let _ = conn.flush();
-        true
-    }
-
-    /// Locates this process's mapped capture window on X11; GPUI 0.2.2's `X11Window::window_handle`
-    /// is `unimplemented!()`, so we match `_NET_WM_PID` and `WM_NAME`.
-    fn find_own_capture_window<C: x11rb::connection::Connection>(
-        conn: &C,
-        root: x11rb::protocol::xproto::Window,
-        wm_pid: x11rb::protocol::xproto::Atom,
-    ) -> Option<x11rb::protocol::xproto::Window> {
-        use x11rb::protocol::xproto::{AtomEnum, ConnectionExt};
-
-        let pid = std::process::id();
-        let mut queue = std::collections::VecDeque::from([(root, 0u8)]);
-        while let Some((parent, depth)) = queue.pop_front() {
-            let Ok(tree) = conn.query_tree(parent).ok().and_then(|c| c.reply().ok()).ok_or(()) else {
-                continue;
-            };
-            for &child in tree.children.iter().rev() {
-                let matches_pid = conn
-                    .get_property(false, child, wm_pid, AtomEnum::CARDINAL, 0, 1)
-                    .ok()
-                    .and_then(|c| c.reply().ok())
-                    .and_then(|r| r.value32()?.next())
-                    == Some(pid);
-                if matches_pid {
-                    let name = conn
-                        .get_property(false, child, AtomEnum::WM_NAME, AtomEnum::STRING, 0, 64)
-                        .ok()
-                        .and_then(|c| c.reply().ok())
-                        .map(|r| r.value);
-                    if name.as_deref() == Some(b"Enquadre capture") {
-                        return Some(child);
-                    }
-                }
-                if depth < 2 {
-                    queue.push_back((child, depth + 1));
-                }
-            }
-        }
-        None
-    }
 }
 
 #[cfg(target_os = "macos")]
 mod platform {
-    /// Not drawn on macOS yet: the system screenshot API used here leaves the pointer out.
-    pub fn draw_cursor(_: &mut image::RgbaImage, _: (i32, i32)) {}
-
-    use objc2_app_kit::{NSApplication, NSEvent, NSScreen};
+    use objc2_app_kit::{NSEvent, NSScreen};
     use objc2::MainThreadMarker;
+
+    /// Visible windows of other processes, front to back, as (x, y, width, height) in points
+    /// with a top-left origin. One window-list call: `xcap`'s windows look the whole list up
+    /// again for every property, which took about 100 ms per capture.
+    pub fn windows() -> Vec<(i32, i32, i32, i32)> {
+        use objc2::runtime::AnyObject;
+        use objc2_core_graphics::{CGWindowListCopyWindowInfo, CGWindowListOption};
+        use objc2_foundation::{NSArray, NSDictionary, NSNumber, NSString, ns_string};
+        let options = CGWindowListOption::OptionOnScreenOnly | CGWindowListOption::ExcludeDesktopElements;
+        let Some(list) = CGWindowListCopyWindowInfo(options, 0) else {
+            return Vec::new();
+        };
+        // CFArray and CFDictionary are toll-free bridged to their Foundation counterparts.
+        let list: &NSArray<NSDictionary<NSString, AnyObject>> =
+            unsafe { &*(objc2_core_foundation::CFRetained::as_ptr(&list).as_ptr() as *const _) };
+        let number = |d: &NSDictionary<NSString, AnyObject>, key: &NSString| {
+            d.objectForKey(key).and_then(|v| v.downcast::<NSNumber>().ok()).map(|n| n.doubleValue())
+        };
+        let own = f64::from(std::process::id());
+        list.iter()
+            .filter_map(|w| {
+                // Windows hidden from capture (sharing state 0) and the menu bar's status
+                // indicator are not what the pointer is over.
+                if number(&w, ns_string!("kCGWindowOwnerPID"))? == own
+                    || number(&w, ns_string!("kCGWindowSharingState"))? == 0.
+                    || number(&w, ns_string!("kCGWindowAlpha")).unwrap_or(1.) == 0.
+                {
+                    return None;
+                }
+                let name = w.objectForKey(ns_string!("kCGWindowName")).and_then(|v| v.downcast::<NSString>().ok());
+                if name.is_some_and(|n| n.to_string() == "StatusIndicator") {
+                    return None;
+                }
+                let bounds = w.objectForKey(ns_string!("kCGWindowBounds"))?.downcast::<NSDictionary>().ok()?;
+                let bounds: &NSDictionary<NSString, AnyObject> = unsafe { &*(&*bounds as *const NSDictionary as *const _) };
+                Some((
+                    number(bounds, ns_string!("X"))? as i32,
+                    number(bounds, ns_string!("Y"))? as i32,
+                    number(bounds, ns_string!("Width"))? as i32,
+                    number(bounds, ns_string!("Height"))? as i32,
+                ))
+            })
+            .collect()
+    }
 
     /// The pointer in points with a top-left origin, matching `xcap`'s monitor coordinates
     /// (AppKit measures from the bottom-left of the primary screen).
@@ -1686,59 +1673,6 @@ mod platform {
         let mtm = MainThreadMarker::new()?;
         let height = NSScreen::screens(mtm).firstObject()?.frame().size.height;
         Some((location.x as i32, (height - location.y) as i32))
-    }
-
-    fn native_window(window: &gpui::Window) -> Option<*mut objc2::runtime::AnyObject> {
-        use objc2::{msg_send, runtime::AnyObject};
-        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-        // GPUI's own `window_handle` method shadows the raw-window-handle trait's.
-        let Ok(RawWindowHandle::AppKit(handle)) = HasWindowHandle::window_handle(window).map(|h| h.as_raw()) else {
-            return None;
-        };
-        let view = handle.ns_view.as_ptr() as *mut AnyObject;
-        let ns_window: *mut AnyObject = unsafe { msg_send![view, window] };
-        (!ns_window.is_null()).then_some(ns_window)
-    }
-
-    /// Makes a GPUI window a borderless panel over the menu bar, Dock and open editor windows,
-    /// which GPUI's window options can't express.
-    pub fn cover_screen(window: &gpui::Window, _: &gpui::App) {
-        use objc2::{msg_send, runtime::AnyObject};
-        let Some(ns_window) = native_window(window) else {
-            return;
-        };
-        unsafe {
-            let _: () = msg_send![ns_window, setStyleMask: 0usize];
-            // NSScreenSaverWindowLevel: above the menu bar, the Dock, and open editor windows.
-            let _: () = msg_send![ns_window, setLevel: 1000isize];
-            // CanJoinAllSpaces (1 << 0) | FullScreenAuxiliary (1 << 8): stay on the active Space
-            // even when another app or editor is fullscreen.
-            let behavior: usize = (1 << 0) | (1 << 8);
-            let _: () = msg_send![ns_window, setCollectionBehavior: behavior];
-            let screen: *mut AnyObject = msg_send![ns_window, screen];
-            if !screen.is_null() {
-                let frame: objc2_foundation::NSRect = msg_send![screen, frame];
-                let _: () = msg_send![ns_window, setFrame: frame, display: true];
-            }
-            if let Some(mtm) = MainThreadMarker::new() {
-                #[allow(deprecated)]
-                NSApplication::sharedApplication(mtm).activateIgnoringOtherApps(true);
-            }
-            let _: () = msg_send![ns_window, orderFrontRegardless];
-            let _: () = msg_send![ns_window, makeKeyAndOrderFront: std::ptr::null::<AnyObject>()];
-        }
-    }
-
-    /// Orders the level-1000 capture window off screen immediately; GPUI's `MacWindow::drop`
-    /// closes the `NSWindow` asynchronously, which can leave it on screen past `selection_finished`.
-    pub fn dismiss_window(window: &gpui::Window) {
-        use objc2::{msg_send, runtime::AnyObject};
-        let Some(ns_window) = native_window(window) else {
-            return;
-        };
-        unsafe {
-            let _: () = msg_send![ns_window, orderOut: std::ptr::null::<AnyObject>()];
-        }
     }
 }
 
@@ -1930,112 +1864,6 @@ fn run_save() {
             }
             std::process::exit(0)
         });
-    });
-}
-
-/// The capture screen process: reads a `Selection`, covers its monitor, and acts on the choice.
-fn run_select() {
-    crate::trace("selector-start");
-    // Reading and preparing two Retina-sized textures can run alongside GPUI initialization.
-    let pixels = std::thread::spawn(|| {
-        let selection = Selection::read(&mut std::io::stdin().lock()).ok()?;
-        crate::trace("selection-read");
-        let frames = select_ui::frames(&selection.image);
-        crate::trace("textures-ready");
-        Some((selection, frames))
-    });
-    gpui_app(move |cx| {
-        crate::trace("gpui-ready");
-        let Some((selection, frames)) = pixels.join().expect("selector image worker panicked") else {
-            cx.quit();
-            return;
-        };
-        let origin: Point<gpui::Pixels> = point(px(selection.origin.0 as f32), px(selection.origin.1 as f32));
-        let display = cx
-            .displays()
-            .into_iter()
-            .min_by_key(|d| {
-                let o = d.bounds().origin;
-                ((f32::from(o.x) - f32::from(origin.x)).abs() + (f32::from(o.y) - f32::from(origin.y)).abs()) as i64
-            });
-        let Some(display) = display else {
-            cx.quit();
-            return;
-        };
-        let bounds = display.bounds();
-        let anchor = (selection.origin.0, selection.origin.1);
-        let scale = selection.scale;
-        let on_done: select_ui::DoneHandler = Rc::new(move |outcome, window, cx| {
-            use select_ui::Outcome;
-            let region = match &outcome {
-                Outcome::Copy(_, r) | Outcome::Save(_, r) | Outcome::Edit(_, r) | Outcome::Quick(_, r, _) => Some(*r),
-                Outcome::Cancel => None,
-            };
-            if let Some(r) = region
-                && reports_to_tray()
-            {
-                report(Report::Region(r));
-            }
-            #[cfg(target_os = "macos")]
-            platform::dismiss_window(window);
-            window.remove_window();
-            if let Outcome::Edit(image, r) = outcome {
-                // Keep a window open so the GPUI app doesn't quit with the selector.
-                let at = (
-                    anchor.0 + (r[2] as f32 / scale) as i32,
-                    anchor.1 + (r[3] as f32 / scale) as i32,
-                );
-                open_editor_window(image, crate::protocol::CAPTURE.to_owned(), at, cx);
-                cx.defer(|_| selection_finished());
-            } else {
-                // GPUI removes the capture window at the end of its update.
-                cx.defer(move |cx| {
-                    selection_finished();
-                    match outcome {
-                        Outcome::Cancel => {}
-                        Outcome::Copy(image, _) => copy_from_child(Clip::Image(image), cx),
-                        Outcome::Quick(image, _, quick) => quick_finish(image, quick),
-                        Outcome::Save(image, _) => hand_to("--save", image, anchor),
-                        Outcome::Edit(..) => unreachable!(),
-                    }
-                });
-            }
-        });
-        let options = WindowOptions {
-            // Request Windowed on both macOS and X11; `platform::cover_screen` applies the
-            // native fullscreen/overlay state once mapped so X11 doesn't send a double toggle.
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            titlebar: Some(gpui::TitlebarOptions {
-                title: Some("Enquadre capture".into()),
-                ..Default::default()
-            }),
-            focus: true,
-            // cover_screen orders the borderless macOS window front after sizing it.
-            show: !cfg!(target_os = "macos"),
-            display_id: Some(display.id()),
-            is_movable: false,
-            // No window-manager frame: the screen must line up with the screenshot pixel for pixel.
-            window_decorations: Some(gpui::WindowDecorations::Client),
-            ..Default::default()
-        };
-        let opened = cx.open_window(options, |window, cx| {
-            platform::cover_screen(window, cx);
-            crate::trace("window-shown");
-            if crate::tracing() {
-                // GPUI runs frame callbacks before presenting. The following refresh is an
-                // upper bound on the first present, not a measurement of display scanout.
-                window.on_next_frame(|window, _| {
-                    window.on_next_frame(|_, _| crate::trace("after-first-present"));
-                });
-            }
-            cx.new(|cx| select_ui::SelectView::new(selection, frames, on_done, window, cx))
-        });
-        if opened.is_err() {
-            cx.quit();
-        } else {
-            crate::trace("first-draw-done");
-        }
-        cx.activate(true);
     });
 }
 

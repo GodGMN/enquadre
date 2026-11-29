@@ -15,7 +15,12 @@
 # set to, so their portable copies are set to open it and nothing else; enquadre opens it from the
 # Edit button on its capture screen. Flameshot and Lightshot draw on the capture screen itself, so
 # for them only the memory with a region selected is read.
-param([string]$Tools, [string]$Latency, [string]$Out, [int]$Idle = 180, [int]$Runs = 21, [string[]]$Only, [string]$LightshotKeys = 'snapshot', [switch]$Editor)
+#
+# With -Pattern, the presses use the latency tool's `pattern` mode instead: the content-checked
+# timing of bench/mac-latency and bench/linux-latency, over the latency tool's own test pattern. A
+# press counts when the tool's frozen screenshot covers the pattern (`frozen`); the median is over
+# presses 2-21, as before.
+param([string]$Tools, [string]$Latency, [string]$Out, [int]$Idle = 180, [int]$Runs = 21, [string[]]$Only, [string]$LightshotKeys = 'snapshot', [switch]$Editor, [switch]$Pattern)
 $ErrorActionPreference = 'Stop'
 
 $settings = Join-Path $env:TEMP 'enquadre-bench-settings'
@@ -157,7 +162,7 @@ foreach ($t in $suite) {
     Start-Sleep -Seconds 20
     Get-Process -Name $t.Procs -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | ForEach-Object { $_.CloseMainWindow() | Out-Null }
     if ($t.CloseTitles) { CloseWindows $t.Procs $t.CloseTitles }
-    if ($t.Warmup) { & $Latency $t.Keys 2 1500 | Out-Null }
+    if ($t.Warmup) { if ($Pattern) { & $Latency pattern $t.Keys 2 1500 | Out-Null } else { & $Latency $t.Keys 2 1500 | Out-Null } }
     Start-Sleep -Seconds $Idle
   }
   if ($Editor) {
@@ -180,6 +185,26 @@ foreach ($t in $suite) {
   }
   $memory = @()
   if ($t.Procs) { for ($i = 0; $i -lt 12; $i++) { $memory += PrivateMB $t.Procs; Start-Sleep -Seconds 5 } }
+  if ($Pattern) {
+    $presses = @(& $Latency pattern $t.Keys $Runs 1500 | ForEach-Object { $_ | ConvertFrom-Json })
+    # Presses 2-21 (the first can include a cold start), without the misses.
+    $frozen = @($presses | Select-Object -Skip 1 | Where-Object { $null -ne $_.frozen } | ForEach-Object { [double]$_.frozen })
+    $results += [pscustomobject]@{
+      tool = $t.Name; version = $(if ($t.Version) { $t.Version } else { Version $t.Exe }); keys = $t.Keys; disk_mb = (DiskMB $t)
+      idle_private_mb = (Median $memory); memory_samples = $memory
+      first_frozen_ms = $presses[0].frozen
+      frozen_median_ms = (Median $frozen)
+      frozen_min_ms = ($frozen | Measure-Object -Minimum).Minimum
+      frozen_max_ms = ($frozen | Measure-Object -Maximum).Maximum
+      appear_median_ms = (Median @($presses | Select-Object -Skip 1 | Where-Object { $null -ne $_.appear } | ForEach-Object { [double]$_.appear }))
+      misses = @($presses | Where-Object { $null -eq $_.frozen }).Count
+      runs_frozen_ms = @($presses | ForEach-Object { $_.frozen })
+      runs = $presses
+    }
+    Write-Host ($results[-1] | ConvertTo-Json -Compress -Depth 4)
+    if ($t.Procs) { Get-Process -Name $t.Procs -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 3 }
+    continue
+  }
   # The tool's process names: a whole-screen redraw counts as its capture screen only while one of
   # its windows is in front (see the latency tool).
   $presses = @(& $Latency $t.Keys $Runs 1500 (($t.Procs | ForEach-Object { "$_.exe" }) -join ',') | ForEach-Object { $_ | ConvertFrom-Json })

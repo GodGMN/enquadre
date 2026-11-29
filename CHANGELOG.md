@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### 0.1.3
+
+- The capture screen opens faster on macOS and X11, because the tray now draws it itself instead of starting a separate process. The frozen screenshot appears about 36 ms after the shortcut on an M5 Mac and about 89 ms on X11.
+- On macOS, the capture screen takes keyboard focus, so Esc closes it, and Include Cursor now draws the pointer.
+- The default Linux shortcut is now Ctrl+Shift+F9, because Super+Shift+S does not reach apps on some desktops, such as Cinnamon.
+- Enquadre tells you when a new release is out. It never downloads or installs anything by itself.
+- On Windows, tray notifications are off by default. Turn them on in Settings.
+- You can start a new capture while editor windows are open.
+
 ### 0.1.2
 
 - Change the capture shortcut right in the settings window. The separate dialog is gone.

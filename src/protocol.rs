@@ -2,8 +2,6 @@
 //! a dedicated report pipe. All integers are little-endian; images are raw RGBA.
 //!
 //! - `Handoff` (tray to editor, every platform): an image for `Enquadre --editor`.
-//! - `Selection` (tray to capture screen, macOS and Linux): a monitor's screenshot for
-//!   `Enquadre --select`, with the windows a click can snap to.
 //! - `Report` (child to tray, macOS and Linux): results the long-lived tray must act on.
 //!   Copies go through the tray because on Linux the clipboard belongs to a running process:
 //!   an editor that copied and then closed would take the copied image with it.
@@ -113,63 +111,23 @@ impl Handoff {
     }
 }
 
-/// A capture for the capture screen: one monitor's pixels and where that monitor is.
-pub struct Selection {
-    pub image: RgbaImage,
-    /// The monitor's top-left in screen coordinates (logical on macOS, physical elsewhere), so
-    /// the capture window covers it exactly.
-    pub origin: (i32, i32),
-    /// Physical pixels per logical pixel on that monitor.
-    pub scale: f32,
-    /// Windows a click selects, front to back, in image pixels.
-    pub targets: Vec<Rect>,
-    /// The last selection used on this monitor, for R.
-    pub last: Option<Rect>,
-    /// Quick copy and save: what finishing the selection does instead of showing the bar.
-    pub quick: crate::settings::QuickActions,
+/// How the capture screen ended. Every choice except Cancel carries the selection.
+pub enum Outcome {
+    Copy(RgbaImage, Rect),
+    Save(RgbaImage, Rect),
+    Edit(RgbaImage, Rect),
+    /// The selection was made under quick copy or save: run these on it.
+    Quick(RgbaImage, Rect, crate::settings::QuickActions),
+    Cancel,
 }
 
-impl Selection {
-    /// Layout: origin, scale, a has-last flag and the last rect (zeros when absent), the
-    /// quick-action bits (1 copy, 2 save), the target count and targets, then the image.
-    pub fn write(&self, out: &mut impl Write) -> io::Result<()> {
-        let mut header = Vec::new();
-        put_i32(&mut header, self.origin.0);
-        put_i32(&mut header, self.origin.1);
-        header.extend_from_slice(&self.scale.to_le_bytes());
-        header.push(u8::from(self.last.is_some()));
-        self.last.unwrap_or_default().iter().for_each(|&v| put_i32(&mut header, v));
-        header.push(u8::from(self.quick.copy) | u8::from(self.quick.save) << 1);
-        put_u32(&mut header, self.targets.len() as u32);
-        for rect in &self.targets {
-            rect.iter().for_each(|&v| put_i32(&mut header, v));
+impl Outcome {
+    /// The selected region (image pixels), unless the capture was cancelled.
+    pub fn region(&self) -> Option<Rect> {
+        match self {
+            Outcome::Copy(_, r) | Outcome::Save(_, r) | Outcome::Edit(_, r) | Outcome::Quick(_, r, _) => Some(*r),
+            Outcome::Cancel => None,
         }
-        out.write_all(&header)?;
-        put_image(out, &self.image)
-    }
-
-    pub fn read(input: &mut impl Read) -> io::Result<Selection> {
-        let rect = |input: &mut dyn Read| -> io::Result<Rect> {
-            let mut input = input;
-            Ok([get_i32(&mut input)?, get_i32(&mut input)?, get_i32(&mut input)?, get_i32(&mut input)?])
-        };
-        let origin = (get_i32(input)?, get_i32(input)?);
-        let scale = f32::from_bits(get_u32(input)?);
-        let mut flag = [0u8; 1];
-        input.read_exact(&mut flag)?;
-        let last = rect(input)?;
-        let mut quick = [0u8; 1];
-        input.read_exact(&mut quick)?;
-        let count = get_u32(input)? as usize;
-        let targets = (0..count).map(|_| rect(input)).collect::<io::Result<_>>()?;
-        Ok(Selection {
-            origin,
-            scale,
-            last: (flag[0] == 1).then_some(last),
-            quick: crate::settings::QuickActions { copy: quick[0] & 1 != 0, save: quick[0] & 2 != 0 },
-            targets,
-            image: get_image(input)?,
-        })
     }
 }
 
@@ -240,23 +198,6 @@ mod tests {
     #[test]
     fn messages_round_trip() {
         let image = RgbaImage::from_fn(3, 2, |x, y| image::Rgba([x as u8, y as u8, 7, 255]));
-        let selection = Selection {
-            image: image.clone(),
-            origin: (-1920, 40),
-            scale: 1.5,
-            targets: vec![[0, 0, 10, 10], [2, 3, 4, 5]],
-            last: Some([1, 1, 2, 2]),
-            quick: crate::settings::QuickActions { copy: false, save: true },
-        };
-        let mut bytes = Vec::new();
-        selection.write(&mut bytes).unwrap();
-        let back = Selection::read(&mut bytes.as_slice()).unwrap();
-        assert_eq!(
-            (back.origin, back.scale, back.targets, back.last, back.quick),
-            ((-1920, 40), 1.5, selection.targets, selection.last, selection.quick)
-        );
-        assert_eq!(back.image, image);
-
         let mut bytes = Vec::new();
         Handoff { image: image.clone(), name: "shot.png".into(), anchor: (5, -6), previous: 42 }.write(&mut bytes).unwrap();
         Report::Region([1, 2, 3, 4]).write(&mut bytes).unwrap();

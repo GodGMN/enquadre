@@ -7,7 +7,7 @@
 //! the Linux preview build can render it to PNG for checking.
 
 use resvg::{tiny_skia, usvg};
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock, Mutex};
 
 /// What the capture screen's buttons do. Every capture screen (Windows, X11/macOS, Wayland)
 /// shows these, in this order; the first is the default (Enter).
@@ -188,6 +188,23 @@ pub fn button_spans(buttons: Buttons) -> [(f32, f32); Action::ALL.len()] {
 /// The action bar. `hover` lightens a button; `focus` draws the keyboard ring.
 pub fn bar(scale: f32, buttons: Buttons, hover: Option<usize>, focus: Option<usize>, pressed: Option<usize>) -> Sprite {
     let (w, h) = bar_size(buttons);
+    let body = bar_buttons(buttons, hover, focus, pressed);
+    // The buttons go over a cached panel: the panel's shadow blur is most of a bar's cost, and
+    // only the buttons change while the pointer moves over them.
+    let base = bar_base(scale, buttons);
+    let mut out = sprite(&format!("{DEFS}{body}"), w, h, scale, SHADOW);
+    for (top, under) in out.rgba.chunks_exact_mut(4).zip(base.rgba.chunks_exact(4)) {
+        // Premultiplied "over": the buttons on top of the panel.
+        let keep = 255 - u16::from(top[3]);
+        for (t, u) in top.iter_mut().zip(under) {
+            *t += ((u16::from(*u) * keep + 127) / 255) as u8;
+        }
+    }
+    out
+}
+
+/// The bar's buttons as SVG, in the bar's logical coordinates.
+fn bar_buttons(buttons: Buttons, hover: Option<usize>, focus: Option<usize>, pressed: Option<usize>) -> String {
     let mut body = String::new();
     for (i, (action, (x, bw))) in Action::ALL.into_iter().zip(button_spans(buttons)).enumerate() {
         let (label, icon) = (action.label(), action.icon());
@@ -227,7 +244,21 @@ pub fn bar(scale: f32, buttons: Buttons, hover: Option<usize>, focus: Option<usi
             BAR_PAD + BUTTON_H / 2. + 5.
         );
     }
-    sprite(&panel(w, h, 12., &body), w, h, scale, SHADOW)
+    body
+}
+
+/// The bar's panel and shadow without buttons, per scale and button style.
+fn bar_base(scale: f32, buttons: Buttons) -> Arc<Sprite> {
+    /// (scale bits, button style, panel): a handful of entries at most.
+    static BASES: Mutex<Vec<(u32, Buttons, Arc<Sprite>)>> = Mutex::new(Vec::new());
+    let key = scale.to_bits();
+    if let Some((_, _, base)) = BASES.lock().unwrap().iter().find(|(s, b, _)| *s == key && *b == buttons) {
+        return base.clone();
+    }
+    let (w, h) = bar_size(buttons);
+    let base = Arc::new(sprite(&panel(w, h, 12., true, ""), w, h, scale, SHADOW));
+    BASES.lock().unwrap().push((key, buttons, base.clone()));
+    base
 }
 
 /// The keyboard focus ring for a button at (x, y, w, h): 1.5 px, inset 1 px, concentric with
@@ -250,7 +281,8 @@ pub fn badge(scale: f32, text: &str) -> Sprite {
     let body = format!(
         r#"<text x="8" y="16.5" font-family="JetBrains Mono" font-size="{size}" fill="{SUBTLE}">{text}</text>"#
     );
-    sprite(&panel(w, h, 7., &body), w, h, scale, 0.)
+    // No shadow: the sprite has no margin for one, so it would be blurred and then clipped.
+    sprite(&panel(w, h, 7., false, &body), w, h, scale, 0.)
 }
 
 /// The capture-delay countdown shown by the pointer: the seconds left in a small panel, with a
@@ -260,7 +292,7 @@ pub fn countdown(scale: f32, seconds: u8) -> Sprite {
     let body = format!(
         r#"<text x="20" y="27" text-anchor="middle" font-family="JetBrains Mono" font-size="18" fill="{TEXT}">{seconds}</text>"#
     );
-    sprite(&panel(w, h, 12., &body), w, h, scale, SHADOW)
+    sprite(&panel(w, h, 12., true, &body), w, h, scale, SHADOW)
 }
 
 /// JetBrains Mono advances are 0.6 em for every glyph.
@@ -288,16 +320,19 @@ pub fn logo_colored(px: u32, color: &str) -> Sprite {
     }
 }
 
-/// edit.here's floating panel: top-lit gradient, 1px edge, and the editor panels' two-layer
-/// shadow (visible only when the sprite has a margin for it).
-fn panel(w: f32, h: f32, radius: f32, body: &str) -> String {
-    format!(
-        r##"<defs>
+/// Gradients and the shadow filter the panel and its buttons refer to.
+const DEFS: &str = r##"<defs>
 <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e2e31"/><stop offset="1" stop-color="#1f1f22"/></linearGradient>
 <linearGradient id="primary" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a43459"/><stop offset="1" stop-color="#8d264a"/></linearGradient>
 <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.2"/><feDropShadow dx="0" dy="6" stdDeviation="6" flood-opacity="0.28"/></filter>
-</defs>
-<rect width="{w}" height="{h}" rx="{radius}" fill="url(#panel)" filter="url(#shadow)"/>
+</defs>"##;
+
+/// edit.here's floating panel: top-lit gradient, 1px edge, and with `shadow` the editor panels'
+/// two-layer shadow (the sprite needs a margin for it).
+fn panel(w: f32, h: f32, radius: f32, shadow: bool, body: &str) -> String {
+    let filter = if shadow { r#" filter="url(#shadow)""# } else { "" };
+    format!(
+        r##"{DEFS}<rect width="{w}" height="{h}" rx="{radius}" fill="url(#panel)"{filter}/>
 <rect x="0.5" y="0.5" width="{}" height="{}" rx="{}" fill="none" stroke="#80808a33"/>
 {body}"##,
         w - 1.,
@@ -346,6 +381,17 @@ fn sprite(body: &str, w: f32, h: f32, scale: f32, margin: f32) -> Sprite {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bar_over_cached_panel_matches_one_pass() {
+        let (w, h) = bar_size(Buttons::Labeled);
+        for state in [(None, None, None), (Some(1), Some(0), None), (Some(2), None, Some(2))] {
+            let composed = bar(2., Buttons::Labeled, state.0, state.1, state.2);
+            let one = sprite(&panel(w, h, 12., true, &bar_buttons(Buttons::Labeled, state.0, state.1, state.2)), w, h, 2., SHADOW);
+            let worst = composed.rgba.iter().zip(&one.rgba).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
+            assert!(worst <= 2, "differs by {worst}");
+        }
+    }
 
     /// Each button's icon-and-label ink should sit visually centered: the gaps to the button's
     /// edges may differ by the optical allowance, not by a mis-measured label.

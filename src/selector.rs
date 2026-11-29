@@ -1,5 +1,4 @@
-//! What the capture screen does with the pointer and keyboard, shared by all three capture
-//! screens (Windows GDI in `win.rs`, GPUI in `select_ui.rs`, Wayland in `wayland.rs`). Each of
+//! What the capture screen does with the pointer and keyboard, shared by the native capture screens. Each of
 //! those only draws `Selector`'s state and translates its own input events into calls here, so
 //! a behavior change (a new key, a fix to dragging) is made once.
 //!

@@ -1,0 +1,68 @@
+{
+ "machine": {
+  "os": "Microsoft Windows 10 Pro 10.0.19045.0",
+  "cpu": "AMD Ryzen 5 5600X 6-Core Processor",
+  "gpu": "NVIDIA GeForce GTX 1660 SUPER",
+  "date": "2026-11-29",
+  "display": "1920x1080 at 239 Hz (primary), two more monitors attached"
+ },
+ "method": "bench/windows.ps1 with bench/latency (DXGI desktop duplication), wrapped by bench/run-3/run.ps1 (owner's apps paused, enquadre alone); 21 presses of Ctrl+Print Screen, first press after 200 s (20 s start + 180 s idle), median of the other 20; memory is the private working set, median of 12 samples over 60 s.",
+ "results": [
+  {
+   "tool": "enquadre",
+   "version": "0.1.2",
+   "keys": "ctrl+snapshot",
+   "disk_mb": 7.8,
+   "idle_private_mb": 1.2,
+   "memory_samples": [
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2
+   ],
+   "first_ms": 82.5,
+   "median_ms": 69.9,
+   "misses": 0,
+   "runs_ms": [
+    82.5,
+    70.8,
+    75,
+    69.9,
+    71.4,
+    83.7,
+    70.7,
+    72.2,
+    66.5,
+    69,
+    65.2,
+    75.2,
+    65.9,
+    72.9,
+    77.1,
+    65.9,
+    72.1,
+    68.8,
+    66.7,
+    66.4,
+    69.9
+   ],
+   "windows": [
+    "Enquadre.exe/Enquadre.Window"
+   ],
+   "closed": [
+    "escape=21"
+   ],
+   "download_bytes": 2513910,
+   "download_note": "enquadre-0.1.2-windows-x64-Setup.exe (GitHub release asset; the portable zip measured here is 3521323 bytes)",
+   "note": null
+  }
+ ]
+}
