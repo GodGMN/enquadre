@@ -638,6 +638,8 @@ pub(super) fn overlay_key(hwnd: HWND, key: u32) {
     let key = match key as u16 {
         VK_ESCAPE => Key::Escape,
         VK_RETURN => Key::Enter,
+        0x43 if held(VK_CONTROL) && !held(VK_SHIFT) && !held(VK_MENU)
+            && !held(VK_LWIN) && !held(VK_RWIN) => Key::Copy,
         VK_SPACE => Key::Space,
         VK_TAB => Key::Tab,
         VK_LEFT => Key::Left,

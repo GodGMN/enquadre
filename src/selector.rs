@@ -14,6 +14,7 @@ use crate::settings;
 pub enum Key {
     Escape,
     Enter,
+    Copy,
     Space,
     Tab,
     Left,
@@ -286,6 +287,7 @@ impl Selector {
                 self.space.get_or_insert(self.cursor);
                 return Response::Ignored;
             }
+            Key::Copy if self.selected => return Response::Done(Action::Copy),
             Key::Enter if self.selected => return Response::Done(Action::ALL[self.focus.unwrap_or(0)]),
             Key::Space if self.selected => match self.focus {
                 Some(focus) => return Response::Done(Action::ALL[focus]),
@@ -409,6 +411,8 @@ mod tests {
         s.pointer_down((0, 0), Some(1));
         assert_eq!(s.pointer_up((0, 0), Some(1)), Response::Done(Action::Save));
         assert_eq!(s.key(Key::Enter, Mods::default()), Response::Done(Action::Save));
+        assert_eq!(s.key(Key::Copy, Mods::default()), Response::Done(Action::Copy));
+        assert_eq!(selector().key(Key::Copy, Mods::default()), Response::Ignored);
     }
 
     #[test]

@@ -49,7 +49,8 @@ on linux, the tray requires a statusnotifieritem host such as kde, xfce, cinnamo
 | --- | --- |
 | drag | select a region |
 | click | select the window under the pointer |
-| enter | copy the selection |
+| ctrl+c (cmd+c on macos) | copy the selection |
+| enter | activate the focused action (copy by default) |
 | tab, space | move between copy, save and edit, and press the focused one |
 | arrows | move the selection by a pixel (ctrl: 10 px) |
 | shift+arrows | resize the selection by a pixel (ctrl: 10 px) |
