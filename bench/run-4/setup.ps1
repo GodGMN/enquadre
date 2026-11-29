@@ -9,7 +9,7 @@ $t = 'D:\enquadre-bench\tools'
 $dl = 'D:\enquadre-bench\dl'
 New-Item -ItemType Directory -Force $t, $dl | Out-Null
 $zips = [ordered]@{
-  'enquadre'  = 'https://github.com/Microck/enquadre/releases/download/v0.1.4/enquadre-0.1.4-windows-x64-portable.zip'
+  'enquadre'  = 'https://github.com/Microck/enquadre/releases/download/v0.1.5/enquadre-0.1.5-windows-x64-portable.zip'
   'ShareX'    = 'https://github.com/ShareX/ShareX/releases/download/v22.5.0/ShareX-22.5.0-portable-x64.zip'
   'Greenshot' = 'https://github.com/greenshot/greenshot/releases/download/v1.3.328/Greenshot-PORTABLE-1.3.328-RELEASE.zip'
   'flameshot' = 'https://github.com/flameshot-org/flameshot/releases/download/v15.0.0/flameshot-15.0.0-win64.zip'
@@ -26,7 +26,7 @@ foreach ($k in $zips.Keys) {
   "$k $((Get-Item $z).Length) $((Get-FileHash $z -Algorithm SHA256).Hash)"
   Expand-Archive $z -DestinationPath "$t\$k" -Force
 }
-Invoke-WebRequest 'https://github.com/Microck/enquadre/releases/download/v0.1.4/SHA256SUMS.txt' -OutFile "$dl\SHA256SUMS.txt" -UseBasicParsing
+Invoke-WebRequest 'https://github.com/Microck/enquadre/releases/download/v0.1.5/SHA256SUMS.txt' -OutFile "$dl\SHA256SUMS.txt" -UseBasicParsing
 $want = ((Get-Content "$dl\SHA256SUMS.txt" | Where-Object { $_ -match 'windows-x64-portable\.zip' }) -split '\s+')[0]
 $have = (Get-FileHash "$dl\enquadre.zip" -Algorithm SHA256).Hash
 if ($want.ToUpper() -ne $have) { throw "enquadre portable SHA-256 $have does not match SHA256SUMS.txt ($want)" }
