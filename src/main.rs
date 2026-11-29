@@ -1,11 +1,12 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod after;
-// The capture overlay is Windows-only; Linux builds chrome only for its render test.
 #[cfg_attr(not(windows), allow(dead_code))]
 mod chrome;
 mod edit;
 mod editor_ui;
+#[cfg(target_os = "macos")]
+mod mac_overlay;
 // Windows uses only the editor handoff; the capture-screen messages are for macOS and Linux.
 mod ocr;
 #[cfg_attr(windows, allow(dead_code))]
@@ -19,8 +20,11 @@ mod update;
 mod welcome;
 #[cfg(windows)]
 mod pixels;
+#[cfg(target_os = "linux")]
+#[path = "x11-overlay.rs"]
+mod x11_overlay;
 #[cfg(not(windows))]
-mod select_ui;
+mod countdown;
 #[cfg(not(windows))]
 mod unix;
 #[cfg(target_os = "linux")]
@@ -126,10 +130,9 @@ fn main() {
             }),
             Some("--countdown") => {
                 let seconds = args.next().and_then(|s| s.to_str()?.parse().ok()).unwrap_or(3);
-                return select_ui::run_countdown(seconds);
+                return countdown::run_countdown(seconds);
             }
             Some("--save") => unix::Launch::Save,
-            Some("--select") => unix::Launch::Select,
             Some("--editor") => unix::Launch::Editor,
             Some("--open") => unix::Launch::Open,
             Some("--settings") => return settings_ui::run(),

@@ -35,7 +35,7 @@ download the build for windows, macos or linux from [releases](https://github.co
 | windows 10 and 11, x64 and arm64 | installer (`-Setup.exe`) or portable zip | **Ctrl+PrtSc** |
 | macos 12+, apple silicon | `.dmg` (arm64) | **Cmd+Shift+1** |
 | macos 12+, intel | `.dmg` (x64) | **Cmd+Shift+1** |
-| linux, amd64 and arm64 | AppImage, Flatpak or `.tar.gz` | **Super+Shift+S** |
+| linux, amd64 and arm64 | AppImage, Flatpak or `.tar.gz` | **Ctrl+Shift+F9** (X11) |
 
 release files follow `enquadre-<version>-<platform>-<arch>`, and each release includes `SHA256SUMS.txt`. the windows installer is 2.5 mb and needs no admin rights. the portable zip holds the same executable, and both read settings from the same folder. macos builds are signed and notarized.
 
