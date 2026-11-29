@@ -114,16 +114,31 @@ pub(super) fn dark_menus() {
     }
 }
 
-/// A short, silent notification from the tray icon. Realtime: Windows drops it rather than
-/// queueing it in the notification center when it can't show it right away.
+/// A short, silent notification from the tray icon, skipped when tray notifications are off.
+/// Realtime: Windows drops it rather than queueing it in the notification center when it can't
+/// show it right away.
 pub(super) fn notify(message: &str) {
     APP.with(|app| app.borrow_mut().notified = None);
+    if settings::load().notifications {
+        show_notification(message);
+    }
+}
+
+/// A notification about the saved file `path`; clicking it shows the file in Explorer. Skipped
+/// when tray notifications are off.
+pub(super) fn notify_saved(message: &str, path: &std::path::Path) {
+    if !settings::load().notifications {
+        APP.with(|app| app.borrow_mut().notified = None);
+        return;
+    }
+    APP.with(|app| app.borrow_mut().notified = Some(NotificationTarget::File(path.to_owned())));
     show_notification(message);
 }
 
-/// A notification about the saved file `path`; clicking it shows the file in Explorer.
-pub(super) fn notify_saved(message: &str, path: &std::path::Path) {
-    APP.with(|app| app.borrow_mut().notified = Some(NotificationTarget::File(path.to_owned())));
+/// A tray notification for an error or shortcut conflict; always shown even when tray
+/// notifications are off, so failures are never lost silently.
+pub(super) fn notify_error(message: &str) {
+    APP.with(|app| app.borrow_mut().notified = None);
     show_notification(message);
 }
 
@@ -160,10 +175,11 @@ pub(super) fn handle_update_result(
             );
         }
         Ok(crate::update::CheckResult::UpToDate) if manual => {
-            notify(&format!("Enquadre {} is up to date.", env!("CARGO_PKG_VERSION")));
+            APP.with(|app| app.borrow_mut().notified = None);
+            show_notification(&format!("Enquadre {} is up to date.", env!("CARGO_PKG_VERSION")));
         }
         Err(error) if manual => {
-            notify(&format!("Could not check for updates: {error}"));
+            notify_error(&format!("Could not check for updates: {error}"));
         }
         _ => {}
     }

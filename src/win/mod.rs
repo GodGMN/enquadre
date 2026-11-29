@@ -383,23 +383,23 @@ fn after_capture(image: RgbaImage, saved: Option<PathBuf>) {
             Some(path) => crate::after::run(&command, path),
             None => crate::after::run_on_image(&command, &image),
         };
-        let message = match outcome {
-            Ok(Some(link)) if pixels::copy_text_from_worker(&link) => format!("Copied link {link}"),
+        let (message, is_error) = match outcome {
+            Ok(Some(link)) if pixels::copy_text_from_worker(&link) => (format!("Copied link {link}"), false),
             Ok(Some(_)) => {
                 let message = "Could not copy the after-capture link.";
                 if tray == 0 {
                     alert(null_mut(), message);
                     return;
                 }
-                message.to_owned()
+                (message.to_owned(), true)
             }
             Ok(None) => return,
-            Err(error) => format!("After-capture command failed: {error}"),
+            Err(error) => (format!("After-capture command failed: {error}"), true),
         };
         if tray != 0 {
             let message = Box::into_raw(Box::new(message));
             unsafe {
-                if PostMessageW(tray as HWND, NOTIFY, 0, message as isize) == 0 {
+                if PostMessageW(tray as HWND, NOTIFY, usize::from(is_error), message as isize) == 0 {
                     drop(Box::from_raw(message));
                 }
             }
@@ -474,10 +474,15 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
                     end_shortcut_edit();
                     return 0;
                 }
-                // A notification from a worker thread (OCR), as a boxed string.
+                // A notification from a worker thread (after-capture), as a boxed string;
+                // wp != 0 marks an error that shows even when tray notifications are off.
                 NOTIFY => {
                     let message = Box::from_raw(lp as *mut String);
-                    notify(&message);
+                    if wp != 0 {
+                        notify_error(&message);
+                    } else {
+                        notify(&message);
+                    }
                     return 0;
                 }
                 UPDATE_CHECKED => {

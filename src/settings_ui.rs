@@ -17,7 +17,7 @@ use gpui::{
 };
 
 const WIDTH: f32 = 440.;
-const HEIGHT: f32 = 860.;
+const HEIGHT: f32 = if cfg!(windows) { 902. } else { 860. };
 
 enum UpdateStatus {
     Idle,
@@ -504,50 +504,62 @@ impl Render for SettingsView {
                 ),
             );
 
-        let after = Self::section("After capture").child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(6.))
-                .px(px(10.))
-                .child(
-                    div()
-                        .id("command")
-                        .track_focus(&self.command_focus)
-                        .flex()
-                        .items_center()
-                        .h(px(36.))
-                        .px(px(10.))
-                        .rounded(px(8.))
-                        .bg(rgb(RAISED))
-                        .border_1()
-                        .border_color(if typing { rgba(FOCUS) } else { rgba(EDGE) })
-                        .cursor_text()
-                        .overflow_hidden()
-                        .font_family(MONO_FONT)
-                        .text_size(px(12.))
-                        .on_click(cx.listener(|this, _, window, _| this.command_focus.focus(window)))
-                        .on_key_down(cx.listener(Self::command_key))
-                        .child(if self.command.is_empty() && !typing {
-                            div().text_color(rgb(QUIET)).child("curl -s -F file=@{file} https://…")
-                        } else {
-                            // A long command shows its end, where typing happens. 50 characters of
-                            // 12 px JetBrains Mono (0.6 em each) fill the 400 px field.
-                            div()
-                                .flex()
-                                .w_full()
-                                .when(self.command.chars().count() > 50, |s| s.justify_end())
-                                .child(self.command.clone())
-                        })
-                        .when(typing, |s| s.child(div().w(px(1.5)).h(px(16.)).ml(px(1.)).bg(rgb(TEXT)))),
-                )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(rgb(if self.command_problem.is_some() { 0xff8a8a } else { QUIET }))
-                        .child(self.command_problem.unwrap_or("Runs after every copy or save. {file} is the image; a link it prints is copied.")),
-                ),
-        );
+        let notifications = s.notifications;
+        let after = Self::section("After capture")
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.))
+                    .px(px(10.))
+                    .when(cfg!(windows), |d| d.pb(px(4.)))
+                    .child(
+                        div()
+                            .id("command")
+                            .track_focus(&self.command_focus)
+                            .flex()
+                            .items_center()
+                            .h(px(36.))
+                            .px(px(10.))
+                            .rounded(px(8.))
+                            .bg(rgb(RAISED))
+                            .border_1()
+                            .border_color(if typing { rgba(FOCUS) } else { rgba(EDGE) })
+                            .cursor_text()
+                            .overflow_hidden()
+                            .font_family(MONO_FONT)
+                            .text_size(px(12.))
+                            .on_click(cx.listener(|this, _, window, _| this.command_focus.focus(window)))
+                            .on_key_down(cx.listener(Self::command_key))
+                            .child(if self.command.is_empty() && !typing {
+                                div().text_color(rgb(QUIET)).child("curl -s -F file=@{file} https://…")
+                            } else {
+                                // A long command shows its end, where typing happens. 50 characters of
+                                // 12 px JetBrains Mono (0.6 em each) fill the 400 px field.
+                                div()
+                                    .flex()
+                                    .w_full()
+                                    .when(self.command.chars().count() > 50, |s| s.justify_end())
+                                    .child(self.command.clone())
+                            })
+                            .when(typing, |s| s.child(div().w(px(1.5)).h(px(16.)).ml(px(1.)).bg(rgb(TEXT)))),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .text_color(rgb(if self.command_problem.is_some() { 0xff8a8a } else { QUIET }))
+                            .child(self.command_problem.unwrap_or("Runs after every copy or save. {file} is the image; a link it prints is copied.")),
+                    ),
+            )
+            .when(cfg!(windows), |section| {
+                section.child(self.toggle(
+                    "notifications",
+                    "Tray notifications",
+                    notifications,
+                    |s| s.notifications = !s.notifications,
+                    cx,
+                ))
+            });
 
         let updates = if self.install.is_managed() {
             let manager = self.install.manager_name().unwrap_or("your package manager");
