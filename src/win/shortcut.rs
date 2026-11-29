@@ -93,7 +93,7 @@ pub(super) fn end_shortcut_edit() {
         } else {
             format!("The capture shortcut {} is taken. Choose another in Settings.", shortcut_name(key))
         };
-        notify(&message);
+        notify_error(&message);
     }
 }
 
@@ -105,7 +105,7 @@ pub(super) fn register(key: (u32, u32)) -> bool {
     APP.with(|app| app.borrow_mut().shortcut = Some(key));
     // Derive quick shortcuts from the key that was just registered.
     if let Some(problem) = register_quick(key) {
-        notify(&problem);
+        notify_error(&problem);
     }
     true
 }

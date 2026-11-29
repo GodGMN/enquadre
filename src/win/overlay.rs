@@ -431,7 +431,7 @@ pub(super) fn selection_action(hwnd: HWND, action: Action) {
             alert(hwnd, "Could not open the editor.");
         }
     } else {
-        // The capture screen closes on its own, so a quiet tray notification confirms it.
+        // The capture screen closes on its own; a quiet tray notification confirms it when enabled.
         let done = if action == Action::Copy {
             copy(hwnd, &image)
                 .then(|| (format!("Copied {} × {}", image.width(), image.height()), None))
