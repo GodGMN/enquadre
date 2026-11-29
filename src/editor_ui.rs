@@ -10,6 +10,7 @@
 //! The view is platform neutral. The Windows shell opens it from the tray app; on Linux
 //! `preview` opens it on a PNG so the interface can be rendered and checked without Windows.
 
+use crate::settings::OcrEngine;
 use crate::edit::{Background, Editor, Kind, Pt, Rect, RedactStyle, Shape, pt};
 use crate::render::{self, Format, PRESETS};
 use gpui::prelude::*;
@@ -279,12 +280,19 @@ pub struct Hooks {
     pub prefs: Option<String>,
 }
 
+struct OcrPrompt {
+    choice: OcrEngine,
+    installed: bool,
+    error: Option<String>,
+}
+
 #[derive(Clone, Copy, Debug)]
 enum Action {
     Tool(Tool),
     Paste,
     /// Recognize the text in the image (OCR) and copy it.
     CopyText,
+    ReadText(OcrEngine),
     Undo,
     Redo,
     Copy,
@@ -368,6 +376,8 @@ pub struct EditorView {
     picker: Option<(f32, f32, f32)>,
     format_menu: bool,
     shortcuts: bool,
+    ocr_prompt: Option<OcrPrompt>,
+    ocr_status: Option<&'static str>,
     /// Copy shows a short confirmation ("Copied", "Copied text") briefly; the counter ignores
     /// timers from earlier copies.
     copied: Option<(usize, &'static str)>,
@@ -421,6 +431,8 @@ impl EditorView {
             picker: None,
             format_menu: false,
             shortcuts: false,
+            ocr_prompt: None,
+            ocr_status: None,
             copied: None,
             copies: 0,
             copy_request: 0,
@@ -1095,35 +1107,59 @@ impl EditorView {
                 }
             }
             Action::CopyText => {
+                if self.ocr_status.is_some() { return; }
+                self.finish_text();
+                let Some(package) = crate::paddle::package() else {
+                    return self.apply(Action::ReadText(OcrEngine::System), window, cx);
+                };
+                if let Some(engine) = crate::settings::load().ocr_engine {
+                    if engine == OcrEngine::System || package.installed() {
+                        return self.apply(Action::ReadText(engine), window, cx);
+                    }
+                }
+                self.ocr_prompt = Some(OcrPrompt { choice: OcrEngine::System, installed: package.installed(), error: None });
+                self.focus.focus(window);
+            }
+            Action::ReadText(engine) => {
+                if self.ocr_status.is_some() { return; }
+                let prompt = self.ocr_prompt.take();
+                if prompt.is_some() {
+                    let _ = crate::settings::update(|s| s.ocr_engine = Some(engine));
+                }
+                let download = engine == OcrEngine::Paddle && prompt.is_some_and(|p| !p.installed);
+                self.ocr_status = Some(if download { "Downloading PaddleOCR…" } else { "Reading text…" });
                 self.copy_request += 1;
                 let request = self.copy_request;
-                self.finish_text();
                 let image = self.model.render(false);
-                self.confirm("Reading text…", cx);
                 let copy_text = self.hooks.copy_text.clone();
-                cx.spawn(async move |this, cx| {
-                    let text = cx
-                        .background_executor()
-                        .spawn(async move { crate::ocr::recognize(&image) })
-                        .await;
-                    let _ = this.update(cx, |this, cx| {
-                        if this.copy_request != request {
-                            return;
+                cx.spawn_in(window, async move |this, cx| {
+                    let text = cx.background_executor().spawn(async move {
+                        match engine {
+                            OcrEngine::System => crate::ocr::recognize(&image),
+                            OcrEngine::Paddle => crate::paddle::package().ok_or("Unsupported device")?.recognize(&image, download),
                         }
-                        let label = match text {
-                            Ok(text) if text.is_empty() => "No text found",
-                            Ok(text) => {
-                                if copy_text(text, cx) { "Copied text" } else { "Could not copy text" }
-                            }
+                    }).await;
+                    let _ = this.update_in(cx, |this, window, cx| {
+                        this.ocr_status = None;
+                        cx.notify();
+                        if this.copy_request != request { return; }
+                        let text = match text {
+                            Ok(text) => text,
                             Err(error) => {
-                                eprintln!("Text recognition failed: {error}");
-                                "No text recognition"
+                                if let Some(package) = crate::paddle::package() {
+                                    this.ocr_prompt = Some(OcrPrompt { choice: OcrEngine::System, installed: package.installed(), error: Some(error) });
+                                    this.focus.focus(window);
+                                } else {
+                                    this.confirm("No text recognition", cx);
+                                }
+                                return;
                             }
                         };
+                        let label = if text.is_empty() { "No text found" }
+                            else if copy_text(text, cx) { "Copied text" } else { "Could not copy text" };
                         this.confirm(label, cx);
                     });
-                })
-                .detach();
+                }).detach();
             }
             Action::FormatMenu => self.format_menu = !self.format_menu,
             Action::SetFormat(format) => {
@@ -1287,6 +1323,20 @@ impl EditorView {
         let key = stroke.key.as_str();
         let (ctrl, shift) = (stroke.modifiers.control || stroke.modifiers.platform, stroke.modifiers.shift);
 
+        if let Some(prompt) = &mut self.ocr_prompt {
+            let choice = prompt.choice;
+            match key {
+                "escape" => self.ocr_prompt = None,
+                "enter" | "space" => self.apply(Action::ReadText(choice), window, cx),
+                "tab" | "up" | "down" => prompt.choice = match choice {
+                    OcrEngine::System => OcrEngine::Paddle, OcrEngine::Paddle => OcrEngine::System,
+                },
+                _ => {}
+            }
+            cx.notify();
+            cx.stop_propagation();
+            return;
+        }
         if let Some(index) = self.typing {
             let mut text_change = |f: &mut dyn FnMut(&mut String)| {
                 if let Kind::Text(_, text) = &mut self.model.edit().shapes[index].kind {
@@ -1519,7 +1569,7 @@ impl EditorView {
         // The Copy button only ever says Copy or Copied, at a fixed width, so the header never
         // shifts; other notices (text recognition) show beside the image size instead.
         let copied = self.copied.is_some_and(|(_, label)| label == "Copied");
-        let notice = self.copied.map(|(_, label)| label).filter(|&label| label != "Copied");
+        let notice = self.ocr_status.or(self.copied.map(|(_, label)| label).filter(|&label| label != "Copied"));
         let brand = div()
             .flex()
             .items_center()
@@ -2309,6 +2359,44 @@ impl EditorView {
         out
     }
 
+    fn ocr_panel(&self, prompt: &OcrPrompt, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let system = match std::env::consts::OS {
+            "windows" => "Use Windows text recognition",
+            "macos" => "Use macOS text recognition",
+            _ => "Use Tesseract",
+        };
+        let mut menu = panel()
+            .flex_col().items_start().w(px(330.)).gap(px(6.)).p(px(12.))
+            .child(div().font_weight(FontWeight::SEMIBOLD).child("Copy text from this capture"));
+        if let Some(error) = &prompt.error {
+            menu = menu.child(div().text_size(px(12.)).child(error.clone()));
+        }
+        let paddle = crate::paddle::package().unwrap().label(prompt.installed);
+        for (id, engine, title, hint) in [
+            ("ocr-system", OcrEngine::System, system.to_owned(), "Copy text now without a download."),
+            ("ocr-paddle", OcrEngine::Paddle, paddle, "For more accurate text recognition across languages. Works offline after download."),
+        ] {
+            menu = menu.child(
+                div().id(id).flex().flex_col().w_full().rounded(px(8.)).p(px(8.))
+                    .when(prompt.choice == engine, |s| s.bg(rgba(HOVER)))
+                    .cursor_pointer().hover(|s| s.bg(rgba(HOVER)))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        cx.stop_propagation();
+                        this.apply(Action::ReadText(engine), window, cx);
+                    }))
+                    .child(title)
+                    .child(div().text_size(px(12.)).text_color(rgb(SUBTLE)).child(hint)),
+            );
+        }
+        let menu = menu.child(div().text_size(px(12.)).text_color(rgb(SUBTLE)).child("Change this later in Settings."));
+        div().id("ocr-backdrop").absolute().size_full().occlude()
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.ocr_prompt = None;
+                cx.notify();
+            }))
+            .child(div().absolute().top(px(HEADER - 6.)).right(px(8.)).child(menu))
+    }
+
     fn shortcuts_panel(&self, cx: &Context<Self>) -> impl IntoElement {
         let rows: &[(&str, &[(&str, &str)])] = &[
             ("Tools", &[
@@ -2647,6 +2735,7 @@ impl Render for EditorView {
             })
             .child(div().absolute().right(px(12.)).bottom(px(12.)).child(self.zoom_pill(zoom, scale, cx)))
             .when(self.star.showing, |s| s.child(div().absolute().left(px(12.)).bottom(px(12.)).child(self.star_card(cx))))
+            .when_some(self.ocr_prompt.as_ref(), |s, prompt| s.child(self.ocr_panel(prompt, cx)))
             .when(self.shortcuts, |s| s.child(self.shortcuts_panel(cx)))
     }
 }

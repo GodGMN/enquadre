@@ -669,6 +669,18 @@ impl Render for SettingsView {
             .child(capture)
             .child(saving)
             .child(after)
+            .when(crate::paddle::package().is_some(), |view| {
+                let engine = match s.ocr_engine {
+                    Some(crate::settings::OcrEngine::System) => "System",
+                    Some(crate::settings::OcrEngine::Paddle) => "PaddleOCR",
+                    None => "Ask on next copy",
+                };
+                view.child(Self::row("Text recognition").child(
+                    Self::small_button("choose-ocr")
+                        .child(if s.ocr_engine.is_some() { format!("{engine} · Change") } else { engine.to_owned() })
+                        .on_click(cx.listener(|this, _, _, cx| this.change(|s| s.ocr_engine = None, cx))),
+                ))
+            })
             .child(updates)
             .child(div().flex_1())
             .child(
