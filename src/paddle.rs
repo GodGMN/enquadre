@@ -15,6 +15,10 @@ pub struct Package {
 }
 
 pub fn package() -> Option<Package> {
+    #[cfg(target_os = "linux")]
+    if crate::update::install_method() == crate::update::InstallMethod::Flatpak {
+        return None;
+    }
     let (target, archive_bytes, digest) = match (std::env::consts::OS, std::env::consts::ARCH) {
         ("windows", "x86_64") => (
             "x86_64-pc-windows-msvc",
@@ -65,13 +69,19 @@ fn command(path: impl AsRef<Path>) -> Command {
     cmd
 }
 
+#[cfg(windows)]
+fn windows_system_dir() -> PathBuf {
+    PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into()))
+        .join("System32")
+}
+
 fn system_tool(name: &str) -> PathBuf {
     #[cfg(windows)]
-    return PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into()))
-        .join("System32")
-        .join(format!("{name}.exe"));
-    #[cfg(not(windows))]
-    Path::new("/usr/bin").join(name)
+    return windows_system_dir().join(format!("{name}.exe"));
+    #[cfg(target_os = "macos")]
+    return Path::new("/usr/bin").join(name);
+    #[cfg(target_os = "linux")]
+    PathBuf::from(name)
 }
 
 fn download(url: &str, path: &Path, bytes: usize, hash: &str) -> io::Result<()> {
@@ -138,6 +148,12 @@ impl Package {
     }
 
     fn executable(&self, allow_download: bool) -> io::Result<PathBuf> {
+        #[cfg(windows)]
+        if !windows_system_dir().join("vcruntime140.dll").is_file() {
+            return Err(io::Error::other(
+                "Install the Microsoft Visual C++ x64 Redistributable to use PaddleOCR, or choose Windows text recognition.",
+            ));
+        }
         let folder = self.folder();
         let stem = self.stem();
         let executable = Path::new(&stem).join(format!("qppocr{}", std::env::consts::EXE_SUFFIX));
