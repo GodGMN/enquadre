@@ -619,7 +619,7 @@ pub fn run(quick: settings::QuickActions) -> Result<(), String> {
         screen.surface.destroy();
     }
     let _ = queue.roundtrip(&mut app);
-    // Free the tray's capture slot now, so an editor or save dialog left open doesn't block
+    // Free the capture slot now, so an editor or save dialog left open doesn't block
     // the next shortcut press.
     super::unix::selection_finished();
     match app.outcome.take().flatten() {
