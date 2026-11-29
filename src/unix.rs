@@ -869,7 +869,15 @@ fn register_shortcuts(state: &mut State, saved: settings::Settings) {
     if state.hotkey.is_none() {
         let main = saved.hotkey.clone().unwrap_or_else(|| DEFAULT_HOTKEY.to_owned());
         if register_main(state, &main).is_err() {
-            notify(&format!("The capture shortcut {} is taken now. Choose another in Settings.", crate::settings_ui::hotkey_label(&main)));
+            // The default stands in until Settings gets a shortcut that works. Startup opens
+            // Settings when the saved one is taken, so closing it without a fix ends up here too.
+            let label = crate::settings_ui::hotkey_label;
+            let message = if main != DEFAULT_HOTKEY && register_main(state, DEFAULT_HOTKEY).is_ok() {
+                format!("The capture shortcut {} is taken, so {} captures for now. Choose another in Settings.", label(&main), label(DEFAULT_HOTKEY))
+            } else {
+                format!("The capture shortcut {} is taken now. Choose another in Settings.", label(&main))
+            };
+            notify(&message);
         }
     }
     let Some(manager) = state.hotkeys.as_ref() else { return };
@@ -918,13 +926,15 @@ fn start_tray() -> Option<std::fs::File> {
     let saved = settings::load().hotkey.unwrap_or_else(|| DEFAULT_HOTKEY.to_owned());
     // Wayland has no global shortcuts, so there nothing can be taken.
     let global = state().lock().unwrap().hotkeys.is_some();
-    let taken = global && set_hotkey(&saved).is_err() && set_hotkey(DEFAULT_HOTKEY).is_err();
+    // A taken saved shortcut opens Settings even though the default can stand in for it:
+    // `register_shortcuts` registers the default (and says so) now, and again when Settings
+    // closes without a fix.
+    let taken = global && set_hotkey(&saved).is_err();
     register_shortcuts(&mut state().lock().unwrap(), settings::load());
     // First launch: the welcome window sets the shortcut; its exit (`listen`) registers it.
     if !settings::load().onboarded {
         open_shortcut_editor("--welcome");
     } else if taken {
-        eprintln!("The capture shortcut is taken. Choose another in Settings.");
         open_shortcut_editor("--settings");
     }
     Some(lock)

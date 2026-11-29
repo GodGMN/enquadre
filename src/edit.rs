@@ -160,6 +160,12 @@ impl std::fmt::Debug for Layer {
 /// Largest share of the visible image's width and height a new image layer takes.
 pub const LAYER_FIT: f32 = 0.6;
 
+/// An image layer's box is at most this many times the image's width and height. The renderer
+/// scales the whole layer to its box before clipping it to the image, so an unbounded box (a
+/// 1 x 1000 picture pulled wide) would ask for gigabytes; twice the image still lets a layer be
+/// enlarged past the edges to show only part of it.
+pub const LAYER_MAX: f32 = 2.;
+
 /// Where a new image layer of `size` pixels goes inside `area` (the visible part of the image,
 /// in oriented space): centered on `center`, scaled down (never up) to [`LAYER_FIT`] of the
 /// area, and moved as needed to sit wholly inside it. Whole pixels, so an unscaled paste stays
@@ -307,8 +313,9 @@ impl Shape {
     }
 
     /// Moves handle `index` (from [`Shape::handles`]) to `p`, keeping a box's opposite corner fixed.
-    /// Image layers keep their aspect ratio, so a picture never stretches.
-    pub fn drag_handle(&mut self, index: usize, fixed: Pt, p: Pt) {
+    /// Image layers keep their aspect ratio, so a picture never stretches, and stay within
+    /// [`LAYER_MAX`] times `image` (the oriented image's width and height).
+    pub fn drag_handle(&mut self, index: usize, fixed: Pt, p: Pt, image: (f32, f32)) {
         match &mut self.kind {
             Kind::Arrow(a, b) => *(if index == 0 { a } else { b }) = p,
             Kind::Rectangle(r) | Kind::Highlight(r) | Kind::Redact(r, ..) | Kind::Spotlight(r) => {
@@ -317,10 +324,12 @@ impl Shape {
             Kind::Image(r, _) => {
                 // The box's own ratio is the oriented picture's ratio, and every resize keeps
                 // it. The corner follows whichever axis the pointer pulls further; the 4 px
-                // floor keeps the ratio from collapsing at zero size.
+                // floor keeps the ratio from collapsing at zero size. The cap comes last, so
+                // neither side can pass LAYER_MAX times the image, floor or not.
                 let aspect = r.w / r.h;
                 let (dx, dy) = (p.x - fixed.x, p.y - fixed.y);
-                let w = dx.abs().max(dy.abs() * aspect).max(4.);
+                let widest = (LAYER_MAX * image.0).min(LAYER_MAX * image.1 * aspect);
+                let w = dx.abs().max(dy.abs() * aspect).max(4.).min(widest);
                 let h = w / aspect;
                 *r = Rect::spanning(fixed, pt(fixed.x + w.copysign(dx), fixed.y + h.copysign(dy)));
             }
@@ -719,11 +728,33 @@ mod tests {
             size: 0.,
         };
         let fixed = shape.handles()[0];
-        shape.drag_handle(2, fixed, pt(100., 30.));
+        shape.drag_handle(2, fixed, pt(100., 30.), (1000., 1000.));
         assert_eq!(shape.rect(), Some(Rect { x: 0., y: 0., w: 100., h: 50. }));
         // Pulled up and left past the anchor, the box flips over it at the same ratio.
-        shape.drag_handle(2, fixed, pt(-10., -60.));
+        shape.drag_handle(2, fixed, pt(-10., -60.), (1000., 1000.));
         assert_eq!(shape.rect(), Some(Rect { x: -120., y: -60., w: 120., h: 60. }));
+    }
+
+    #[test]
+    fn image_layer_stays_within_twice_the_image() {
+        // A 1 x 1000 picture pasted into a 1000 x 1000 image, then pulled 1000 px wide: the
+        // width would make it 600000 px tall, so the height stops at twice the image instead.
+        let area = Rect { x: 0., y: 0., w: 1000., h: 1000. };
+        let pixels = Layer(Arc::new(RgbaImage::new(1, 1000)));
+        let mut shape = Shape { kind: Kind::Image(layer_rect((1, 1000), area, pt(500., 500.)), pixels), color: [0; 3], size: 0. };
+        let r = shape.rect().unwrap();
+        assert!(r.w <= 1000. && r.h <= 1000., "a new layer fits the image: {r:?}");
+        let aspect = r.w / r.h;
+        let fixed = shape.handles()[0];
+        shape.drag_handle(2, fixed, pt(fixed.x + 1000., fixed.y + 10.), (1000., 1000.));
+        let r = shape.rect().unwrap();
+        assert!((r.h - LAYER_MAX * 1000.).abs() < 0.01, "held at twice the image: {r:?}");
+        assert!((r.w / r.h - aspect).abs() < 1e-6, "the ratio holds: {r:?}");
+        // A wide picture is held by the width the same way.
+        let pixels = Layer(Arc::new(RgbaImage::new(40, 20)));
+        let mut shape = Shape { kind: Kind::Image(Rect { x: 0., y: 0., w: 40., h: 20. }, pixels), color: [0; 3], size: 0. };
+        shape.drag_handle(2, pt(0., 0.), pt(1e6, 1e6), (1000., 1000.));
+        assert_eq!(shape.rect(), Some(Rect { x: 0., y: 0., w: 2000., h: 1000. }));
     }
 
     #[test]
@@ -762,8 +793,8 @@ mod tests {
             size: 4.,
         };
         let fixed = shape.handles()[2];
-        shape.drag_handle(0, fixed, pt(110., 110.));
-        shape.drag_handle(0, fixed, pt(140., 140.));
+        shape.drag_handle(0, fixed, pt(110., 110.), (1000., 1000.));
+        shape.drag_handle(0, fixed, pt(140., 140.), (1000., 1000.));
         assert_eq!(shape.rect(), Some(Rect::spanning(fixed, pt(140., 140.))));
     }
 }

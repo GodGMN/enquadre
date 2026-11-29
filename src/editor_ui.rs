@@ -912,7 +912,7 @@ impl EditorView {
             }
             Drag::Handle(index, handle, fixed) => {
                 let mut shape = self.model.oriented(index);
-                shape.drag_handle(handle, fixed, p);
+                shape.drag_handle(handle, fixed, p, self.model.orient().size());
                 self.model.set_oriented(index, &shape);
             }
             Drag::CropCorner(fixed) => {

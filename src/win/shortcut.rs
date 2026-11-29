@@ -82,7 +82,18 @@ pub(super) fn end_shortcut_edit() {
     let key = settings::load().shortcut.unwrap_or(DEFAULT_KEY);
     // `register` also registers the quick shortcuts, which derive from the main one.
     if !register(key) {
-        notify(&format!("The capture shortcut {} is taken. Choose another in Settings.", shortcut_name(key)));
+        // The default stands in until Settings gets a shortcut that works. Startup opens
+        // Settings when the saved one is taken, so closing it without a fix ends up here too.
+        let message = if key != DEFAULT_KEY && register(DEFAULT_KEY) {
+            format!(
+                "The capture shortcut {} is taken, so {} captures for now. Choose another in Settings.",
+                shortcut_name(key),
+                shortcut_name(DEFAULT_KEY)
+            )
+        } else {
+            format!("The capture shortcut {} is taken. Choose another in Settings.", shortcut_name(key))
+        };
+        notify(&message);
     }
 }
 
@@ -100,7 +111,7 @@ pub(super) fn register(key: (u32, u32)) -> bool {
 }
 
 /// A shortcut as the tray menu shows it: modifiers in Windows' usual order, then the key.
-pub(super) fn shortcut_name((mods, key): (u32, u32)) -> String {
+pub(crate) fn shortcut_name((mods, key): (u32, u32)) -> String {
     let mut parts: Vec<String> = [
         (MOD_CONTROL, "Ctrl"),
         (MOD_ALT, "Alt"),

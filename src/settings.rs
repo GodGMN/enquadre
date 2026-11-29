@@ -167,13 +167,17 @@ pub fn load() -> Settings {
     parse(&std::fs::read_to_string(file()).unwrap_or_default())
 }
 
-/// Applies `change` to the settings on disk and writes them back.
-pub fn update(change: impl FnOnce(&mut Settings)) -> std::io::Result<()> {
+/// Applies `change` to the settings on disk, writes them back and returns what `change`
+/// returned. A change that must be checked against other settings (a shortcut against the
+/// others) checks the ones it is given, read from the file just now, rather than a copy another
+/// window may have made stale; to refuse, it leaves them as they are.
+pub fn update<T>(change: impl FnOnce(&mut Settings) -> T) -> std::io::Result<T> {
     let mut settings = load();
-    change(&mut settings);
+    let answer = change(&mut settings);
     let path = file();
     std::fs::create_dir_all(path.parent().expect("settings file has a folder"))?;
-    std::fs::write(path, format(&settings))
+    std::fs::write(path, format(&settings))?;
+    Ok(answer)
 }
 
 fn parse(text: &str) -> Settings {

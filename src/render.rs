@@ -235,7 +235,7 @@ fn with_layer(layer: &Layer, size: (u32, u32), turns: u8, flip: bool, paint: imp
                 let scaled = if source.dimensions() == (w, h) {
                     oriented(source, turns, flip)
                 } else {
-                    oriented(&imageops::resize(source, w, h, imageops::FilterType::Triangle), turns, flip)
+                    oriented(&resize_layer(source, w, h), turns, flip)
                 };
                 cache.insert(0, (key, scaled));
                 cache.truncate(CACHED_LAYERS);
@@ -243,6 +243,30 @@ fn with_layer(layer: &Layer, size: (u32, u32), turns: u8, flip: bool, paint: imp
         }
         paint(&cache[0].1);
     });
+}
+
+/// `source` (straight RGBA) scaled to `w` x `h`, straight again for `overlay`. The filter mixes
+/// neighbouring pixels, which `image` expects in premultiplied form: in straight RGBA the colour
+/// of a transparent pixel (often black) would bleed into the visible pixels beside it and darken
+/// the picture's edges. Weighting each colour by its alpha first keeps that colour out.
+fn resize_layer(source: &RgbaImage, w: u32, h: u32) -> RgbaImage {
+    let mut premultiplied = source.clone();
+    for pixel in premultiplied.pixels_mut() {
+        let a = u32::from(pixel[3]);
+        for c in &mut pixel.0[..3] {
+            *c = ((u32::from(*c) * a + 127) / 255) as u8;
+        }
+    }
+    let mut scaled = imageops::resize(&premultiplied, w, h, imageops::FilterType::Triangle);
+    for pixel in scaled.pixels_mut() {
+        let a = u32::from(pixel[3]);
+        if a > 0 {
+            for c in &mut pixel.0[..3] {
+                *c = ((u32::from(*c) * 255 + a / 2) / a).min(255) as u8;
+            }
+        }
+    }
+    scaled
 }
 
 /// Arrow head (length, half width) for a stroke width, as in edit.here.
@@ -929,6 +953,20 @@ mod tests {
             for flip in [false, true] {
                 assert_eq!(oriented(&unoriented(&image, turns, flip), turns, flip), image, "turns {turns} flip {flip}");
             }
+        }
+    }
+
+    #[test]
+    fn scaled_layers_keep_their_edge_colour() {
+        // Opaque red beside transparent black: scaling blends the two into half-transparent
+        // edge pixels, which must stay red rather than darken towards the black.
+        let mut layer = RgbaImage::new(2, 1);
+        layer.put_pixel(0, 0, Rgba([255, 0, 0, 255]));
+        let scaled = resize_layer(&layer, 8, 4);
+        let edges: Vec<_> = scaled.pixels().filter(|p| p[3] > 0 && p[3] < 255).collect();
+        assert!(!edges.is_empty(), "the edge blends: {scaled:?}");
+        for pixel in edges {
+            assert_eq!(pixel.0[..3], [255, 0, 0], "edge pixel {pixel:?}");
         }
     }
 

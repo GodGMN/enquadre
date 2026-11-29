@@ -7,7 +7,7 @@ mod overlay;
 mod shortcut;
 mod tray;
 
-pub(crate) use shortcut::{DEFAULT_KEY, forward_print_screen};
+pub(crate) use shortcut::{DEFAULT_KEY, forward_print_screen, shortcut_name};
 pub(crate) use tray::{set_start_with_windows, starts_with_windows};
 
 use editor::*;

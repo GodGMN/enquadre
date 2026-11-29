@@ -104,31 +104,46 @@ impl SettingsView {
                 window.blur();
             }
             "shift" | "control" | "alt" | "platform" | "function" => return,
-            _ => match accelerator(stroke).and_then(|keys| {
-                shortcut_conflict(&self.saved, trigger, &keys).map_or(Ok(keys), |problem| Err(problem.into()))
-            }) {
-                Ok(keys) => {
+            _ => match accelerator(stroke).and_then(|keys| self.set_own(trigger, Some(keys))) {
+                Ok(()) => {
                     self.keys_problem = None;
                     self.recording_own = None;
                     window.blur();
-                    return self.change(
-                        |s| match trigger {
-                            Trigger::Save => {
-                                s.save_shortcut = Some(keys);
-                                s.quick_save = Quick::Own;
-                            }
-                            _ => {
-                                s.copy_shortcut = Some(keys);
-                                s.quick_copy = Quick::Own;
-                            }
-                        },
-                        cx,
-                    );
                 }
                 Err(problem) => self.keys_problem = Some(problem),
             },
         }
         cx.notify();
+    }
+
+    /// Puts `trigger` on its own shortcut, `keys` if given, else the one it has or derives.
+    /// The check against the other shortcuts runs inside the write, on the file as it is then:
+    /// another Settings window may have changed them since this one read it.
+    fn set_own(&mut self, trigger: Trigger, keys: Option<String>) -> Result<(), String> {
+        let saved = settings::update(|s| {
+            let mut candidate = s.clone();
+            let (own, quick) = match trigger {
+                Trigger::Save => (&mut candidate.save_shortcut, &mut candidate.quick_save),
+                _ => (&mut candidate.copy_shortcut, &mut candidate.quick_copy),
+            };
+            if keys.is_some() {
+                *own = keys;
+            }
+            *quick = Quick::Own;
+            let problem = match quick_accelerator(&candidate, trigger) {
+                Some(keys) => shortcut_conflict(&candidate, trigger, &keys),
+                None => Some("Record a shortcut to turn on Own shortcut."),
+            };
+            match problem {
+                Some(problem) => Err(problem.to_owned()),
+                None => {
+                    *s = candidate;
+                    Ok(())
+                }
+            }
+        });
+        self.saved = settings::load();
+        saved.map_err(|error| format!("Could not save the shortcut: {error}"))?
     }
 
     /// A quick action's rows: where it lives, and its own shortcut when it has one.
@@ -170,18 +185,15 @@ impl SettingsView {
                     this.keys_problem = None;
                     window.blur();
                     if value == Quick::Own {
-                        let problem = match quick_accelerator(&this.saved, trigger) {
-                            Some(keys) => shortcut_conflict(&this.saved, trigger, &keys),
-                            None => Some("Record a shortcut to turn on Own shortcut."),
-                        };
-                        if let Some(problem) = problem {
-                            this.keys_problem = Some(problem.into());
+                        // Without usable keys, record some: the field shows why and waits.
+                        if let Err(problem) = this.set_own(trigger, None) {
+                            this.keys_problem = Some(problem);
                             this.recording_own = Some(trigger);
                             let focus = if trigger == Trigger::Save { &this.save_keys } else { &this.copy_keys };
                             focus.focus(window);
-                            cx.notify();
-                            return;
                         }
+                        cx.notify();
+                        return;
                     }
                     this.change(|s| set(s, value), cx);
                 },
@@ -624,13 +636,12 @@ impl CaptureShortcut {
 impl Render for CaptureShortcut {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let waiting = self.keys.is_focused(window);
-        let main = main_accelerator(&settings::load());
+        let saved = settings::load();
+        let main = main_accelerator(&saved);
         let keys: Vec<SharedString> = if waiting {
             vec!["Press keys…".into()]
         } else {
-            main.as_deref()
-                .map(|keys| hotkey_label(keys).split('+').map(|k| SharedString::from(k.to_owned())).collect())
-                .unwrap_or_default()
+            main_label(&saved).split('+').map(|k| SharedString::from(k.to_owned())).collect()
         };
         let mut caps = div()
             .id("capture-keys")
@@ -716,14 +727,13 @@ impl Render for CaptureShortcut {
 
 /// Checks `keys` and saves it as the capture shortcut. The tray has released its keys, so
 /// registering the candidate for a moment tells whether the system or another app holds it.
+/// The check against the quick shortcuts runs inside the write, on the file as it is then:
+/// another Settings window may have changed them since this one read it.
 fn save_main_shortcut(keys: &str) -> Result<(), String> {
-    if let Some(problem) = shortcut_conflict(&settings::load(), Trigger::Main, keys) {
-        return Err(problem.into());
-    }
     let owner = if cfg!(windows) { "Windows" } else { "the system" };
     let taken = || format!("{} is taken by {owner} or another app.", hotkey_label(keys));
     #[cfg(windows)]
-    let saved = {
+    let set_main = {
         use windows_sys::Win32::UI::Input::KeyboardAndMouse::{MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey};
         let key = to_virtual_key(keys).ok_or_else(taken)?;
         let hwnd = std::ptr::null_mut(); // With no window, the registration belongs to this thread.
@@ -733,10 +743,10 @@ fn save_main_shortcut(keys: &str) -> Result<(), String> {
             }
             UnregisterHotKey(hwnd, 1);
         }
-        settings::update(|s| s.shortcut = Some(key))
+        move |s: &mut Settings| s.shortcut = Some(key)
     };
     #[cfg(not(windows))]
-    let saved = {
+    let set_main = {
         // global-hotkey can report success if its X11 worker could not connect and already exited.
         #[cfg(target_os = "linux")]
         x11rb::connect(None).map_err(|_| "Could not connect to X11 to check the shortcut.".to_owned())?;
@@ -745,9 +755,48 @@ fn save_main_shortcut(keys: &str) -> Result<(), String> {
             .map_err(|_| "Could not check the global shortcut.".to_owned())?;
         manager.register(hotkey).map_err(|_| taken())?;
         let _ = manager.unregister(hotkey);
-        settings::update(|s| s.hotkey = Some(keys.to_owned()))
+        |s: &mut Settings| s.hotkey = Some(keys.to_owned())
     };
-    saved.map_err(|error| format!("Could not save the shortcut: {error}"))
+    let saved = settings::update(|s| {
+        let mut candidate = s.clone();
+        set_main(&mut candidate);
+        match main_shortcut_problem(&candidate) {
+            Some(problem) => Err(problem),
+            None => {
+                *s = candidate;
+                Ok(())
+            }
+        }
+    });
+    saved.map_err(|error| format!("Could not save the shortcut: {error}"))?
+}
+
+/// Why `candidate`, the settings with a new main shortcut, can't be kept. The quick shortcuts
+/// without keys of their own derive from the main one, so they are derived again here, as the
+/// tray will when it registers them: each enabled Own one must still get keys (a main shortcut
+/// with two or three modifiers leaves too few spare ones), and no two enabled shortcuts may be
+/// the same.
+fn main_shortcut_problem(candidate: &Settings) -> Option<String> {
+    let mut taken = Vec::from_iter(main_accelerator(candidate));
+    for (trigger, quick, name) in [
+        (Trigger::Copy, candidate.quick_copy, "Quick copy"),
+        (Trigger::Save, candidate.quick_save, "Quick save"),
+    ] {
+        if quick != Quick::Own {
+            continue;
+        }
+        let Some(keys) = quick_accelerator(candidate, trigger) else {
+            return Some(format!(
+                "{name} would have no shortcut left. Give it its own keys first, or pick a main shortcut with fewer modifiers."
+            ));
+        };
+        match taken.iter().position(|other| same_accelerator(other, &keys)) {
+            Some(0) => return Some("That shortcut is already taken here.".into()),
+            Some(_) => return Some(format!("Quick copy and quick save would both be {}.", hotkey_label(&keys))),
+            None => taken.push(keys),
+        }
+    }
+    None
 }
 
 // ---- shortcuts ----------------------------------------------------------------------------------
@@ -765,6 +814,9 @@ pub fn accelerator(stroke: &gpui::Keystroke) -> Result<String, String> {
         k if k.len() == 1 && k.chars().all(|c| c.is_ascii_digit()) => format!("Digit{k}"),
         k if k.starts_with('f') && k[1..].parse::<u8>().is_ok_and(|n| (1..=24).contains(&n)) => k.to_ascii_uppercase(),
         "space" => "Space".into(),
+        // With a modifier only (bare_ok below leaves it out); the old Windows shortcut dialog
+        // allowed Ctrl+Backspace, so saved shortcuts can hold it.
+        "backspace" => "Backspace".into(),
         "delete" => "Delete".into(),
         "insert" => "Insert".into(),
         "home" => "Home".into(),
@@ -839,6 +891,17 @@ pub fn main_accelerator(saved: &Settings) -> Option<String> {
     Some(saved.hotkey.clone().unwrap_or_else(|| crate::unix::DEFAULT_HOTKEY.to_owned()))
 }
 
+/// The main capture shortcut as the settings window shows it. On Windows a saved key that
+/// `from_virtual_key` has no name for (set in the settings file by hand) shows under Windows'
+/// own name for it, as in the tray menu, so the key caps are never blank.
+fn main_label(saved: &Settings) -> String {
+    let named = main_accelerator(saved).map(|keys| hotkey_label(&keys));
+    #[cfg(windows)]
+    return named.unwrap_or_else(|| crate::win::shortcut_name(saved.shortcut.unwrap_or(crate::win::DEFAULT_KEY)));
+    #[cfg(not(windows))]
+    named.unwrap_or_default()
+}
+
 fn same_accelerator(left: &str, right: &str) -> bool {
     #[cfg(windows)]
     return to_virtual_key(left).is_some_and(|key| Some(key) == to_virtual_key(right));
@@ -849,10 +912,11 @@ fn same_accelerator(left: &str, right: &str) -> bool {
     }
 }
 
-/// Why `keys` can't be the shortcut for `trigger`: it is the main shortcut, or a quick shortcut
-/// that has keys of its own.
+/// Why `keys` can't be the shortcut for quick `trigger`: it is the main shortcut, or the other
+/// quick shortcut while that one has keys of its own. (A new main shortcut is checked by
+/// `main_shortcut_problem`, which also re-derives the quick ones.)
 fn shortcut_conflict(saved: &Settings, trigger: Trigger, keys: &str) -> Option<&'static str> {
-    if trigger != Trigger::Main && main_accelerator(saved).is_some_and(|main| same_accelerator(keys, &main)) {
+    if main_accelerator(saved).is_some_and(|main| same_accelerator(keys, &main)) {
         return Some("That's the main capture shortcut.");
     }
     let taken = [(Trigger::Copy, saved.quick_copy), (Trigger::Save, saved.quick_save)]
@@ -874,12 +938,72 @@ fn reordered_quick_shortcuts_conflict_only_when_enabled() {
     assert_eq!(quick_accelerator(&saved, Trigger::Copy).as_deref(), Some("shift+ctrl+F8"));
     assert!(shortcut_conflict(&saved, Trigger::Save, "ctrl+shift+f8").is_some());
     assert!(shortcut_conflict(&saved, Trigger::Save, "ctrl+shift+F9").is_none());
-    // The capture shortcut can't take a quick shortcut's own keys, nor be refused for its own.
-    assert!(shortcut_conflict(&saved, Trigger::Main, "ctrl+shift+f8").is_some());
-    assert!(shortcut_conflict(&saved, Trigger::Main, "ctrl+F8").is_none());
+    assert!(shortcut_conflict(&saved, Trigger::Save, "ctrl+F8").is_some());
     saved.quick_copy = Quick::Off;
     assert!(shortcut_conflict(&saved, Trigger::Save, "ctrl+shift+f8").is_none());
-    assert!(shortcut_conflict(&saved, Trigger::Main, "ctrl+shift+f8").is_none());
+}
+
+/// Test settings whose main shortcut is `keys`, given both ways (Windows reads the virtual key,
+/// macOS and Linux the accelerator), so the tests run on every platform.
+#[cfg(test)]
+fn with_main(saved: &Settings, vk: (u32, u32), keys: &str) -> Settings {
+    Settings { shortcut: Some(vk), hotkey: Some(keys.into()), ..saved.clone() }
+}
+
+#[cfg(test)]
+#[test]
+fn a_new_main_shortcut_is_checked_with_the_quick_shortcuts_it_derives() {
+    // Main Ctrl+F8, quick copy derived from it, quick save on Shift+Alt+F9 of its own.
+    let saved = Settings {
+        quick_copy: Quick::Own,
+        quick_save: Quick::Own,
+        save_shortcut: Some("shift+alt+F9".into()),
+        ..with_main(&Settings::default(), (2, 0x77), "ctrl+F8")
+    };
+    assert!(main_shortcut_problem(&saved).is_none());
+    // Alt+F9 as main would derive Shift+Alt+F9 for quick copy: quick save's keys.
+    let problem = main_shortcut_problem(&with_main(&saved, (1, 0x78), "alt+F9"));
+    assert_eq!(problem.as_deref(), Some("Quick copy and quick save would both be Shift+Alt+F9."));
+    // The main shortcut can't take a quick shortcut's own keys.
+    let problem = main_shortcut_problem(&with_main(&saved, (5, 0x78), "alt+shift+F9"));
+    assert_eq!(problem.as_deref(), Some("That shortcut is already taken here."));
+    // Quick copy's old derived keys can become main: it derives new ones that are free.
+    let promoted = with_main(&saved, (6, 0x77), "ctrl+shift+F8");
+    assert!(main_shortcut_problem(&promoted).is_none());
+    assert_eq!(quick_accelerator(&promoted, Trigger::Copy).as_deref(), Some("alt+ctrl+shift+F8"));
+}
+
+#[cfg(test)]
+#[test]
+fn a_new_main_shortcut_must_leave_keys_for_own_quick_shortcuts() {
+    // Quick save derives the second spare modifier, so a main shortcut with two leaves it none.
+    let saved = Settings { quick_save: Quick::Own, ..with_main(&Settings::default(), (2, 0x77), "ctrl+F8") };
+    assert!(main_shortcut_problem(&saved).is_none());
+    let problem = main_shortcut_problem(&with_main(&saved, (3, 0x78), "ctrl+alt+F9"));
+    assert!(problem.is_some_and(|p| p.starts_with("Quick save would have no shortcut left.")));
+    // Keys of its own keep it working, and quick copy only runs out with all three taken.
+    let own = Settings { save_shortcut: Some("ctrl+alt+F10".into()), quick_copy: Quick::Own, ..saved };
+    assert!(main_shortcut_problem(&with_main(&own, (3, 0x78), "ctrl+alt+F9")).is_none());
+    let problem = main_shortcut_problem(&with_main(&own, (7, 0x78), "ctrl+alt+shift+F9"));
+    assert!(problem.is_some_and(|p| p.starts_with("Quick copy would have no shortcut left.")));
+}
+
+#[cfg(test)]
+#[test]
+fn modified_backspace_can_be_a_shortcut() {
+    let stroke = |control| gpui::Keystroke {
+        modifiers: gpui::Modifiers { control, ..Default::default() },
+        key: "backspace".into(),
+        key_char: None,
+    };
+    assert_eq!(accelerator(&stroke(true)).as_deref(), Ok("ctrl+Backspace"));
+    assert!(accelerator(&stroke(false)).is_err());
+    assert_eq!(hotkey_label("ctrl+Backspace"), "Ctrl+Backspace");
+    #[cfg(windows)]
+    {
+        assert_eq!(to_virtual_key("ctrl+Backspace"), Some((2, 0x08)));
+        assert_eq!(from_virtual_key((2, 0x08)).as_deref(), Some("ctrl+Backspace"));
+    }
 }
 
 #[cfg(test)]
@@ -917,7 +1041,7 @@ pub fn quick_accelerator(saved: &Settings, trigger: Trigger) -> Option<String> {
 #[cfg(windows)]
 fn virtual_keys() -> impl Iterator<Item = (String, u32)> {
     let named = [
-        ("Space", 0x20), ("PageUp", 0x21), ("PageDown", 0x22), ("End", 0x23), ("Home", 0x24),
+        ("Backspace", 0x08), ("Space", 0x20), ("PageUp", 0x21), ("PageDown", 0x22), ("End", 0x23), ("Home", 0x24),
         ("ArrowLeft", 0x25), ("ArrowUp", 0x26), ("ArrowRight", 0x27), ("ArrowDown", 0x28),
         ("PrintScreen", 0x2c), ("Insert", 0x2d), ("Delete", 0x2e),
     ];
