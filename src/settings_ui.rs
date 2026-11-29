@@ -963,7 +963,9 @@ fn a_new_main_shortcut_is_checked_with_the_quick_shortcuts_it_derives() {
     assert!(main_shortcut_problem(&saved).is_none());
     // Alt+F9 as main would derive Shift+Alt+F9 for quick copy: quick save's keys.
     let problem = main_shortcut_problem(&with_main(&saved, (1, 0x78), "alt+F9"));
-    assert_eq!(problem.as_deref(), Some("Quick copy and quick save would both be Shift+Alt+F9."));
+    // macOS names the Alt key Option
+    let alt = if cfg!(target_os = "macos") { "Option" } else { "Alt" };
+    assert_eq!(problem.as_deref(), Some(format!("Quick copy and quick save would both be Shift+{alt}+F9.").as_str()));
     // The main shortcut can't take a quick shortcut's own keys.
     let problem = main_shortcut_problem(&with_main(&saved, (5, 0x78), "alt+shift+F9"));
     assert_eq!(problem.as_deref(), Some("That shortcut is already taken here."));
