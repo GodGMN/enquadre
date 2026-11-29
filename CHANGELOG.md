@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### 0.1.4
+
+- Press Ctrl+C, or Cmd+C on macOS, on the capture screen to copy the selection, even when Save or Edit has focus.
+- The first time you copy text from a capture, choose the system recognition or download PaddleOCR (about 32 MB). Change the choice later in Settings.
+
 ### 0.1.3
 
 - The capture screen opens faster on macOS and X11, because the tray now draws it itself instead of starting a separate process. The frozen screenshot appears about 36 ms after the shortcut on an M5 Mac and about 89 ms on X11.
