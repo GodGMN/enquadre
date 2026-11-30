@@ -1,7 +1,7 @@
 <div align="center">
   <img src=".github/assets/enquadre-logo.png" width="128" height="128" alt="enquadre logo">
   <h1>enquadre</h1>
-  <p>a small screenshot tool for windows, macos and linux.</p>
+  <p>a fast, offline screenshot tool for windows, macos and linux that refuses to turn into a bloated suite.</p>
   <p>
     <a href="https://github.com/Microck/enquadre/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/release/Microck/enquadre.svg?variant=secondary&amp;size=xs&amp;logo=false&amp;mode=dark"><img src="https://shieldcn.dev/github/release/Microck/enquadre.svg?variant=secondary&amp;size=xs&amp;logo=false&amp;mode=light" alt="release"></picture></a>
     <a href="https://github.com/Microck/enquadre/releases"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/downloads/Microck/enquadre.svg?variant=secondary&amp;size=xs&amp;logo=false&amp;mode=dark"><img src="https://shieldcn.dev/github/downloads/Microck/enquadre.svg?variant=secondary&amp;size=xs&amp;logo=false&amp;mode=light" alt="total downloads"></picture></a>
@@ -12,19 +12,23 @@
 
 ---
 
-press a shortcut, drag a region or click a window, then copy it, save it or open it in the editor. enquadre works offline and needs no account. direct installs check github releases once a day for updates (can be turned off in settings; package-manager installs skip update checks), and nothing else goes online unless you set up an after-capture command.
+most screenshot tools eventually grow into 500 mb suites with accounts, cloud drives and background processes sitting in ram all day. enquadre stays a screenshot tool: press a shortcut, drag a region or click a window, then copy it, save it or open it in the editor. it works offline, needs no account and sends no telemetry. direct installs check github releases once a day for a newer version without downloading anything (turn it off in settings; package-manager installs skip checks), and nothing else touches the network unless you set up an after-capture command.
 
-[documentation](https://enquadre.micr.dev/docs) | [releases](https://github.com/Microck/enquadre/releases) | [changelog](CHANGELOG.md)
+[documentation](https://enquadre.micr.dev/docs) | [benchmarks](https://enquadre.micr.dev/benchmarks/) | [releases](https://github.com/Microck/enquadre/releases) | [changelog](CHANGELOG.md)
 
 ## why
 
-on one pc, enquadre showed its capture screen in 59 ms, the fastest of 13 tools tested. the next fastest were ksnip at 86 ms, snipaste at 91 ms and flameshot at 105 ms, and the slowest, picpick, took 644 ms. sitting in the tray, enquadre used 1.2 mb of memory, against 5.3 to 161 mb for the rest. the windows installer is 2.5 mb. sharex's is 168 mb. every number is on the [benchmarks page](https://enquadre.micr.dev/benchmarks/).
+on one windows pc running 13 screenshot tools with default settings, enquadre opened its capture screen in 59 ms, faster than ksnip (86 ms), snipaste (91 ms), flameshot (105 ms), sharex (112 ms) and picpick (644 ms). sitting idle in the tray it used 1.2 mb of ram against 5.3 to 161 mb for the rest, dropped back to 3.8 mb after closing the editor, and shipped as a 2.5 mb installer compared to sharex's 168 mb. the tray is plain native code with no ui framework loaded, and the editor spawns in its own process and exits when closed. every measurement and raw run is on the [benchmarks page](https://enquadre.micr.dev/benchmarks/).
 
 - press a shortcut to drag a region or click a window, with snapping to windows and panes and a magnifier for pixel-exact edges
 - pick copy, save or edit from a small bar under the selection, or skip the bar with quick copy and quick save
-- mark up captures in the editor with arrows, text, rectangles, highlights, redaction, crop, numbered steps and a background frame
-- copy the text in a capture with system ocr or optional offline PaddleOCR
-- run your own command after every capture, for example an upload that copies the link
+- mark up captures in the editor with arrows, text, rectangles, highlights, redaction, crop, numbered steps, spotlight, pasted images and a background frame
+- copy text from a capture with system ocr or the optional offline PaddleOCR download
+- run your own shell command after every capture, for example an upload that puts the returned link on your clipboard
+
+## scope
+
+a screenshot tool should be obvious the first time you press the shortcut and stay simple for good. updates fix bugs, cut latency or footprint, and add small quality-of-life refinements. enquadre will not add cloud accounts, built-in upload hosting, screen recording suites or ai gimmicks.
 
 ## install
 
@@ -41,7 +45,7 @@ release files follow `enquadre-<version>-<platform>-<arch>`, and each release in
 
 the first launch opens a welcome window where you set the shortcut and turn on start at login. on macos it also asks for screen recording permission.
 
-on linux, the tray requires a statusnotifieritem host such as kde, xfce, cinnamon or gnome with the appindicator extension. wayland does not provide global shortcuts to apps, so bind a key to `Enquadre --capture` in your desktop keyboard settings. the welcome window shows the exact command for your install. update checks on direct linux installs (appimage and `.tar.gz`) require `curl`; flatpak and distro packages defer to their package manager.
+on linux, the tray requires a statusnotifieritem host such as kde, xfce, cinnamon or gnome with the appindicator extension. wayland does not provide global shortcuts to apps, so bind a key to `Enquadre --capture` in your desktop keyboard settings. the welcome window shows the exact command for your install. update checks on direct linux installs (AppImage and `.tar.gz`) require `curl`; Flatpak and distro packages defer to their package manager.
 
 ## capture
 
@@ -49,11 +53,11 @@ on linux, the tray requires a statusnotifieritem host such as kde, xfce, cinnamo
 | --- | --- |
 | drag | select a region |
 | click | select the window under the pointer |
-| ctrl+c (cmd+c on macos) | copy the selection |
+| Ctrl+C (Cmd+C on macos) | copy the selection |
 | enter | activate the focused action (copy by default) |
 | tab, space | move between copy, save and edit, and press the focused one |
-| arrows | move the selection by a pixel (ctrl: 10 px) |
-| shift+arrows | resize the selection by a pixel (ctrl: 10 px) |
+| arrows | move the selection by a pixel (Ctrl: 10 px) |
+| Shift+arrows | resize the selection by a pixel (Ctrl: 10 px) |
 | space while dragging | move the selection instead of resizing it |
 | r | bring back the last region |
 | w | turn window snapping on or off |
@@ -64,7 +68,7 @@ on linux, the tray requires a statusnotifieritem host such as kde, xfce, cinnamo
 
 ## edit
 
-the editor runs in its own process so the tray stays small while idle. every drawing stays editable until you copy or save, so you can select it to move, resize, restyle, reorder, duplicate or delete it. press **ctrl+shift+c** to copy text from the capture using system ocr or the optional PaddleOCR download. see the [docs](https://enquadre.micr.dev/docs/editor) for the full shortcut list.
+the editor runs in its own process so the tray stays small while idle. every drawing stays editable until you copy or save, so you can select it to move, resize, restyle, reorder, duplicate or delete it. press **Ctrl+Shift+C** to copy text from the capture using system ocr or the optional PaddleOCR download. see the [docs](https://enquadre.micr.dev/docs/editor) for the full shortcut list.
 
 ## after capture
 
