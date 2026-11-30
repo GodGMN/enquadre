@@ -21,7 +21,7 @@ Currently published measurements come from one Windows 10 Pro PC comparing enqua
 
 ### GitHub repository description
 
-> Fast, offline screenshot tool for Windows, macOS, and Linux. Opens in 59 ms, idles at 1.2 MB, and refuses feature bloat.
+> Fast, offline screenshot tool for Windows, macOS, and Linux. Opens in 59 ms and idles at 1.2 MB on Windows, with zero bloat.
 
 ### HTML metadata
 
@@ -57,7 +57,7 @@ All lines below use complete sentences and avoid staccato fragments so they drop
 
 **Alternate B (number-first headline):**
 - **H1:** 59 ms to capture, 1.2 MB in your tray
-- **Subheadline:** Enquadre is a free, offline screenshot tool for Windows, macOS, and Linux built to stay fast and simple instead of growing into a desktop suite.
+- **Subheadline:** Measured on Windows (59 ms to capture, 1.2 MB at idle), with native offline builds for macOS and Linux built to stay fast and simple instead of growing into a desktop suite.
 
 ### Benchmarks section
 
@@ -84,7 +84,7 @@ All lines below use complete sentences and avoid staccato fragments so they drop
 
 - **Capture:** Press your shortcut to drag a region or click a window, with automatic snapping to windows and panes, a pixel magnifier, and arrow-key nudging. Use quick copy or quick save to skip the action bar completely, or set a short delay to capture open menus.
 - **Annotate:** Open captures in a fast editor window for arrows, text, rectangles, highlights, redaction, crop, numbered steps, spotlight, image layers, and background frames. Every drawing stays editable until you copy or save.
-- **Copy text (OCR):** Press Ctrl+Shift+C to pull text straight out of a capture using your system's built-in OCR (Windows OCR, macOS Vision, or Tesseract), or download offline PaddleOCR on demand if you want stronger multi-language recognition.
+- **Copy text (OCR):** Press Ctrl+Shift+C to pull text straight out of a capture using system OCR (built-in Windows OCR or macOS Vision, or Tesseract on Linux when installed), or download offline PaddleOCR on demand if you want stronger multi-language recognition.
 - **After capture:** Point enquadre at any shell command with `{file}` as the image path to upload captures or run a local workflow. If the command prints a URL, enquadre puts that link on your clipboard automatically.
 
 ### Closing download section and footer
@@ -102,7 +102,7 @@ All lines below use complete sentences and avoid staccato fragments so they drop
 
 ### Launch thread opener (Show HN / Reddit)
 
-- **Title:** Show HN: Enquadre, an offline screenshot tool (59 ms capture, 1.2 MB idle, 2.5 MB installer)
+- **Title:** Show HN: Enquadre, an offline screenshot tool (59 ms capture, 1.2 MB idle on Windows)
 - **Opener:** I built enquadre because screenshot tools keep growing into 500 MB suites with accounts, cloud storage, and background processes eating memory all day. The tray stays in plain native code with no UI framework loaded, and the GPUI editor spawns in a separate process that exits when you close it. On a Windows benchmark against 12 other tools (methodology and raw runs at enquadre.micr.dev/benchmarks/), it opens in 59 ms and idles at 1.2 MB, and native builds run on macOS and Linux too. Updates stay limited to bug fixes, performance work, and small quality-of-life polish so it stays a simple screenshot tool.
 
 ## Release note voice examples
