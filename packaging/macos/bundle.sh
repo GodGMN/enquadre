@@ -50,11 +50,44 @@ else
 fi
 codesign --verify --deep --strict "$app"
 
+# The disk image opens as a 640 x 400 window: the background (assets/dmg, drawn by
+# dmg-background.html; 1x and 2x in one TIFF), the app at (160, 190) and the Applications link
+# at (480, 190), where the background expects them. Finder stores that layout in the volume's
+# .DS_Store, so the image is first made writable, laid out through Finder, then compressed.
 dmg=$out/enquadre-$version-macos-$arch.dmg
-staging=$out/dmg && mkdir -p "$staging"
+staging=$out/dmg && mkdir -p "$staging/.background"
 cp -R "$app" "$staging/" && ln -s /Applications "$staging/Applications"
-hdiutil create -volname Enquadre -srcfolder "$staging" -format UDZO "$dmg" >/dev/null
-rm -rf "$staging"
+tiffutil -cathidpicheck "$root/assets/dmg/background.png" "$root/assets/dmg/background@2x.png" \
+  -out "$staging/.background/background.tiff" >/dev/null
+writable=$out/writable.dmg
+hdiutil create -volname Enquadre -srcfolder "$staging" -fs HFS+ -format UDRW -ov "$writable" >/dev/null
+volume=$(hdiutil attach -readwrite -noverify -noautoopen "$writable" | awk -F'\t' '/\/Volumes\// {print $NF; exit}')
+osascript <<APPLESCRIPT
+tell application "Finder"
+  tell disk "$(basename "$volume")"
+    open
+    set current view of container window to icon view
+    set toolbar visible of container window to false
+    set statusbar visible of container window to false
+    -- Bounds include the 28-point title bar above the 640 x 400 content.
+    set bounds of container window to {200, 120, 840, 548}
+    set options to icon view options of container window
+    set arrangement of options to not arranged
+    set icon size of options to 128
+    set text size of options to 13
+    set background picture of options to file ".background:background.tiff"
+    set position of item "Enquadre.app" of container window to {160, 190}
+    set position of item "Applications" of container window to {480, 190}
+    update without registering applications
+    delay 1
+    close
+  end tell
+end tell
+APPLESCRIPT
+sync
+hdiutil detach "$volume" >/dev/null
+hdiutil convert "$writable" -format UDZO -o "$dmg" -ov >/dev/null
+rm -rf "$staging" "$writable"
 
 if [[ -n "${MACOS_CERTIFICATE:-}" && -n "${APPLE_API_KEY:-}" ]]; then
   codesign --force --timestamp --sign "$identity" "$dmg"
