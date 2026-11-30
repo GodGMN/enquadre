@@ -1303,8 +1303,10 @@ pub(crate) fn switch(id: &'static str, on: bool, flip: Option<usize>) -> gpui::A
         Some(n) => track(1. - to)
             .with_animation(
                 gpui::ElementId::NamedInteger(id.into(), n as u64),
-                gpui::Animation::new(std::time::Duration::from_millis(150)).with_easing(ease),
-                move |_, t| track((1. - to) + (2. * to - 1.) * t),
+                // The curve is applied here, not with `with_easing`: it overshoots past 1, and
+                // gpui asserts (in debug builds) that an eased value stays within 0..=1.
+                gpui::Animation::new(std::time::Duration::from_millis(150)),
+                move |_, t| track((1. - to) + (2. * to - 1.) * ease(t)),
             )
             .into_any_element(),
         None => track(to).into_any_element(),
