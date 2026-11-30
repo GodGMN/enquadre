@@ -107,7 +107,7 @@ Prose and subheadlines below use natural, complete sentences and avoid staccato 
 
 ## Release note voice examples
 
-Match the crisp, concrete style in [CHANGELOG.md](CHANGELOG.md):
+Match the crisp, concrete style in [CHANGELOG.md](../CHANGELOG.md):
 
 - **Latency / performance:** `On macOS, the tray now prepares the capture screen at launch, cutting first-press capture time from about 103 ms to 65-75 ms on an M5 Mac.`
 - **Small QoL:** `Press Ctrl+C (or Cmd+C on macOS) directly on the capture screen to copy the selection even when Save or Edit has focus.`
