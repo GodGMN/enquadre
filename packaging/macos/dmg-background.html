@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- The DMG window's background, 640 x 400 points. Finder draws the app icon at (160, 190) and the
+     Applications link at (480, 190), 128 px, with their labels, on top of it; bundle.sh places
+     them there. The selection around the app icon is Enquadre's capture screen.
+     Regenerate the two images after a change, with network access for the font (Chromium, from
+     this folder):
+       chromium --headless --hide-scrollbars --window-size=640,400 --force-device-scale-factor=1 --screenshot=../../assets/dmg/background.png dmg-background.html
+       chromium --headless --hide-scrollbars --window-size=640,400 --force-device-scale-factor=2 --screenshot=../../assets/dmg/background@2x.png dmg-background.html -->
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=block" rel="stylesheet">
+<style>
+html, body { margin: 0; width: 640px; height: 400px; overflow: hidden; background: #0d0d0f; }
+body { position: relative; font-family: "Geist Mono", ui-monospace, monospace; -webkit-font-smoothing: antialiased; }
+.dots { position: absolute; inset: 0; background: radial-gradient(circle at 1px 1px, rgba(255,255,255,.06) 1px, transparent 1.2px) 0 0/16px 16px; }
+svg { position: absolute; inset: 0; }
+.size { position: absolute; left: 88px; top: 72px; padding: 4px 7px; border-radius: 5px; background: #e07a95; color: #131315; font: 500 11px/1 "Geist Mono", monospace; letter-spacing: .02em; }
+.hint { position: absolute; left: 0; right: 0; bottom: 28px; margin: 0; text-align: center; font: 400 12px/1 "Geist Mono", monospace; color: #ababb4; letter-spacing: .01em; }
+.hint b { color: #fafafa; font-weight: 400; }
+</style></head>
+<body>
+<div class="dots"></div>
+<svg width="640" height="400" viewBox="0 0 640 400" fill="none">
+  <!-- Finder draws the icon labels black whatever the appearance, so each label sits on its own
+       light plate (label centres measured at (160, 273) and (480, 273), 13 pt text). -->
+  <rect x="122" y="263" width="76" height="20" rx="5" fill="#e07a95"/>
+  <rect x="432" y="263" width="96" height="20" rx="5" fill="#ababb4"/>
+  <!-- The selection around the app icon and its label, with eight handles. -->
+  <rect x="88" y="100" width="144" height="192" fill="rgba(224,122,149,.06)" stroke="#e07a95" stroke-width="1.5"/>
+  <g fill="#0d0d0f" stroke="#e07a95" stroke-width="1.5">
+    <rect x="84.5" y="96.5" width="7" height="7" rx="1.5"/><rect x="228.5" y="96.5" width="7" height="7" rx="1.5"/>
+    <rect x="84.5" y="288.5" width="7" height="7" rx="1.5"/><rect x="228.5" y="288.5" width="7" height="7" rx="1.5"/>
+    <rect x="156.5" y="96.5" width="7" height="7" rx="1.5"/><rect x="156.5" y="288.5" width="7" height="7" rx="1.5"/>
+    <rect x="84.5" y="192.5" width="7" height="7" rx="1.5"/><rect x="228.5" y="192.5" width="7" height="7" rx="1.5"/>
+  </g>
+  <!-- The path to Applications, and the target's corner marks around its icon and label. -->
+  <path d="M244 182 C 300 140, 340 140, 392 176" stroke="#e07a95" stroke-width="1.5" stroke-dasharray="5 5" stroke-linecap="round"/>
+  <path d="M383 168l10 9-12 3" stroke="#e07a95" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M404 100h-8v8M556 100h8v8M404 292h-8v-8M556 292h8v-8" stroke="#ababb4" stroke-opacity=".6" stroke-width="1.5" stroke-linecap="round"/>
+</svg>
+<span class="size">144 × 192</span>
+<p class="hint">drag to Applications · then press <b>⇧⌘1</b></p>
+</body></html>
