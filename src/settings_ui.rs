@@ -16,8 +16,15 @@ use gpui::{
     Window, div, px, rgb, rgba, size,
 };
 
-const WIDTH: f32 = 440.;
-const HEIGHT: f32 = if cfg!(windows) { 902. } else { 860. };
+/// Two columns side by side: the shortcut and capture screen on the left, saving, after-capture
+/// and updates on the right. A column is 420 px so the command field inside it stays 400 px (see
+/// `render`).
+const COLUMN: f32 = 420.;
+const GUTTER: f32 = 24.;
+const PAD: f32 = 14.;
+const WIDTH: f32 = 2. * COLUMN + GUTTER + 2. * PAD;
+// Fits the left column with both quick shortcuts set to their own keys (a key field each).
+const HEIGHT: f32 = 556.;
 
 enum UpdateStatus {
     Idle,
@@ -654,19 +661,8 @@ impl Render for SettingsView {
                 )
         };
 
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .gap(px(16.))
-            .p(px(14.))
-            .pt(px(18.))
-            .bg(rgb(BG))
-            .font_family(UI_FONT)
-            .text_size(px(14.))
-            .text_color(rgb(TEXT))
-            .child(shortcuts)
-            .child(capture)
+        let column = || div().w(px(COLUMN)).flex_none().flex().flex_col().gap(px(16.));
+        let right = column()
             .child(saving)
             .child(after)
             .when(crate::paddle::package().is_some(), |view| {
@@ -681,7 +677,20 @@ impl Render for SettingsView {
                         .on_click(cx.listener(|this, _, _, cx| this.change(|s| s.ocr_engine = None, cx))),
                 ))
             })
-            .child(updates)
+            .child(updates);
+
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .gap(px(16.))
+            .p(px(PAD))
+            .pt(px(18.))
+            .bg(rgb(BG))
+            .font_family(UI_FONT)
+            .text_size(px(14.))
+            .text_color(rgb(TEXT))
+            .child(div().flex().gap(px(GUTTER)).child(column().child(shortcuts).child(capture)).child(right))
             .child(div().flex_1())
             .child(
                 // The version, so bug reports can say which build they came from.
