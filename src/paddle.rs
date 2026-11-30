@@ -233,7 +233,7 @@ impl Package {
                 .suffix(".png")
                 .tempfile()?
                 .into_temp_path();
-            image.save(&capture)?;
+            crate::render::save_png(image, &capture)?;
             let output = command(engine)
                 .arg(&capture)
                 .arg("--models")

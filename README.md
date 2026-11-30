@@ -39,13 +39,13 @@ download the build for windows, macos or linux from [releases](https://github.co
 | windows 10 and 11, x64 and arm64 | installer (`-Setup.exe`) or portable zip | **Ctrl+PrtSc** |
 | macos 12+, apple silicon | `.dmg` (arm64) | **Cmd+Shift+1** |
 | macos 12+, intel | `.dmg` (x64) | **Cmd+Shift+1** |
-| linux, amd64 and arm64 | AppImage, Flatpak or `.tar.gz` | **Ctrl+Shift+F9** (X11) |
+| linux, amd64 and arm64 | AppImage, Flatpak or `.tar.xz` | **Ctrl+Shift+F9** (X11) |
 
 release files follow `enquadre-<version>-<platform>-<arch>`, and each release includes `SHA256SUMS.txt`. the windows installer is 2.5 mb and needs no admin rights. the portable zip holds the same executable, and both read settings from the same folder. macos builds are signed and notarized.
 
 the first launch opens a welcome window where you set the shortcut and turn on start at login. on macos it also asks for screen recording permission.
 
-on linux, the tray requires a statusnotifieritem host such as kde, xfce, cinnamon or gnome with the appindicator extension. wayland does not provide global shortcuts to apps, so bind a key to `Enquadre --capture` in your desktop keyboard settings. the welcome window shows the exact command for your install. update checks on direct linux installs (AppImage and `.tar.gz`) require `curl`; Flatpak and distro packages defer to their package manager.
+on linux, the tray requires a statusnotifieritem host such as kde, xfce, cinnamon or gnome with the appindicator extension. wayland does not provide global shortcuts to apps, so bind a key to `Enquadre --capture` in your desktop keyboard settings. the welcome window shows the exact command for your install. update checks on direct linux installs (AppImage and `.tar.xz`) require `curl`; Flatpak and distro packages defer to their package manager.
 
 ## capture
 

@@ -3,7 +3,7 @@
 #
 #   windows         enquadre-<v>-windows-{x64,arm64}-Setup.exe, enquadre-<v>-windows-{x64,arm64}-portable.zip
 #   macos           enquadre-<v>-macos-arm64.dmg, enquadre-<v>-macos-x64.dmg
-#   linux           enquadre-<v>-linux-{amd64,arm64}.{AppImage,flatpak,tar.gz}
+#   linux           enquadre-<v>-linux-{amd64,arm64}.{AppImage,flatpak,tar.xz}
 #   all             enquadre-<v>-source.tar.gz, SHA256SUMS.txt, Scoop and Homebrew manifests
 #
 # macOS signing and notarization run when these repository secrets exist:
@@ -13,8 +13,9 @@
 name: release
 
 on:
+  workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, perf/size]
     tags: ["v*"]
   pull_request:
 
@@ -50,6 +51,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   windows:
+    if: github.ref != 'refs/heads/perf/size'
     needs: version
     strategy:
       fail-fast: false
@@ -95,6 +97,7 @@ jobs:
           if-no-files-found: error
 
   macos:
+    if: github.ref != 'refs/heads/perf/size'
     needs: version
     strategy:
       fail-fast: false
@@ -118,6 +121,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo test --profile dist --locked
       - run: cargo build --profile dist --locked --target ${{ matrix.target }}
+      - run: pipx install dmgbuild==1.6.7
       - name: Bundle, sign and notarize
         # Only release tags sign and notarize; other builds stay ad-hoc signed and fast.
         env:
@@ -177,6 +181,8 @@ jobs:
           sed -i 's/::libc::ENOATTR;/::libc::ENODATA;/' "$RUNNER_TEMP/xattr-0.2.3/src/sys/mod.rs"
           echo "XATTR=--config patch.crates-io.xattr.path=\"$RUNNER_TEMP/xattr-0.2.3\"" >> "$GITHUB_ENV"
       - run: cargo test --profile dist $XATTR
+      - if: github.ref == 'refs/heads/perf/size'
+        run: cargo clippy --all-targets --profile dist $XATTR
       - run: cargo build --profile dist $XATTR
       - run: packaging/linux/package.sh "$VERSION" ${{ matrix.arch }}
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
