@@ -22,12 +22,12 @@ use objc2::runtime::AnyObject;
 use objc2::{AllocAnyThread, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_app_kit::{
     NSBackingStoreType, NSCursor, NSEvent, NSEventModifierFlags, NSPanel, NSResponder, NSScreen, NSTrackingArea,
-    NSTrackingAreaOptions, NSView, NSWindow, NSWindowCollectionBehavior, NSWindowStyleMask,
+    NSTrackingAreaOptions, NSView, NSWindow, NSWindowAnimationBehavior, NSWindowCollectionBehavior, NSWindowStyleMask,
 };
 use objc2_core_foundation::{CFData, CFRetained, CGFloat, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{
     CGBitmapContextCreate, CGBitmapInfo, CGColor, CGColorRenderingIntent, CGColorSpace, CGContext, CGDataProvider,
-    CGDirectDisplayID, CGDisplayBounds, CGImage, CGImageAlphaInfo, CGWindowImageOption, CGWindowListOption,
+    CGDirectDisplayID, CGImage, CGImageAlphaInfo, CGWindowImageOption, CGWindowListOption,
 };
 use objc2_foundation::NSObject;
 use objc2_quartz_core::{CALayer, CATransaction, kCAFilterNearest};
@@ -57,14 +57,9 @@ impl Screenshot {
 
 /// Takes a screenshot of `display` at its full (Retina) resolution.
 pub fn screenshot(display: CGDirectDisplayID) -> Option<Screenshot> {
-    // ScreenCaptureKit took longer to deliver a single frame in the Mac latency benchmark.
+    // The full-resolution display image can go straight into the panel's content layer.
     #[allow(deprecated)]
-    let image = objc2_core_graphics::CGWindowListCreateImage(
-        CGDisplayBounds(display),
-        CGWindowListOption::OptionOnScreenOnly,
-        0,
-        CGWindowImageOption::Default,
-    )?;
+    let image = objc2_core_graphics::CGDisplayCreateImage(display)?;
     Some(Screenshot(image))
 }
 
@@ -376,6 +371,9 @@ impl Surface {
         };
         unsafe { panel.setReleasedWhenClosed(false) };
         panel.setLevel(LEVEL);
+        // A global shortcut must also show the panel after Hide Enquadre or a hidden login launch.
+        panel.setCanHide(false);
+        panel.setAnimationBehavior(NSWindowAnimationBehavior::None);
         panel.setHidesOnDeactivate(false);
         panel.setHasShadow(false);
         panel.setAcceptsMouseMovedEvents(true);

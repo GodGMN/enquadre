@@ -16,7 +16,6 @@ use x11rb::protocol::render::{Color, ConnectionExt as _, CreatePictureAux, PictO
 use x11rb::rust_connection::RustConnection;
 
 struct Overlay {
-    image: image::RgbaImage,
     scale: f32,
     quick: QuickActions,
     sel: Selector,
@@ -58,7 +57,7 @@ impl Overlay {
     fn bar(&self) -> ((i32, i32), [(i32, i32); Action::ALL.len()], f32) {
         let k = self.scale;
         let (w, h) = chrome::bar_size(self.buttons);
-        let area = [0, 0, self.image.width() as i32, self.image.height() as i32];
+        let area = self.sel.bounds();
         let (x, y) =
             chrome::place_bar(self.sel.rect(), ((w * k).ceil() as i32, (h * k).ceil() as i32), (8. * k) as i32, area);
         let spans = chrome::button_spans(self.buttons).map(|(bx, bw)| (x + (bx * k) as i32, (bw * k) as i32));
@@ -81,6 +80,7 @@ impl Overlay {
 struct Frame<'a> {
     c: &'a RustConnection,
     original: Pixmap,
+    argb: Pixmap,
     dim: Pixmap,
     frame: Pixmap,
     picture: u32,
@@ -91,6 +91,23 @@ struct Frame<'a> {
     window: Window,
     width: u16,
     height: u16,
+}
+
+/// Keep the full screenshot on the X server. Reading it into each short-lived capture
+/// thread leaves full-display buffers in the resident tray's allocator arenas.
+fn read_pixels(c: &RustConnection, argb: Pixmap, [x, y, right, bottom]: Rect) -> Result<image::RgbaImage, Error> {
+    let (w, h) = (u16::try_from(right - x)?, u16::try_from(bottom - y)?);
+    let mut pixels = c.get_image(ImageFormat::Z_PIXMAP, argb, x.try_into()?, y.try_into()?, w, h, u32::MAX)?.reply()?.data;
+    let little = c.setup().image_byte_order == ImageOrder::LSB_FIRST;
+    for pixel in pixels.as_chunks_mut::<4>().0 {
+        if little {
+            pixel.swap(0, 2);
+        } else {
+            pixel.rotate_left(1);
+        }
+        pixel[3] = 255;
+    }
+    image::RgbaImage::from_raw(w.into(), h.into(), pixels).ok_or_else(|| "invalid X11 image size".into())
 }
 
 impl Frame<'_> {
@@ -203,13 +220,10 @@ impl Frame<'_> {
                 side as u16,
             )?;
             self.outline([x, y, x + side, y + side], 0xe07a95, line)?;
-            let image = &overlay.image;
-            let [r, g, b, _] = image
-                .get_pixel(
-                    px.clamp(0, i32::from(self.width) - 1) as u32,
-                    py.clamp(0, i32::from(self.height) - 1) as u32,
-                )
-                .0;
+            let px_sample = px.clamp(0, i32::from(self.width) - 1);
+            let py_sample = py.clamp(0, i32::from(self.height) - 1);
+            let pixel = read_pixels(c, self.argb, [px_sample, py_sample, px_sample + 1, py_sample + 1])?;
+            let [r, g, b, _] = pixel.get_pixel(0, 0).0;
             let [r, g, b] = chrome::marker_on([r, g, b]);
             self.outline(
                 [x + 7 * cell, y + 7 * cell, x + 8 * cell, y + 8 * cell],
@@ -247,7 +261,7 @@ pub fn capture(
         .ok_or("no X11 monitor under the pointer")?;
     let origin = (i32::from(monitor.x), i32::from(monitor.y));
     let size = (u32::from(monitor.width), u32::from(monitor.height));
-    let (buffers, image) = freeze(&c, index, origin, size, include_cursor)?;
+    let buffers = freeze(&c, index, origin, size, include_cursor)?;
     let name = String::from_utf8_lossy(&c.get_atom_name(monitor.name)?.reply()?.name).into_owned();
     let resources = c.get_property(false, root, AtomEnum::RESOURCE_MANAGER, AtomEnum::STRING, 0, u32::MAX)?.reply()?;
     let scale = String::from_utf8_lossy(&resources.value)
@@ -263,7 +277,7 @@ pub fn capture(
         (3. * scale).round() as i32,
     );
     sel.instant = quick.any();
-    let overlay = Overlay { image, scale, quick, sel, buttons: Buttons::saved() };
+    let overlay = Overlay { scale, quick, sel, buttons: Buttons::saved() };
     let outcome = select(&buffers, overlay)?;
     let anchor = ((origin.0 as f32 / scale) as i32, (origin.1 as f32 / scale) as i32);
     Ok((outcome, anchor, name))
@@ -310,7 +324,7 @@ fn freeze(
     origin: (i32, i32),
     size: (u32, u32),
     include_cursor: bool,
-) -> Result<(Frame<'_>, image::RgbaImage), Error> {
+) -> Result<Frame<'_>, Error> {
     let screen = &c.setup().roots[index];
     let (w, h) = (u16::try_from(size.0)?, u16::try_from(size.1)?);
     let depth = screen.root_depth;
@@ -388,6 +402,7 @@ fn freeze(
     let buffers = Frame {
         c,
         original: pixmap,
+        argb,
         dim,
         frame,
         picture,
@@ -452,20 +467,8 @@ fn freeze(
     }
     // XRender converts the root visual (including 16-bit RGB) into one known readback layout.
     c.render_composite(PictOp::SRC, zoom, NONE, readback, 0, 0, 0, 0, 0, 0, w, h)?;
-    let mut pixels = c.get_image(ImageFormat::Z_PIXMAP, argb, 0, 0, w, h, u32::MAX)?.reply()?.data;
-    let little = c.setup().image_byte_order == ImageOrder::LSB_FIRST;
-    for pixel in pixels.chunks_exact_mut(4) {
-        if little {
-            pixel.swap(0, 2);
-        } else {
-            pixel.rotate_left(1);
-        }
-        pixel[3] = 255;
-    }
-    let image = image::RgbaImage::from_raw(w.into(), h.into(), pixels).ok_or("invalid X11 image size")?;
     c.render_free_picture(readback)?;
-    c.free_pixmap(argb)?;
-    Ok((buffers, image))
+    Ok(buffers)
 }
 
 fn select(buffers: &Frame<'_>, mut overlay: Overlay) -> Result<Outcome, Error> {
@@ -482,14 +485,7 @@ fn select(buffers: &Frame<'_>, mut overlay: Overlay) -> Result<Outcome, Error> {
             Response::Cancel => return Ok(Outcome::Cancel),
             Response::Quick | Response::Done(_) => {
                 let r = overlay.sel.rect();
-                let image = image::imageops::crop_imm(
-                    &overlay.image,
-                    r[0] as u32,
-                    r[1] as u32,
-                    (r[2] - r[0]) as u32,
-                    (r[3] - r[1]) as u32,
-                )
-                .to_image();
+                let image = read_pixels(c, buffers.argb, r)?;
                 return Ok(match response {
                     Response::Done(Action::Copy) => Outcome::Copy(image, r),
                     Response::Done(Action::Save) => Outcome::Save(image, r),
@@ -543,5 +539,32 @@ fn select(buffers: &Frame<'_>, mut overlay: Overlay) -> Result<Outcome, Error> {
             Event::Error(e) => return Err(format!("X11 overlay: {e:?}").into()),
             _ => Response::Ignored,
         };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "requires an X server, run under xvfb-run"]
+    fn reads_only_selected_pixels_from_the_frozen_pixmap() -> Result<(), Error> {
+        let (c, screen) = x11rb::connect(None)?;
+        let pixmap = c.generate_id()?;
+        let gc = c.generate_id()?;
+        c.create_pixmap(32, pixmap, c.setup().roots[screen].root, 4, 3)?;
+        c.create_gc(gc, pixmap, &CreateGCAux::new())?;
+        // Off-screen colors with distinct channels expose coordinate and byte-order mistakes.
+        for (x, color) in [(0, 0x112233), (2, 0xa0b0c0)] {
+            c.change_gc(gc, &ChangeGCAux::new().foreground(color))?;
+            c.poly_fill_rectangle(pixmap, gc, &[Rectangle { x, y: 1, width: 2, height: 2 }])?;
+        }
+        let crop = read_pixels(&c, pixmap, [1, 1, 3, 3])?;
+        assert_eq!(crop.dimensions(), (2, 2));
+        let row = [0x11, 0x22, 0x33, 255, 0xa0, 0xb0, 0xc0, 255];
+        assert_eq!(crop.as_raw(), &row.repeat(2));
+        let sample = read_pixels(&c, pixmap, [3, 2, 4, 3])?;
+        assert_eq!(sample.as_raw(), &[0xa0, 0xb0, 0xc0, 255]);
+        Ok(())
     }
 }

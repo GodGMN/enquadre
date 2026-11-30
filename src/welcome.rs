@@ -248,9 +248,7 @@ pub fn run() {
     let height = if shortcuts == Shortcuts::Command { height + 70. } else { height };
     #[cfg(target_os = "macos")]
     let height = height + 70.;
-    crate::editor_ui::application().run(move |cx: &mut App| {
-        crate::editor_ui::init(cx);
-        cx.on_window_closed(|cx| cx.quit()).detach();
+    crate::editor_ui::run_windowed(move |cx: &mut App| {
         let bounds = Bounds::centered(None, size(px(WIDTH), px(height)), cx);
         let options = gpui::WindowOptions {
             window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),

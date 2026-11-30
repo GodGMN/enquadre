@@ -124,6 +124,11 @@ impl Selector {
         }
     }
 
+    #[cfg(target_os = "linux")]
+    pub fn bounds(&self) -> Rect {
+        [0, 0, self.size.0, self.size.1]
+    }
+
     /// Moves to another Wayland output, dropping the selection but keeping the toggles and
     /// pointer. Its output target stays clickable without window snapping.
     #[cfg(target_os = "linux")]

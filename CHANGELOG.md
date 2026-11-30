@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### 0.1.7
+
+- On macOS, the capture screen now shows when enquadre was started hidden, for example at login. Before, the shortcut opened it out of sight.
+- On Linux (X11), enquadre no longer keeps a copy of the whole screen after each capture, so its memory stays about 12 MB after you close the editor instead of growing with every capture.
+- On Linux, closing the editor no longer crashes enquadre.
+
 ### 0.1.6
 
 - The settings window is now two columns instead of one tall one.

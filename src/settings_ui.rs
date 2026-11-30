@@ -709,9 +709,7 @@ impl Render for SettingsView {
 
 /// Runs the settings window until it is closed.
 pub fn run() {
-    crate::editor_ui::application().run(|cx: &mut App| {
-        crate::editor_ui::init(cx);
-        cx.on_window_closed(|cx| cx.quit()).detach();
+    crate::editor_ui::run_windowed(|cx: &mut App| {
         let bounds = Bounds::centered(None, size(px(WIDTH), px(HEIGHT)), cx);
         let options = gpui::WindowOptions {
             window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),

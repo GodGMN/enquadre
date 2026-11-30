@@ -233,6 +233,23 @@ pub fn init(cx: &mut App) {
         .expect("bundled fonts are valid");
 }
 
+/// Runs a child app until its last window closes.
+pub(crate) fn run_windowed(start: impl FnOnce(&mut App) + 'static) {
+    application().run(move |cx| {
+        init(cx);
+        // Both Linux backends stop their event loop when the last window drops. Calling
+        // quit here re-enters the X11 client during its WM_DELETE_WINDOW callback.
+        #[cfg(not(target_os = "linux"))]
+        cx.on_window_closed(|cx| {
+            if cx.windows().is_empty() {
+                cx.quit();
+            }
+        })
+        .detach();
+        start(cx);
+    });
+}
+
 /// Logical window size that shows `image` at 1:1 with the editor chrome, before clamping to the
 /// work area.
 pub fn preferred_size((width, height): (u32, u32), scale: f32) -> (f32, f32) {
@@ -2745,8 +2762,7 @@ impl Render for EditorView {
 /// scripted checks can verify the result.
 #[cfg(not(windows))]
 pub fn preview(image: RgbaImage, name: String, output: std::path::PathBuf) {
-    application().run(move |cx| {
-        init(cx);
+    run_windowed(move |cx| {
         let (w, h) = preferred_size(image.dimensions(), 1.);
         let bounds = Bounds::centered(None, size(px(w), px(h)), cx);
         let on_output: OutputHandler = Rc::new(move |image, save, _, _| {
@@ -2772,7 +2788,6 @@ pub fn preview(image: RgbaImage, name: String, output: std::path::PathBuf) {
             store_prefs: Rc::new(|line| println!("prefs {line}")),
             prefs: std::env::var("ENQUADRE_PREFS").ok(),
         };
-        cx.on_window_closed(|cx| cx.quit()).detach();
         cx.open_window(window_options(bounds), |window, cx| {
             cx.new(|cx| EditorView::new(image, name.into(), hooks, window, cx))
         })

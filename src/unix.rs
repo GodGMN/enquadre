@@ -1902,21 +1902,8 @@ fn open_editor_window(image: RgbaImage, name: String, anchor: (i32, i32), cx: &m
     cx.activate(true);
 }
 
-fn gpui_app(start: impl FnOnce(&mut gpui::App) + 'static) {
-    editor_ui::application().run(move |cx| {
-        editor_ui::init(cx);
-        cx.on_window_closed(|cx| {
-            if cx.windows().is_empty() {
-                cx.quit();
-            }
-        })
-        .detach();
-        start(cx);
-    });
-}
-
 fn run_editor(handoff: async_channel::Receiver<Handoff>, ask: bool) {
-    gpui_app(move |cx| {
+    editor_ui::run_windowed(move |cx| {
         if ask {
             let answer = cx.prompt_for_paths(gpui::PathPromptOptions {
                 files: true,
@@ -1956,7 +1943,7 @@ fn run_save() {
         return;
     };
     // No window ever opens here, so nothing would quit the app: exit once the dialog is done.
-    gpui_app(move |cx| {
+    editor_ui::run_windowed(move |cx| {
         save_with_dialog(handoff.image, Format::Png, cx, |saved| {
             // Without a tray (a Wayland shortcut's `--capture`), this process runs the
             // after-capture command itself; nothing else is drawing, so blocking is fine.
