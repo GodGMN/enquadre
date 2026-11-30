@@ -419,7 +419,9 @@ fn wait_delay(seconds: u8) {
     }
     match spawn_plain(&["--countdown", &seconds.to_string()]) {
         Some(mut child) => {
+            tray::window_child(true);
             let _ = child.wait();
+            tray::window_child(false);
         }
         None => std::thread::sleep(std::time::Duration::from_secs(seconds.into())),
     }
@@ -651,6 +653,13 @@ fn listen(
     edits_shortcuts: bool,
 ) -> std::thread::JoinHandle<()> {
     let id = child.id();
+    tray::window_child(true);
+    // Its own thread, so the tray takes its Dock icon back the moment the child exits, even
+    // while a report below (an after-capture command) is still running.
+    let exited = std::thread::spawn(move || {
+        let _ = child.wait();
+        tray::window_child(false);
+    });
     std::thread::spawn(move || {
         if let Some(mut reports) = reports {
             while let Some(message) = Report::read(&mut reports) {
@@ -671,7 +680,7 @@ fn listen(
                 }
             }
         }
-        let _ = child.wait();
+        let _ = exited.join();
         release_capture(id);
         if edits_shortcuts {
             shortcut_editor_closed();
@@ -1431,6 +1440,9 @@ mod tray {
         }
     }
 
+    /// Only the macOS tray has a Dock icon to hand over; see the macOS `window_child`.
+    pub fn window_child(_open: bool) {}
+
     pub fn refresh() {
         if let Some(handle) = HANDLE.get() {
             handle.update(|_| {});
@@ -1456,16 +1468,19 @@ mod tray {
 
 #[cfg(target_os = "macos")]
 mod tray {
-    //! macOS tray: a menu bar item through `tray-icon`, on an NSApplication run loop with no
-    //! Dock icon. Menu and hotkey handlers run on the main thread, so the menu items (which
-    //! AppKit only allows there) live in a thread-local.
+    //! macOS tray: a menu bar item through `tray-icon` and a Dock icon that works like the
+    //! Windows tray icon: clicking it captures, and its menu (right-click) has the tray's items.
+    //! Menu and hotkey handlers run on the main thread, so the menu items (which AppKit only
+    //! allows there) live in a thread-local.
     use super::*;
-    use objc2::MainThreadMarker;
-    use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
+    use objc2::rc::Retained;
+    use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
+    use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send};
+    use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate, NSMenu};
     use std::cell::RefCell;
     use tray_icon::{
         TrayIconBuilder,
-        menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem},
+        menu::{CheckMenuItem, ContextMenu, Menu, MenuEvent, MenuItem, PredefinedMenuItem},
     };
 
     struct Items {
@@ -1479,9 +1494,71 @@ mod tray {
         ids: Vec<(tray_icon::menu::MenuId, Item)>,
     }
 
+    /// Set once this process is the tray, which owns the Dock icon.
+    static RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
     thread_local! {
         static ITEMS: RefCell<Option<Items>> = const { RefCell::new(None) };
         static ICON: RefCell<Option<tray_icon::TrayIcon>> = const { RefCell::new(None) };
+        /// The Dock icon's menu: the tray menu's items without Quit, which the Dock adds itself.
+        static DOCK_MENU: RefCell<Option<Menu>> = const { RefCell::new(None) };
+    }
+
+    define_class!(
+        /// The application delegate, for the Dock icon's click and menu.
+        #[unsafe(super(NSObject))]
+        #[thread_kind = MainThreadOnly]
+        #[name = "EnquadreAppDelegate"]
+        struct AppDelegate;
+
+        unsafe impl NSObjectProtocol for AppDelegate {}
+
+        unsafe impl NSApplicationDelegate for AppDelegate {
+            /// A click on the Dock icon while running starts a capture, like a left click on
+            /// the Windows tray icon.
+            #[unsafe(method(applicationShouldHandleReopen:hasVisibleWindows:))]
+            fn should_handle_reopen(&self, _app: &NSApplication, _visible: bool) -> bool {
+                activate(Item::Capture);
+                false
+            }
+
+            #[unsafe(method_id(applicationDockMenu:))]
+            fn dock_menu(&self, _app: &NSApplication) -> Option<Retained<NSMenu>> {
+                DOCK_MENU.with_borrow(|menu| {
+                    let menu = menu.as_ref()?;
+                    // SAFETY: muda's NSMenu lives as long as `menu`, which the thread-local keeps.
+                    unsafe { Retained::retain(menu.ns_menu() as *mut NSMenu) }
+                })
+            }
+        }
+    );
+
+    /// Child processes with a window (editor, settings, welcome, countdown) are gpui apps, which
+    /// macOS gives their own Dock icon. While any is open the tray hides its own, so the Dock
+    /// shows one Enquadre icon at a time. (The child can't be the one to hide: an app that leaves
+    /// the Dock also stops being the active app, and its window would lose the keyboard.)
+    pub fn window_child(open: bool) {
+        // A standalone capture process waits on a countdown too; only the tray has the icon.
+        if !RUNNING.load(std::sync::atomic::Ordering::SeqCst) {
+            return;
+        }
+        // Counted and applied together on the main queue, so changes from different listener
+        // threads take effect in the order they are counted.
+        dispatch2::DispatchQueue::main().exec_async(move || {
+            thread_local! {
+                static OPEN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+            }
+            let before = OPEN.get();
+            OPEN.set(if open { before + 1 } else { before.saturating_sub(1) });
+            let policy = match (open, before) {
+                (true, 0) => NSApplicationActivationPolicy::Accessory,
+                (false, 1) => NSApplicationActivationPolicy::Regular,
+                _ => return,
+            };
+            if let Some(mtm) = MainThreadMarker::new() {
+                NSApplication::sharedApplication(mtm).setActivationPolicy(policy);
+            }
+        });
     }
 
     /// Menu state can only change on the main thread; reports arrive on reader threads, which
@@ -1507,12 +1584,20 @@ mod tray {
     }
 
     pub fn run() {
+        // Before `start_tray`, which may already open the welcome window.
+        RUNNING.store(true, std::sync::atomic::Ordering::SeqCst);
         let Some(_lock) = start_tray() else {
             return;
         };
         let mtm = MainThreadMarker::new().expect("the tray runs on the main thread");
         let app = NSApplication::sharedApplication(mtm);
-        app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
+        // A window child opened by `start_tray` has already queued the switch to Accessory,
+        // which runs once the run loop starts, after this.
+        app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
+        // NSApplication holds its delegate weakly; this one lives as long as the process.
+        let delegate: Retained<AppDelegate> = unsafe { msg_send![AppDelegate::alloc(mtm), init] };
+        app.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
+        std::mem::forget(delegate);
 
         let menu = Menu::new();
         let capture = MenuItem::new(capture_label(), true, None);
@@ -1556,6 +1641,27 @@ mod tray {
             let _ = menu.append_items(&[update_item as &dyn tray_icon::menu::IsMenuItem]);
         }
         let _ = menu.append_items(&[&PredefinedMenuItem::separator(), &quit]);
+        // The same items in the Dock menu (muda keeps one NSMenuItem per menu, all reporting
+        // the same id), without the separator and Quit at the end.
+        let dock = Menu::new();
+        let _ = dock.append_items(&[
+            &capture,
+            &delayed,
+            &open,
+            &reveal,
+            &paste,
+            &PredefinedMenuItem::separator(),
+            &snap,
+            &magnifier,
+            &icon_only,
+            &cursor,
+            &login,
+            &settings_file,
+        ]);
+        if let Some(ref update_item) = update {
+            let _ = dock.append_items(&[update_item as &dyn tray_icon::menu::IsMenuItem]);
+        }
+        DOCK_MENU.set(Some(dock));
         let mut ids = vec![
             (capture.id().clone(), Item::Capture),
             (open.id().clone(), Item::Open),
