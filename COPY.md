@@ -41,7 +41,7 @@ Currently published measurements come from one Windows 10 Pro PC comparing enqua
 
 ## Landing page copy kit
 
-All lines below use complete sentences and avoid staccato fragments so they drop cleanly into the reworked landing page.
+Prose and subheadlines below use natural, complete sentences and avoid staccato fragments so they drop cleanly into the reworked landing page.
 
 ### Hero
 
@@ -53,11 +53,11 @@ All lines below use complete sentences and avoid staccato fragments so they drop
 
 **Alternate A (shorter display headline):**
 - **H1:** A screenshot tool that refuses to bloat
-- **Subheadline:** Measured #1 on capture latency (59 ms), idle memory (1.2 MB), and installer size (2.5 MB) across 13 Windows tools, with native builds for macOS and Linux.
+- **Subheadline:** Enquadre ranked #1 on capture latency (59 ms), idle memory (1.2 MB), and installer size (2.5 MB) across 13 Windows tools, and ships native builds for macOS and Linux.
 
 **Alternate B (number-first headline):**
 - **H1:** 59 ms to capture, 1.2 MB in your tray
-- **Subheadline:** Measured on Windows (59 ms to capture, 1.2 MB at idle), with native offline builds for macOS and Linux built to stay fast and simple instead of growing into a desktop suite.
+- **Subheadline:** Enquadre measured 59 ms to capture and 1.2 MB at idle on Windows, and ships native offline builds for macOS and Linux that stay fast and simple instead of growing into a desktop suite.
 
 ### Benchmarks section
 
@@ -90,9 +90,9 @@ All lines below use complete sentences and avoid staccato fragments so they drop
 ### Closing download section and footer
 
 - **Closing H2:** Download enquadre
-- **Closing lead:** Free, offline, and open source under the MIT license, with native builds for Windows, macOS, and Linux.
+- **Closing lead:** Enquadre is free, offline, and open source under the MIT license, with native builds for Windows, macOS, and Linux.
 - **Primary CTA:** Download latest release
-- **Footer tagline:** Fast, offline screenshots for Windows, macOS, and Linux, without the bloat.
+- **Footer tagline:** Enquadre captures screenshots offline on Windows, macOS, and Linux without the bloat.
 
 ## Short launch and directory blurbs
 

@@ -84,7 +84,7 @@ Benchmark claims are only persuasive if a skeptical reader can click `/benchmark
 | README tagline | a small screenshot tool for windows, macos and linux. | a fast, offline screenshot tool for windows, macos and linux that refuses to turn into a bloated suite. | Replaces modest phrasing with an intentional stance while keeping README lowercase. |
 | Scope statement | *(absent)* | A screenshot tool does not need a roadmap full of gimmicks. Updates fix bugs, cut latency, and add small quality-of-life refinements while keeping the app simple. | Makes the third moat explicit without sounding hostile or abandoned. |
 | Linux desktop summary | Capture, mark up and share screenshots | Capture, annotate, and copy screenshots without bloat | Removes "share", which contradicts the offline-only promise. |
-| Overclaimed pitch | #1 on everything across Windows, macOS, and Linux. Fast. Tiny. No bloat. | Fastest to the capture screen (59 ms), lightest at idle (1.2 MB), and smallest installer (2.5 MB) across 13 Windows tools tested, with native builds for macOS and Linux. | Removes unverifiable blanket claims and staccato fragments. |
+| Overclaimed pitch | #1 on everything across Windows, macOS, and Linux. Fast. Tiny. No bloat. | Enquadre is the fastest to the capture screen (59 ms), lightest at idle (1.2 MB), and smallest installer (2.5 MB) across 13 Windows tools tested, with native builds for macOS and Linux. | Removes unverifiable blanket claims and staccato fragments. |
 
 ## Review checklist
 
