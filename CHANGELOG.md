@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### 0.1.6
+
+- The settings window is now two columns instead of one tall one.
+- On macOS, enquadre has a Dock icon that works like the Windows tray icon: click it to capture, right-click it for the tray menu.
+- The macOS disk image opens in a styled window that shows where to drag the app.
+
 ### 0.1.5
 
 - On macOS, the first capture after launch opens faster: the tray prepares the capture screen at startup, and the first frame already shows the selection at its final brightness. On an M5 Mac the frozen screenshot appears 65 to 75 ms after the shortcut, down from about 103 ms.
