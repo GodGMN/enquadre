@@ -1,0 +1,230 @@
+{
+    "machine":  {
+                    "os":  "Microsoft Windows 10 Pro 10.0.19045.0",
+                    "cpu":  "AMD Ryzen 5 5600X 6-Core Processor",
+                    "gpu":  "NVIDIA GeForce GTX 1660 SUPER",
+                    "date":  "2026-11-30"
+                },
+    "results":  [
+                    {
+                        "tool":  "PicPick",
+                        "version":  "7.7.0.0",
+                        "keys":  "shift+snapshot",
+                        "disk_mb":  189.6,
+                        "idle_private_mb":  42.8,
+                        "memory_samples":  [
+                                               54.5,
+                                               52.5,
+                                               50.6,
+                                               48,
+                                               46.8,
+                                               45.7,
+                                               42.8,
+                                               39.7,
+                                               37.5,
+                                               34.3,
+                                               32.4,
+                                               31.3
+                                           ],
+                        "first_frozen_ms":  922.4,
+                        "frozen_median_ms":  842,
+                        "frozen_min_ms":  818.2,
+                        "frozen_max_ms":  942.5,
+                        "appear_median_ms":  842,
+                        "misses":  0,
+                        "runs_frozen_ms":  [
+                                               922.4,
+                                               836.6,
+                                               838.8,
+                                               836.2,
+                                               824.9,
+                                               825.6,
+                                               818.2,
+                                               915.1,
+                                               829.1,
+                                               866.9,
+                                               942.5,
+                                               840.5,
+                                               860.6,
+                                               865.8,
+                                               841.3,
+                                               846.3,
+                                               842.0,
+                                               846.2,
+                                               859.4,
+                                               871.2,
+                                               855.5
+                                           ],
+                        "runs":  [
+                                     {
+                                         "run":  0,
+                                         "appear":  922.4,
+                                         "frozen":  922.4,
+                                         "frames":  214,
+                                         "top":  "picpick.exe/TfrmFullScreen",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  1,
+                                         "appear":  836.6,
+                                         "frozen":  836.6,
+                                         "frames":  194,
+                                         "top":  "picpick.exe/TfrmFullScreen",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  2,
+                                         "appear":  838.8,
+                                         "frozen":  838.8,
+                                         "frames":  195,
+                                         "top":  "picpick.exe/TfrmFullScreen",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  3,
+                                         "appear":  836.2,
+                                         "frozen":  836.2,
+                                         "frames":  195,
+                                         "top":  "picpick.exe/TfrmFullScreen",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  4,
+                                         "appear":  824.9,
+                                         "frozen":  824.9,
+                                         "frames":  192,
+                                         "top":  "picpick.exe/TfrmFullScreen",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  5,
+                                         "appear":  825.6,
+                                         "frozen":  825.6,
+                                         "frames":  193,
+                                         "top":  "picpick.exe/TfrmFullScreen",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  6,
+                                         "appear":  818.2,
+                                         "frozen":  818.2,
+                                         "frames":  193,
+                                         "top":  "picpick.exe/TfrmFullScreen",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  7,
+                                         "appear":  915.1,
+                                         "frozen":  915.1,
+                                         "frames":  212,
+                                         "top":  "picpick.exe/TfrmFullScreen",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  8,
+                                         "appear":  829.1,
+                                         "frozen":  829.1,
+                                         "frames":  194,
+                                         "top":  "picpick.exe/TfrmFullScreen",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  9,
+                                         "appear":  866.9,
+                                         "frozen":  866.9,
+                                         "frames":  202,
+                                         "top":  "picpick.exe/TfrmFullScreen",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  10,
+                                         "appear":  942.5,
+                                         "frozen":  942.5,
+                                         "frames":  208,
+                                         "top":  "picpick.exe/TfrmFullScreen",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  11,
+                                         "appear":  840.5,
+                                         "frozen":  840.5,
+                                         "frames":  196,
+                                         "top":  "picpick.exe/TfrmFullScreen",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  12,
+                                         "appear":  860.6,
+                                         "frozen":  860.6,
+                                         "frames":  196,
+                                         "top":  "picpick.exe/TfrmFullScreen",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  13,
+                                         "appear":  865.8,
+                                         "frozen":  865.8,
+                                         "frames":  202,
+                                         "top":  "picpick.exe/TfrmFullScreen",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  14,
+                                         "appear":  841.3,
+                                         "frozen":  841.3,
+                                         "frames":  195,
+                                         "top":  "picpick.exe/TfrmFullScreen",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  15,
+                                         "appear":  846.3,
+                                         "frozen":  846.3,
+                                         "frames":  197,
+                                         "top":  "picpick.exe/TfrmFullScreen",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  16,
+                                         "appear":  842.0,
+                                         "frozen":  842.0,
+                                         "frames":  194,
+                                         "top":  "picpick.exe/TfrmFullScreen",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  17,
+                                         "appear":  846.2,
+                                         "frozen":  846.2,
+                                         "frames":  195,
+                                         "top":  "picpick.exe/TfrmFullScreen",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  18,
+                                         "appear":  859.4,
+                                         "frozen":  859.4,
+                                         "frames":  198,
+                                         "top":  "picpick.exe/TfrmFullScreen",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  19,
+                                         "appear":  871.2,
+                                         "frozen":  871.2,
+                                         "frames":  200,
+                                         "top":  "picpick.exe/TfrmFullScreen",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  20,
+                                         "appear":  855.5,
+                                         "frozen":  855.5,
+                                         "frames":  199,
+                                         "top":  "picpick.exe/TfrmFullScreen",
+                                         "closed":  "escape"
+                                     }
+                                 ]
+                    }
+                ]
+}

@@ -761,15 +761,20 @@ fn read_probes(frames: std::sync::Arc<std::sync::Mutex<Vec<Probe>>>, size: std::
 /// time in ms since the press. Returns (`appear`, `frozen`), see `pattern`.
 fn judge(reference: &[Probe], inside: &[Probe], at: impl Fn(&Probe) -> f64, window_ms: f64) -> (Option<f64>, Option<f64>) {
     let still0 = reference.iter().map(|p| p.still).sum::<f64>() / reference.len().max(1) as f64;
-    // Nothing reacts to a key in under 15 ms: an earlier frame is left over from before the press.
-    let late: Vec<&Probe> = inside.iter().filter(|p| at(p) > 15.0).collect();
-    let appear = late.iter().find(|p| (p.still - still0).abs() > 3.0).map(|p| at(p));
+    // Every frame here was presented after the press (desktop duplication's own present time), so
+    // none is left over from before it. The other platforms' harnesses skip the first 15 ms for
+    // that reason; here it would skip a real change: the floor's black window shows in about 12 ms.
+    let appear = inside.iter().find(|p| (p.still - still0).abs() > 3.0).map(|p| at(p));
     // The last frame whose square differs from the one before it: from there on the square no
     // longer changes. A live square changes on every frame, so a final level reached well before
-    // the end of the window means a frozen copy covers it.
-    let frozen = (1..late.len()).rev().find(|&i| (late[i].moving - late[i - 1].moving).abs() > 1.0)
-        .map(|i| at(late[i]))
-        .filter(|&t| t < window_ms - 300.0);
+    // the end of the window means a frozen copy covers it. Desktop duplication only delivers a
+    // frame when the screen changed, so once the square holds no frames follow and the one before
+    // the freeze can be from before the press. As for `appear`, there is no 15 ms rule: it would
+    // discard the self-test's own change, shown one refresh (about 4 ms) later.
+    let frames: Vec<&Probe> = reference.last().into_iter().chain(inside).collect();
+    let frozen = (1..frames.len()).rev().find(|&i| (frames[i].moving - frames[i - 1].moving).abs() > 1.0)
+        .map(|i| at(frames[i]))
+        .filter(|&t| t > 0.0 && t < window_ms - 300.0);
     (appear, frozen)
 }
 
@@ -808,6 +813,14 @@ mod tests {
     #[test]
     fn freeze_in_the_last_300_ms_does_not_count() {
         assert_eq!(judge(&BEFORE, &frames(Some(2300), None), |p| p.time as f64, 2500.0), (None, None));
+    }
+
+    /// Desktop duplication delivers nothing once the screen holds still: the self-test's black
+    /// square is the only frame after the press, one refresh in.
+    #[test]
+    fn single_early_frame_after_the_press_is_the_freeze() {
+        let inside = [Probe { time: 4, still: 128.0, moving: 0.0 }];
+        assert_eq!(judge(&BEFORE, &inside, |p| p.time as f64, 2500.0), (None, Some(4.0)));
     }
 }
 
@@ -932,6 +945,12 @@ fn pattern(args: &[String]) -> windows::core::Result<()> {
             let all = frames.lock().unwrap();
             let inside: Vec<Probe> = all[first..].iter().filter(|p| p.time > pressed && ms(pressed, p.time) < WINDOW_MS).copied().collect();
             let (appear, frozen) = judge(&all[first.saturating_sub(5)..first], &inside, |p| ms(pressed, p.time), WINDOW_MS);
+            // ENQUADRE_BENCH_TRACE=1: every frame of the run on stderr, for checking the rule.
+            if std::env::var_os("ENQUADRE_BENCH_TRACE").is_some() {
+                for p in all[first.saturating_sub(3)..].iter().filter(|p| ms(pressed, p.time) < WINDOW_MS) {
+                    eprintln!("  run {run}  {:.1} ms  still {:.1}  moving {:.1}", ms(pressed, p.time), p.still, p.moving);
+                }
+            }
             (appear, frozen, inside.len())
         };
         let fmt = |v: Option<f64>| v.map_or("null".to_string(), |v| format!("{v:.1}"));

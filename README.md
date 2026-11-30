@@ -18,7 +18,7 @@ most screenshot tools eventually grow into 500 mb suites with accounts, cloud dr
 
 ## why
 
-on one windows pc running 13 screenshot tools with default settings, enquadre opened its capture screen in 59 ms, faster than ksnip (86 ms), snipaste (91 ms), flameshot (105 ms), sharex (112 ms) and picpick (644 ms). sitting idle in the tray it used 1.2 mb of ram against 5.3 to 161 mb for the rest, dropped back to 3.8 mb after closing the editor, and shipped as a 2.5 mb installer compared to sharex's 168 mb. the tray is plain native code with no ui framework loaded, and the editor spawns in its own process and exits when closed. every measurement and raw run is on the [benchmarks page](https://enquadre.micr.dev/benchmarks/).
+on one windows pc running 13 screenshot tools with default settings, enquadre opened its capture screen in 94 ms, faster than ksnip (121 ms), snipaste (136 ms), flameshot (136 ms), sharex (194 ms) and picpick (842 ms). on a macbook it took 43 ms against shottr's 53 ms and cleanshot x's 58 ms, and in an ubuntu vm 68 ms against ksnip's 137 ms and flameshot's 202 ms. sitting idle in the windows tray it used 1.2 mb of ram against 5.4 to 162 mb for the rest, and shipped as a 2.2 mb installer compared to sharex's 168 mb. the tray is plain native code with no ui framework loaded, and the editor spawns in its own process and exits when closed. every measurement and raw run is on the [benchmarks page](https://enquadre.micr.dev/benchmarks/).
 
 - press a shortcut to drag a region or click a window, with snapping to windows and panes and a magnifier for pixel-exact edges
 - pick copy, save or edit from a small bar under the selection, or skip the bar with quick copy and quick save

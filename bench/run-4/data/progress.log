@@ -1,0 +1,30 @@
+2026-11-30 12:24:40 start; job on WIN-7R225JAK3UT as Microck
+2026-11-30 12:24:40 idle for 0 s
+2026-11-30 12:24:40 profile entries matching the tools before the run: C:\Users\Microck\AppData\Local\Greenshot; C:\Users\Microck\Documents\ShareX
+2026-11-30 12:24:43 owner apps found running: enquadre=True Lightshot=False Snagit=False; paused
+2026-11-30 12:24:44 snagit data backed up
+2026-11-30 12:25:48 self-test: 21/21 seen, median 7.2 ms, range 5.4-9.2 ms
+2026-11-30 12:27:23 floor: 20/20 frozen (runs 2-21), median 12.2 ms, range 10.6-14.9 ms
+2026-11-30 12:29:19 probe enquadre: frozen 144,1, 94,9, 165,7 ms; top Enquadre.exe/Enquadre.Window
+2026-11-30 12:31:13 probe ShareX: frozen 308,4, 220,8, 218,1 ms; top ShareX.exe/Avalonia-5edbd52c-77f0-4e7c-b289-f26f3dc26d51, ShareX.exe/Avalonia-96032892-874f-45e1-8f34-b177ec383b54, ShareX.exe/Avalonia-e334071d-4191-489f-8ab8-a88572b8d7fe
+2026-11-30 12:31:13 calibrations and probe passed; full run
+2026-11-30 12:37:14 enquadre 0.1.5: frozen median 93.6 ms (90.7-103.3), first 143.7, misses 0, idle 1.2 MB
+2026-11-30 12:43:21 Flameshot 15.0.0: frozen median  ms (-), first , misses 21, idle 6 MB
+2026-11-30 12:49:22 ShareX 22.5.0: frozen median 194.1 ms (173.7-239.9), first 653.9, misses 0, idle 29.6 MB
+2026-11-30 12:55:26 Lightshot 1, 0, 0, 1: frozen median 180.4 ms (172-238.3), first 231.3, misses 0, idle 6.4 MB
+2026-11-30 13:01:32 Greenshot 1.3.328+a771a8c7c1: frozen median 371.3 ms (352.7-406.4), first 644.8, misses 0, idle 21.5 MB
+2026-11-30 13:07:35 XerahS 0.35.0+4c3a863d83928d99ecd52d954137abae8357503a: frozen median 522.2 ms (460.1-984.7), first 2054.1, misses 0, idle 7.6 MB
+2026-11-30 13:13:48 Snipaste 2.11.3: frozen median 135.6 ms (126.7-163.7), first 283.1, misses 0, idle 18.2 MB
+2026-11-30 13:20:06 PixPin 3.6.6.0: frozen median 186.5 ms (179.8-213.3), first 266.9, misses 0, idle 9.9 MB
+2026-11-30 13:26:07 ksnip 1.10.1: frozen median 120.6 ms (114.1-147.2), first 372.4, misses 0, idle 10 MB
+2026-11-30 13:32:08 Snow Shot 1.6.8: frozen median 143.7 ms (131.7-152.8), first 207.3, misses 0, idle 5.4 MB
+2026-11-30 13:38:15 PicPick 7.7.0.0: frozen median 842 ms (818.2-942.5), first 922.4, misses 0, idle 42.8 MB
+2026-11-30 13:44:37 Snagit 13.1.2.7933: frozen median 760.4 ms (721-1812.6), first 914.8, misses 0, idle 161.7 MB
+2026-11-30 13:44:38 bench processes stopped
+2026-11-30 13:44:41 snagit: robocopy C:\Users\Microck\AppData\Local\TechSmith exit 1; robocopy C:\Users\Microck\AppData\Roaming\TechSmith exit 0; snagit data restored
+2026-11-30 13:45:01 owner apps after restore: Enquadre
+2026-11-30 13:45:01 removed leftover C:\Users\Microck\AppData\Roaming\PicPick
+2026-11-30 13:45:01 removed leftover C:\Users\Microck\AppData\Local\PixPin
+2026-11-30 13:45:01 removed leftover C:\Users\Microck\AppData\Local\SnowShot
+2026-11-30 13:45:01 removed leftover Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\ksnip
+2026-11-30 13:45:01 DONE

@@ -73,6 +73,20 @@ function PrivateMB($names) {
 }
 # XerahS quits when its main window is closed unless "Start minimized to tray" (SilentRun) is on,
 # the setting that matches ShareX's -silent; its portable copy gets that, and nothing else.
+# Flameshot 15, on a PC with more than one monitor, first shows a "pick a monitor" screen over the
+# live desktop and opens its capture screen only after a click (ScreenGrabber::selectMonitorAndCrop).
+# Its own "Capture Active Monitor" setting skips that step and opens the capture screen on the
+# monitor under the pointer, which is what every other tool does on a press, so it is turned on.
+# The zip is built with USE_PORTABLE_CONFIG: its settings live in flameshot.ini next to the exe.
+function CaptureActiveMonitor($t) {
+  if ($t.Name -ne 'Flameshot') { return }
+  $ini = Join-Path (Split-Path $t.Exe) 'flameshot.ini'
+  $lines = @(if (Test-Path $ini) { Get-Content $ini | Where-Object { $_ -notmatch '^captureActiveMonitor=' } })
+  if ($lines -notcontains '[General]') { $lines = @('[General]') + $lines }
+  $at = [array]::IndexOf($lines, '[General]')
+  $lines = $lines[0..$at] + 'captureActiveMonitor=true' + $(if ($at + 1 -lt $lines.Count) { $lines[($at + 1)..($lines.Count - 1)] })
+  $lines | Set-Content $ini -Encoding UTF8
+}
 function StartInTray($t) {
   if ($t.Name -ne 'XerahS') { return }
   $config = Join-Path (Split-Path $t.Exe) 'XerahS\Settings\ApplicationConfig.json'
@@ -150,6 +164,7 @@ foreach ($t in $suite) {
   if ($t.Exe -and -not (Test-Path $t.Exe)) { Write-Host "skip $($t.Name): not found"; continue }
   Write-Host "== $($t.Name)"
   StartInTray $t
+  CaptureActiveMonitor $t
   if ($Editor) { OpenEditorAfterCapture $t }
   if ($t.Exe) {
     $info = New-Object System.Diagnostics.ProcessStartInfo $t.Exe

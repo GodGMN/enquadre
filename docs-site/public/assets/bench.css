@@ -17,7 +17,7 @@
 .bench .time { display: flex; align-items: center; gap: var(--s-3); }
 .bench .track { position: relative; flex: 1; height: 10px; border-radius: 5px; background: color-mix(in oklab, var(--ink) 7%, transparent); }
 .bench .fill { position: absolute; inset: 0; border-radius: 5px; background: color-mix(in oklab, var(--ink) 26%, transparent);
-  clip-path: inset(0 calc(100% - var(--v) / 250 * 100%) 0 0 round 5px); }
+  clip-path: inset(0 calc(100% - var(--v) / 400 * 100%) 0 0 round 5px); }
 .bench .us .fill { background: var(--accent); }
 .bench .ms { flex: none; width: 6.5ch; text-align: right; white-space: nowrap; }
 /* a tiny screen at the end of each lane: plain while the tool is starting, its capture screen
@@ -99,3 +99,10 @@
 .rank .val { text-align: right; }
 .rank .na { color: var(--muted); }
 .rank .na .bar { background: none; }
+
+/* /benchmarks/ platform tabs: one panel per platform, each a table, its rankings and, last and
+   small, the machine it ran on */
+.bench-tabs { margin-bottom: var(--s-6); }
+.bench-few { min-width: 520px; }
+.bench-rank-h { margin: var(--s-8) 0 var(--s-5); }
+.bench-specs { max-width: 68ch; margin: var(--s-8) 0 0; }

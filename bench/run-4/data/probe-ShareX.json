@@ -1,0 +1,68 @@
+{
+    "machine":  {
+                    "os":  "Microsoft Windows 10 Pro 10.0.19045.0",
+                    "cpu":  "AMD Ryzen 5 5600X 6-Core Processor",
+                    "gpu":  "NVIDIA GeForce GTX 1660 SUPER",
+                    "date":  "2026-11-30"
+                },
+    "results":  [
+                    {
+                        "tool":  "ShareX",
+                        "version":  "22.5.0",
+                        "keys":  "ctrl+snapshot",
+                        "disk_mb":  516.7,
+                        "idle_private_mb":  75,
+                        "memory_samples":  [
+                                               88.8,
+                                               88.9,
+                                               82.3,
+                                               82.2,
+                                               75.1,
+                                               75.1,
+                                               75,
+                                               75,
+                                               75,
+                                               74.9,
+                                               74.8,
+                                               74.8
+                                           ],
+                        "first_frozen_ms":  308.4,
+                        "frozen_median_ms":  218.1,
+                        "frozen_min_ms":  218.1,
+                        "frozen_max_ms":  220.8,
+                        "appear_median_ms":  179.6,
+                        "misses":  0,
+                        "runs_frozen_ms":  [
+                                               308.4,
+                                               220.8,
+                                               218.1
+                                           ],
+                        "runs":  [
+                                     {
+                                         "run":  0,
+                                         "appear":  258.2,
+                                         "frozen":  308.4,
+                                         "frames":  592,
+                                         "top":  "ShareX.exe/Avalonia-5edbd52c-77f0-4e7c-b289-f26f3dc26d51",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  1,
+                                         "appear":  179.6,
+                                         "frozen":  220.8,
+                                         "frames":  570,
+                                         "top":  "ShareX.exe/Avalonia-e334071d-4191-489f-8ab8-a88572b8d7fe",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  2,
+                                         "appear":  181.3,
+                                         "frozen":  218.1,
+                                         "frames":  567,
+                                         "top":  "ShareX.exe/Avalonia-96032892-874f-45e1-8f34-b177ec383b54",
+                                         "closed":  "escape"
+                                     }
+                                 ]
+                    }
+                ]
+}

@@ -1,0 +1,22 @@
+set -eu
+cd ~/bench-mac/cold-nov29
+name=$1
+idle=$2
+runs=$3
+app=${4:-/Applications/Enquadre.app}
+keys=cmd+shift+1
+if [[ "$app" = *CleanShot* ]]; then keys=alt+shift+4; fi
+for a in Enquadre "CleanShot X" Shottr; do
+ if pgrep -x "$a" >/dev/null; then osascript -e "quit app \"$a\""; fi
+done
+sleep 2
+pkill -x Enquadre || :
+sleep 1
+if [ "$idle" = 180 ]; then open -a "$app"; else open --env ENQUADRE_TRACE=1 --stderr "$PWD/$name.trace" "$app"; fi
+sleep "$idle"
+B="$HOME/bench-mac/mac-latency/MacBench.app"
+if [ "$idle" = 180 ]; then
+ open -W "$B" --args mem --app "$app" --out "$PWD/$name.mem"
+fi
+open -W "$B" --args pattern --app "$app" --keys "$keys" --runs "$runs" --out "$PWD/$name.jsonl"
+cat "$name.jsonl"

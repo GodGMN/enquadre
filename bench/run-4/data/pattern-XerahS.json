@@ -1,0 +1,230 @@
+{
+    "machine":  {
+                    "os":  "Microsoft Windows 10 Pro 10.0.19045.0",
+                    "cpu":  "AMD Ryzen 5 5600X 6-Core Processor",
+                    "gpu":  "NVIDIA GeForce GTX 1660 SUPER",
+                    "date":  "2026-11-30"
+                },
+    "results":  [
+                    {
+                        "tool":  "XerahS",
+                        "version":  "0.35.0+4c3a863d83928d99ecd52d954137abae8357503a",
+                        "keys":  "ctrl+shift+x",
+                        "disk_mb":  543.2,
+                        "idle_private_mb":  7.6,
+                        "memory_samples":  [
+                                               7.6,
+                                               7.6,
+                                               7.6,
+                                               7.6,
+                                               7.6,
+                                               7.6,
+                                               7.6,
+                                               7.6,
+                                               7.6,
+                                               7.6,
+                                               7.6,
+                                               7.6
+                                           ],
+                        "first_frozen_ms":  2054.1,
+                        "frozen_median_ms":  522.2,
+                        "frozen_min_ms":  460.1,
+                        "frozen_max_ms":  984.7,
+                        "appear_median_ms":  522.2,
+                        "misses":  0,
+                        "runs_frozen_ms":  [
+                                               2054.1,
+                                               984.7,
+                                               533.1,
+                                               521.7,
+                                               574.0,
+                                               522.2,
+                                               727.4,
+                                               512.2,
+                                               543.5,
+                                               498.0,
+                                               538.0,
+                                               488.0,
+                                               547.4,
+                                               501.3,
+                                               560.9,
+                                               523.7,
+                                               542.2,
+                                               460.1,
+                                               474.6,
+                                               487.9,
+                                               509.7
+                                           ],
+                        "runs":  [
+                                     {
+                                         "run":  0,
+                                         "appear":  2054.1,
+                                         "frozen":  2054.1,
+                                         "frames":  590,
+                                         "top":  "XerahS.exe/Avalonia-9322eec5-8d28-4d3f-841a-42f1df721750",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  1,
+                                         "appear":  984.7,
+                                         "frozen":  984.7,
+                                         "frames":  495,
+                                         "top":  "XerahS.exe/Avalonia-6b209ce9-84e9-4e70-9fcd-9529747ba575",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  2,
+                                         "appear":  533.1,
+                                         "frozen":  533.1,
+                                         "frames":  533,
+                                         "top":  "XerahS.exe/Avalonia-42784286-361f-483f-83b2-47e7df5c46a2",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  3,
+                                         "appear":  521.7,
+                                         "frozen":  521.7,
+                                         "frames":  556,
+                                         "top":  "XerahS.exe/Avalonia-6cb9e877-0625-4ad0-9137-81d858facbb8",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  4,
+                                         "appear":  574.0,
+                                         "frozen":  574.0,
+                                         "frames":  538,
+                                         "top":  "XerahS.exe/Avalonia-956954b8-51fe-49ad-9d21-8d7f3b1a0fb8",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  5,
+                                         "appear":  522.2,
+                                         "frozen":  522.2,
+                                         "frames":  580,
+                                         "top":  "XerahS.exe/Avalonia-b648755b-f25c-431f-a703-051b8b950638",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  6,
+                                         "appear":  727.4,
+                                         "frozen":  727.4,
+                                         "frames":  501,
+                                         "top":  "XerahS.exe/Avalonia-406ca6f1-419b-477c-98ab-50b352193040",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  7,
+                                         "appear":  512.2,
+                                         "frozen":  512.2,
+                                         "frames":  596,
+                                         "top":  "XerahS.exe/Avalonia-d76747a1-477c-4320-b3c8-172c1f9a9734",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  8,
+                                         "appear":  543.5,
+                                         "frozen":  543.5,
+                                         "frames":  598,
+                                         "top":  "XerahS.exe/Avalonia-11f1efdb-52b3-401c-ae5d-1107d0bd09a6",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  9,
+                                         "appear":  498.0,
+                                         "frozen":  498.0,
+                                         "frames":  574,
+                                         "top":  "XerahS.exe/Avalonia-7ae98c93-b035-4f07-907c-3c3934f7a016",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  10,
+                                         "appear":  538.0,
+                                         "frozen":  538.0,
+                                         "frames":  599,
+                                         "top":  "XerahS.exe/Avalonia-798a168e-77f0-4320-89d9-af0c8f1355ca",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  11,
+                                         "appear":  488.0,
+                                         "frozen":  488.0,
+                                         "frames":  595,
+                                         "top":  "XerahS.exe/Avalonia-39cad92f-5437-4ea7-8b64-b086901130d0",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  12,
+                                         "appear":  547.4,
+                                         "frozen":  547.4,
+                                         "frames":  590,
+                                         "top":  "XerahS.exe/Avalonia-89a91279-14b7-4e03-98d4-70c01cfabf6f",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  13,
+                                         "appear":  501.3,
+                                         "frozen":  501.3,
+                                         "frames":  596,
+                                         "top":  "XerahS.exe/Avalonia-7f848129-6983-4efb-9ea1-b14d830d74a6",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  14,
+                                         "appear":  560.9,
+                                         "frozen":  560.9,
+                                         "frames":  533,
+                                         "top":  "XerahS.exe/Avalonia-78bd5261-4dd9-4b43-bdd9-b442d7ceb615",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  15,
+                                         "appear":  523.7,
+                                         "frozen":  523.7,
+                                         "frames":  566,
+                                         "top":  "XerahS.exe/Avalonia-edc144f4-c157-4437-b1c8-fd306e1ded54",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  16,
+                                         "appear":  542.2,
+                                         "frozen":  542.2,
+                                         "frames":  568,
+                                         "top":  "XerahS.exe/Avalonia-14bc66c6-f45b-42c5-953b-1af36c5aef90",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  17,
+                                         "appear":  460.1,
+                                         "frozen":  460.1,
+                                         "frames":  595,
+                                         "top":  "XerahS.exe/Avalonia-6a654e31-dbeb-4cdf-afb8-40451a1d2ddc",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  18,
+                                         "appear":  474.6,
+                                         "frozen":  474.6,
+                                         "frames":  596,
+                                         "top":  "XerahS.exe/Avalonia-7cd7aa39-a2c3-44c4-ad2f-1ceb4a26de4d",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  19,
+                                         "appear":  487.9,
+                                         "frozen":  487.9,
+                                         "frames":  598,
+                                         "top":  "XerahS.exe/Avalonia-86bda12a-1a57-444b-9060-99871cee86a7",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  20,
+                                         "appear":  509.7,
+                                         "frozen":  509.7,
+                                         "frames":  596,
+                                         "top":  "XerahS.exe/Avalonia-59f0a099-652c-455b-ae09-cf7b9af73ba3",
+                                         "closed":  "escape"
+                                     }
+                                 ]
+                    }
+                ]
+}

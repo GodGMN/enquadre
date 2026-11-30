@@ -1,0 +1,230 @@
+{
+    "machine":  {
+                    "os":  "Microsoft Windows 10 Pro 10.0.19045.0",
+                    "cpu":  "AMD Ryzen 5 5600X 6-Core Processor",
+                    "gpu":  "NVIDIA GeForce GTX 1660 SUPER",
+                    "date":  "2026-11-30"
+                },
+    "results":  [
+                    {
+                        "tool":  "Lightshot",
+                        "version":  "1, 0, 0, 1",
+                        "keys":  "delete",
+                        "disk_mb":  4.1,
+                        "idle_private_mb":  6.4,
+                        "memory_samples":  [
+                                               6.4,
+                                               6.4,
+                                               6.4,
+                                               6.4,
+                                               6.4,
+                                               6.4,
+                                               6.4,
+                                               6.4,
+                                               6.4,
+                                               6.4,
+                                               6.4,
+                                               6.4
+                                           ],
+                        "first_frozen_ms":  231.3,
+                        "frozen_median_ms":  180.4,
+                        "frozen_min_ms":  172,
+                        "frozen_max_ms":  238.3,
+                        "appear_median_ms":  180.4,
+                        "misses":  0,
+                        "runs_frozen_ms":  [
+                                               231.3,
+                                               188.1,
+                                               178.2,
+                                               198.7,
+                                               181.7,
+                                               172.5,
+                                               179.3,
+                                               176.7,
+                                               191.7,
+                                               176.5,
+                                               238.3,
+                                               183.1,
+                                               183.7,
+                                               179.1,
+                                               179.1,
+                                               172.0,
+                                               181.3,
+                                               182.8,
+                                               178.8,
+                                               187.4,
+                                               180.4
+                                           ],
+                        "runs":  [
+                                     {
+                                         "run":  0,
+                                         "appear":  231.3,
+                                         "frozen":  231.3,
+                                         "frames":  59,
+                                         "top":  "Lightshot.exe/#32770",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  1,
+                                         "appear":  188.1,
+                                         "frozen":  188.1,
+                                         "frames":  48,
+                                         "top":  "Lightshot.exe/#32770",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  2,
+                                         "appear":  178.2,
+                                         "frozen":  178.2,
+                                         "frames":  46,
+                                         "top":  "Lightshot.exe/#32770",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  3,
+                                         "appear":  198.7,
+                                         "frozen":  198.7,
+                                         "frames":  50,
+                                         "top":  "Lightshot.exe/#32770",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  4,
+                                         "appear":  181.7,
+                                         "frozen":  181.7,
+                                         "frames":  47,
+                                         "top":  "Lightshot.exe/#32770",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  5,
+                                         "appear":  172.5,
+                                         "frozen":  172.5,
+                                         "frames":  47,
+                                         "top":  "Lightshot.exe/#32770",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  6,
+                                         "appear":  179.3,
+                                         "frozen":  179.3,
+                                         "frames":  47,
+                                         "top":  "Lightshot.exe/#32770",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  7,
+                                         "appear":  176.7,
+                                         "frozen":  176.7,
+                                         "frames":  47,
+                                         "top":  "Lightshot.exe/#32770",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  8,
+                                         "appear":  191.7,
+                                         "frozen":  191.7,
+                                         "frames":  48,
+                                         "top":  "Lightshot.exe/#32770",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  9,
+                                         "appear":  176.5,
+                                         "frozen":  176.5,
+                                         "frames":  46,
+                                         "top":  "Lightshot.exe/#32770",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  10,
+                                         "appear":  238.3,
+                                         "frozen":  238.3,
+                                         "frames":  59,
+                                         "top":  "Lightshot.exe/#32770",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  11,
+                                         "appear":  183.1,
+                                         "frozen":  183.1,
+                                         "frames":  46,
+                                         "top":  "Lightshot.exe/#32770",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  12,
+                                         "appear":  183.7,
+                                         "frozen":  183.7,
+                                         "frames":  47,
+                                         "top":  "Lightshot.exe/#32770",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  13,
+                                         "appear":  179.1,
+                                         "frozen":  179.1,
+                                         "frames":  44,
+                                         "top":  "Lightshot.exe/#32770",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  14,
+                                         "appear":  179.1,
+                                         "frozen":  179.1,
+                                         "frames":  44,
+                                         "top":  "Lightshot.exe/#32770",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  15,
+                                         "appear":  172.0,
+                                         "frozen":  172.0,
+                                         "frames":  44,
+                                         "top":  "Lightshot.exe/#32770",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  16,
+                                         "appear":  181.3,
+                                         "frozen":  181.3,
+                                         "frames":  45,
+                                         "top":  "Lightshot.exe/#32770",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  17,
+                                         "appear":  182.8,
+                                         "frozen":  182.8,
+                                         "frames":  46,
+                                         "top":  "Lightshot.exe/#32770",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  18,
+                                         "appear":  178.8,
+                                         "frozen":  178.8,
+                                         "frames":  45,
+                                         "top":  "Lightshot.exe/#32770",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  19,
+                                         "appear":  187.4,
+                                         "frozen":  187.4,
+                                         "frames":  48,
+                                         "top":  "Lightshot.exe/#32770",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  20,
+                                         "appear":  180.4,
+                                         "frozen":  180.4,
+                                         "frames":  44,
+                                         "top":  "Lightshot.exe/#32770",
+                                         "closed":  "escape"
+                                     }
+                                 ]
+                    }
+                ]
+}

@@ -1,5 +1,5 @@
 # Fourth run: downloads every Windows tool of the published results (bench/windows-results.json,
-# windows-results-2.json, enquadre 0.1.3) into D:\enquadre-bench\tools, in
+# windows-results-2.json, ShareX 21, enquadre) into D:\enquadre-bench\tools, in
 # the folder layout windows.ps1 expects. Lightshot and Snagit are the owner's installs and are not
 # downloaded. The enquadre portable is checked against the release's SHA256SUMS.txt. Touches no
 # window; safe to run while the owner uses the PC.
@@ -9,8 +9,9 @@ $t = 'D:\enquadre-bench\tools'
 $dl = 'D:\enquadre-bench\dl'
 New-Item -ItemType Directory -Force $t, $dl | Out-Null
 $zips = [ordered]@{
-  'enquadre'  = 'https://github.com/Microck/enquadre/releases/download/v0.1.5/enquadre-0.1.5-windows-x64-portable.zip'
+  'enquadre'  = 'https://github.com/Microck/enquadre/releases/download/v0.1.6/enquadre-0.1.6-windows-x64-portable.zip'
   'ShareX'    = 'https://github.com/ShareX/ShareX/releases/download/v22.5.0/ShareX-22.5.0-portable-x64.zip'
+  'ShareX21'  = 'https://github.com/ShareX/ShareX/releases/download/v21.0.0/ShareX-21.0.0-portable-x64.zip'
   'Greenshot' = 'https://github.com/greenshot/greenshot/releases/download/v1.3.328/Greenshot-PORTABLE-1.3.328-RELEASE.zip'
   'flameshot' = 'https://github.com/flameshot-org/flameshot/releases/download/v15.0.0/flameshot-15.0.0-win64.zip'
   'XerahS'    = 'https://github.com/ShareX/XerahS/releases/download/v0.35.0/XerahS-0.35.0-win-x64-portable.zip'
@@ -26,7 +27,7 @@ foreach ($k in $zips.Keys) {
   "$k $((Get-Item $z).Length) $((Get-FileHash $z -Algorithm SHA256).Hash)"
   Expand-Archive $z -DestinationPath "$t\$k" -Force
 }
-Invoke-WebRequest 'https://github.com/Microck/enquadre/releases/download/v0.1.5/SHA256SUMS.txt' -OutFile "$dl\SHA256SUMS.txt" -UseBasicParsing
+Invoke-WebRequest 'https://github.com/Microck/enquadre/releases/download/v0.1.6/SHA256SUMS.txt' -OutFile "$dl\SHA256SUMS.txt" -UseBasicParsing
 $want = ((Get-Content "$dl\SHA256SUMS.txt" | Where-Object { $_ -match 'windows-x64-portable\.zip' }) -split '\s+')[0]
 $have = (Get-FileHash "$dl\enquadre.zip" -Algorithm SHA256).Hash
 if ($want.ToUpper() -ne $have) { throw "enquadre portable SHA-256 $have does not match SHA256SUMS.txt ($want)" }

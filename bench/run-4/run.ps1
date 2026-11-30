@@ -15,8 +15,12 @@ $Results = "$Bench\results"
 New-Item -ItemType Directory -Force $Results | Out-Null
 Start-Transcript "$Results\run-4.log" -Force | Out-Null
 $L = "$Bench\latency\target\release\enquadre-bench-latency.exe"
-$Tools = 'enquadre', 'Flameshot', 'ShareX', 'Lightshot', 'Greenshot', 'XerahS', 'Snipaste', 'PixPin', 'ksnip', 'Snow Shot', 'PicPick', 'Snagit'
-$ProbeTools = 'enquadre', 'ShareX', 'Flameshot'
+$Tools = 'enquadre', 'Flameshot', 'ShareX', 'ShareX 21', 'Lightshot', 'Greenshot', 'XerahS', 'Snipaste', 'PixPin', 'ksnip', 'Snow Shot', 'PicPick', 'Snagit'
+# Only tools known to show a frozen copy above the pattern are probes. Flameshot is not one: on
+# Windows its capture screen dims the live screen (the square keeps moving under it at half
+# brightness, traced on 2026-11-30). Greenshot's probe left the pattern on top on 2026-11-30, to be
+# traced separately. Either is a per-tool result of the full run, not a failure of the method.
+$ProbeTools = 'enquadre', 'ShareX'
 function Log($message) {
   $line = "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $message"
   Add-Content "$Results\progress.log" $line

@@ -1,0 +1,232 @@
+{
+    "machine":  {
+                    "os":  "Microsoft Windows 10 Pro 10.0.19045.0",
+                    "cpu":  "AMD Ryzen 5 5600X 6-Core Processor",
+                    "gpu":  "NVIDIA GeForce GTX 1660 SUPER",
+                    "date":  "2026-11-30"
+                },
+    "results":  [
+                    {
+                        "tool":  "Snow Shot",
+                        "version":  "1.6.8",
+                        "keys":  "f1",
+                        "disk_mb":  143.7,
+                        "idle_private_mb":  5.4,
+                        "memory_samples":  [
+                                               8,
+                                               7.6,
+                                               6.9,
+                                               6.7,
+                                               5.5,
+                                               5.3,
+                                               5.3,
+                                               5.3,
+                                               5.4,
+                                               5.4,
+                                               5.4,
+                                               5.4
+                                           ],
+                        "first_frozen_ms":  207.3,
+                        "frozen_median_ms":  143.7,
+                        "frozen_min_ms":  131.7,
+                        "frozen_max_ms":  152.8,
+                        "appear_median_ms":  {
+
+                                             },
+                        "misses":  0,
+                        "runs_frozen_ms":  [
+                                               207.3,
+                                               149.5,
+                                               146.4,
+                                               131.7,
+                                               139.6,
+                                               152.8,
+                                               143.7,
+                                               141.6,
+                                               147.7,
+                                               143.7,
+                                               139.5,
+                                               143.9,
+                                               145.7,
+                                               152.4,
+                                               146.3,
+                                               139.9,
+                                               142.2,
+                                               147.5,
+                                               137.2,
+                                               142.6,
+                                               134.1
+                                           ],
+                        "runs":  [
+                                     {
+                                         "run":  0,
+                                         "appear":  null,
+                                         "frozen":  207.3,
+                                         "frames":  571,
+                                         "top":  "snow_shot.exe/Qt6120QWindowToolSaveBits",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  1,
+                                         "appear":  null,
+                                         "frozen":  149.5,
+                                         "frames":  583,
+                                         "top":  "snow_shot.exe/Qt6120QWindowToolSaveBits",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  2,
+                                         "appear":  null,
+                                         "frozen":  146.4,
+                                         "frames":  585,
+                                         "top":  "snow_shot.exe/Qt6120QWindowToolSaveBits",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  3,
+                                         "appear":  null,
+                                         "frozen":  131.7,
+                                         "frames":  587,
+                                         "top":  "snow_shot.exe/Qt6120QWindowToolSaveBits",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  4,
+                                         "appear":  null,
+                                         "frozen":  139.6,
+                                         "frames":  584,
+                                         "top":  "snow_shot.exe/Qt6120QWindowToolSaveBits",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  5,
+                                         "appear":  null,
+                                         "frozen":  152.8,
+                                         "frames":  586,
+                                         "top":  "snow_shot.exe/Qt6120QWindowToolSaveBits",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  6,
+                                         "appear":  null,
+                                         "frozen":  143.7,
+                                         "frames":  581,
+                                         "top":  "snow_shot.exe/Qt6120QWindowToolSaveBits",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  7,
+                                         "appear":  null,
+                                         "frozen":  141.6,
+                                         "frames":  576,
+                                         "top":  "snow_shot.exe/Qt6120QWindowToolSaveBits",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  8,
+                                         "appear":  null,
+                                         "frozen":  147.7,
+                                         "frames":  580,
+                                         "top":  "snow_shot.exe/Qt6120QWindowToolSaveBits",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  9,
+                                         "appear":  null,
+                                         "frozen":  143.7,
+                                         "frames":  586,
+                                         "top":  "snow_shot.exe/Qt6120QWindowToolSaveBits",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  10,
+                                         "appear":  null,
+                                         "frozen":  139.5,
+                                         "frames":  580,
+                                         "top":  "snow_shot.exe/Qt6120QWindowToolSaveBits",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  11,
+                                         "appear":  null,
+                                         "frozen":  143.9,
+                                         "frames":  583,
+                                         "top":  "snow_shot.exe/Qt6120QWindowToolSaveBits",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  12,
+                                         "appear":  null,
+                                         "frozen":  145.7,
+                                         "frames":  576,
+                                         "top":  "snow_shot.exe/Qt6120QWindowToolSaveBits",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  13,
+                                         "appear":  null,
+                                         "frozen":  152.4,
+                                         "frames":  573,
+                                         "top":  "snow_shot.exe/Qt6120QWindowToolSaveBits",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  14,
+                                         "appear":  null,
+                                         "frozen":  146.3,
+                                         "frames":  585,
+                                         "top":  "snow_shot.exe/Qt6120QWindowToolSaveBits",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  15,
+                                         "appear":  null,
+                                         "frozen":  139.9,
+                                         "frames":  582,
+                                         "top":  "snow_shot.exe/Qt6120QWindowToolSaveBits",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  16,
+                                         "appear":  null,
+                                         "frozen":  142.2,
+                                         "frames":  588,
+                                         "top":  "snow_shot.exe/Qt6120QWindowToolSaveBits",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  17,
+                                         "appear":  null,
+                                         "frozen":  147.5,
+                                         "frames":  580,
+                                         "top":  "snow_shot.exe/Qt6120QWindowToolSaveBits",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  18,
+                                         "appear":  null,
+                                         "frozen":  137.2,
+                                         "frames":  582,
+                                         "top":  "snow_shot.exe/Qt6120QWindowToolSaveBits",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  19,
+                                         "appear":  null,
+                                         "frozen":  142.6,
+                                         "frames":  584,
+                                         "top":  "snow_shot.exe/Qt6120QWindowToolSaveBits",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  20,
+                                         "appear":  null,
+                                         "frozen":  134.1,
+                                         "frames":  573,
+                                         "top":  "snow_shot.exe/Qt6120QWindowToolSaveBits",
+                                         "closed":  "escape"
+                                     }
+                                 ]
+                    }
+                ]
+}

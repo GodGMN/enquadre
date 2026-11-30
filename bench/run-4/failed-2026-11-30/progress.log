@@ -1,0 +1,11 @@
+2026-11-30 02:30:01 start; job on WIN-7R225JAK3UT as Microck
+2026-11-30 02:30:01 idle for 1333 s
+2026-11-30 02:30:01 profile entries matching the tools before the run: C:\Users\Microck\AppData\Local\Greenshot; C:\Users\Microck\Documents\ShareX
+2026-11-30 02:30:04 owner apps found running: enquadre=True Lightshot=False Snagit=False; paused
+2026-11-30 02:30:04 snagit data backed up
+2026-11-30 02:31:09 self-test: 0/21 seen, median  ms, range - ms
+2026-11-30 02:31:09 STOPPED: self-test failed: the harness saw its own change in only 0 of 21 runs ()
+2026-11-30 02:31:09 bench processes stopped
+2026-11-30 02:31:12 snagit: robocopy C:\Users\Microck\AppData\Local\TechSmith exit 0; robocopy C:\Users\Microck\AppData\Roaming\TechSmith exit 0; snagit data restored
+2026-11-30 02:31:32 owner apps after restore: Enquadre
+2026-11-30 02:31:32 FAILED: self-test failed: the harness saw its own change in only 0 of 21 runs ()

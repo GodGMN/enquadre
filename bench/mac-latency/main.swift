@@ -17,7 +17,8 @@
 //                                                a scripted session for checking a capture screen
 //                                                by hand; drag and click take points, top-left
 //   clip  --out <file>                           the clipboard image's size in pixels, or none
-//   pattern --app <bundle> --keys <chord> [--runs 13] [--gap 1500] --out <file>
+//   editor --app <bundle> --keys <chord> --action release|overlay|thumbnail|keys [--runs 11] --out <file>
+//   pattern --app <bundle> --keys <chord> [--runs 21] [--gap 1500] --out <file>
 //                                                content-checked timing over the harness's own
 //                                                test pattern (see patternRuns)
 //
@@ -96,17 +97,11 @@ let displayBounds = CGDisplayBounds(CGMainDisplayID())
 /// The tool's on-screen windows that cover at least half of the main display, by window number.
 /// The same rule as the Windows harness: a capture screen is a window over (most of) the screen.
 func largeWindows(_ pids: Set<pid_t>) -> Set<Int> {
-    guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return [] }
-    var found = Set<Int>()
-    for w in list {
-        guard let pid = w[kCGWindowOwnerPID as String] as? pid_t, pids.contains(pid),
-              let number = w[kCGWindowNumber as String] as? Int,
-              let b = w[kCGWindowBounds as String] as? [String: CGFloat],
-              (w[kCGWindowAlpha as String] as? Double ?? 1) > 0 else { continue }
-        let rect = CGRect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: b["Width"] ?? 0, height: b["Height"] ?? 0).intersection(displayBounds)
-        if rect.width * rect.height >= displayBounds.width * displayBounds.height / 2 { found.insert(number) }
-    }
-    return found
+    Set(visibleWindows().compactMap { window in
+        guard pids.contains(window.pid) else { return nil }
+        let rect = window.bounds.intersection(displayBounds)
+        return rect.width * rect.height >= displayBounds.width * displayBounds.height / 2 ? window.id : nil
+    })
 }
 
 // MARK: keys
@@ -124,7 +119,10 @@ let modifiers: [String: (CGKeyCode, CGEventFlags)] = [
 /// Presses a chord like cmd+shift+1 as a keyboard would: modifiers down, key down and up,
 /// modifiers up. Returns the time just before the key went down.
 @discardableResult
-func press(_ chord: String) -> UInt64 {
+func press(_ chord: String, to pid: pid_t? = nil) -> UInt64 {
+    func post(_ event: CGEvent) {
+        if let pid { event.postToPid(pid) } else { event.post(tap: .cghidEventTap) }
+    }
     let parts = chord.lowercased().split(separator: "+").map(String.init)
     let mods: [(CGKeyCode, CGEventFlags)] = parts.dropLast().map { name in
         guard let m = modifiers[name] else { fail("unknown modifier \(name)") }
@@ -137,20 +135,20 @@ func press(_ chord: String) -> UInt64 {
         flags.insert(flag)
         let e = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: true)!
         e.flags = flags
-        e.post(tap: .cghidEventTap)
+        post(e)
     }
     let down = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true)!
     let up = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false)!
     down.flags = flags
     up.flags = flags
     let t = mach_absolute_time()
-    down.post(tap: .cghidEventTap)
-    up.post(tap: .cghidEventTap)
+    post(down)
+    post(up)
     for (code, flag) in mods.reversed() {
         flags.remove(flag)
         let e = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false)!
         e.flags = flags
-        e.post(tap: .cghidEventTap)
+        post(e)
     }
     return t
 }
@@ -225,7 +223,7 @@ final class FrameLog: NSObject, SCStreamOutput {
     }
 }
 
-func startStream() async throws -> (SCStream, FrameLog) {
+func startStream(including pids: Set<pid_t>? = nil, probes: (CGRect, CGRect)? = nil) async throws -> (SCStream, FrameLog) {
     let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
     guard let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) else { fail("no main display") }
     let config = SCStreamConfiguration()
@@ -238,7 +236,17 @@ func startStream() async throws -> (SCStream, FrameLog) {
     config.queueDepth = 8
     config.pixelFormat = kCVPixelFormatType_32BGRA
     let log = FrameLog(width: config.width, height: config.height)
-    let stream = SCStream(filter: SCContentFilter(display: display, excludingWindows: []), configuration: config, delegate: nil)
+    if let (still, moving) = probes {
+        let scale = CGAffineTransform(scaleX: Double(log.width) / displayBounds.width, y: Double(log.height) / displayBounds.height)
+        log.probes = (still.applying(scale), moving.applying(scale))
+    }
+    let filter: SCContentFilter
+    if let pids {
+        filter = SCContentFilter(display: display, including: content.applications.filter { pids.contains($0.processID) }, exceptingWindows: [])
+    } else {
+        filter = SCContentFilter(display: display, excludingWindows: [])
+    }
+    let stream = SCStream(filter: filter, configuration: config, delegate: nil)
     try stream.addStreamOutput(log, type: .screen, sampleHandlerQueue: DispatchQueue(label: "frames", qos: .userInteractive))
     try await stream.startCapture()
     return (stream, log)
@@ -393,6 +401,145 @@ func clip() {
     emit("{\"image\":[\(rep.pixelsWide),\(rep.pixelsHigh)]}")
 }
 
+struct VisibleWindow {
+    let id: Int
+    let pid: pid_t
+    let bounds: CGRect
+}
+
+func visibleWindows() -> [VisibleWindow] {
+    let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+    return list.compactMap { w in
+        guard let id = w[kCGWindowNumber as String] as? Int,
+              let pid = w[kCGWindowOwnerPID as String] as? pid_t,
+              let dict = w[kCGWindowBounds as String] as? NSDictionary,
+              let rect = CGRect(dictionaryRepresentation: dict),
+              (w[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+              // Window Server draws the menu bar and the camera/microphone privacy dot above every
+              // window. They are system overlays, not windows that cover the pattern or a tool's editor.
+              w[kCGWindowOwnerName as String] as? String != "Window Server",
+              rect.intersects(displayBounds), rect.width > 1, rect.height > 1 else { return nil }
+        return VisibleWindow(id: id, pid: pid, bounds: rect)
+    }
+}
+
+// ksnip on macOS has no global hotkey. Record its native region command separately.
+func startCapture(_ keys: String) throws -> UInt64 {
+    guard let executable = opt("run") else { return press(keys) }
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: executable)
+    process.arguments = ["-r"]
+    let start = mach_absolute_time()
+    try process.run()
+    return start
+}
+
+func editorRun(_ run: Int, _ bundles: [String], _ keys: String, _ pattern: NSWindow, _ log: FrameLog, _ streamedPids: Set<pid_t>) throws {
+    func owned() -> [VisibleWindow] {
+        let pids = toolPids(bundles)
+        return visibleWindows().filter { pids.contains($0.pid) }
+    }
+    func memory() -> Double { Double(toolPids(bundles).map(footprint).reduce(0, +)) / 1_048_576 }
+    let before = Set(owned().map(\.id))
+    let action = opt("action") ?? "release"
+    let pressed = try startCapture(keys)
+    var capture: VisibleWindow?
+    while ms(pressed, mach_absolute_time()) < 5000 {
+        if let front = visibleWindows().first, !before.contains(front.id),
+           toolPids(bundles).contains(front.pid),
+           front.bounds.intersection(displayBounds).width * front.bounds.intersection(displayBounds).height >= displayBounds.width * displayBounds.height / 2 {
+            capture = front
+            break
+        }
+        sleepMs(2)
+    }
+    guard let capture else { fail("no new tool capture window") }
+    sleepMs(500)
+    guard visibleWindows().first?.id == capture.id else { fail("capture lost foreground") }
+    func point(_ fraction: Double) -> CGPoint { CGPoint(x: displayBounds.width * fraction, y: displayBounds.height * fraction) }
+    mouse(.mouseMoved, point(0.3)); sleepMs(50)
+    mouse(.leftMouseDown, point(0.3))
+    for step in 1...10 {
+        sleepMs(15); mouse(.leftMouseDragged, point(0.3 + Double(step) * 0.03))
+    }
+    sleepMs(30)
+    // Keep the opaque cover raised across release: some tools capture on mouse-up.
+    var up = before.union(owned().map(\.id))
+    var first = log.count
+    var asked = mach_absolute_time()
+    mouse(.leftMouseUp, point(0.6))
+    let editing: VisibleWindow
+    var sampleFrom = asked
+    var latency = "null"
+    var method = "overlay"
+    if action == "overlay" {
+        editing = capture
+    } else {
+        if action == "thumbnail" {
+            let released = asked
+            var thumbnail: VisibleWindow?
+            while ms(released, mach_absolute_time()) < 3000 {
+                thumbnail = owned().first { !up.contains($0.id) && $0.bounds.width >= 80 && $0.bounds.height >= 50 &&
+                    $0.bounds.width < displayBounds.width / 3 && $0.bounds.height < displayBounds.height / 3 }
+                if thumbnail != nil { break }; sleepMs(5)
+            }
+            guard let thumbnail else { fail("no preview thumbnail") }
+            let point = CGPoint(x: thumbnail.bounds.midX, y: thumbnail.bounds.midY)
+            mouse(.mouseMoved, point); sleepMs(50)
+            guard visibleWindows().first(where: { $0.bounds.contains(point) })?.id == thumbnail.id else { fail("preview covered") }
+            up.formUnion(owned().map(\.id)); first = log.count
+            mouse(.leftMouseDown, point); sleepMs(30)
+            asked = mach_absolute_time()
+            mouse(.leftMouseUp, point)
+        } else if action != "release" {
+            sleepMs(400)
+            let steps = action.split(separator: ",")
+            for (i, key) in steps.enumerated() {
+                guard let front = visibleWindows().first, toolPids(bundles).contains(front.pid) else { fail("capture lost foreground") }
+                up.formUnion(owned().map(\.id))
+                first = log.count
+                asked = press(String(key), to: front.pid)
+                if i + 1 < steps.count { sleepMs(150) }
+            }
+        }
+        var editorWindow: VisibleWindow?
+        while ms(asked, mach_absolute_time()) < 10000 {
+            if let candidate = owned().first(where: { !up.contains($0.id) && $0.bounds.width >= 280 && $0.bounds.height >= 220 }) {
+                // The tool has created the editor. Only now may it uncover the saved crop.
+                DispatchQueue.main.sync { pattern.level = .normal }
+                let center = CGPoint(x: candidate.bounds.midX, y: candidate.bounds.midY)
+                if visibleWindows().first(where: { $0.bounds.contains(center) })?.id == candidate.id {
+                    editorWindow = candidate
+                    break
+                }
+            }
+            sleepMs(1)
+        }
+        guard let editorWindow else { fail("no new editor window") }
+        editing = editorWindow
+        let shown = mach_absolute_time()
+        var presented = shown
+        method = "window"
+        while streamedPids.contains(editing.pid) && ms(shown, mach_absolute_time()) < 250 {
+            if let frame = log.since(first).first(where: { $0.time >= shown }) {
+                presented = frame.time; method = "frame"; break
+            }
+            sleepMs(1)
+        }
+        sampleFrom = presented
+        latency = String(format: "%.1f", ms(asked, presented))
+    }
+    sleepMs(max(0, Int(3000 - ms(sampleFrom, mach_absolute_time()))))
+    guard visibleWindows().first(where: { $0.bounds.contains(CGPoint(x: editing.bounds.midX, y: editing.bounds.midY)) })?.id == editing.id else { fail("editing window lost foreground") }
+    let editingMB = memory()
+    press(action == "overlay" ? "esc" : "cmd+w", to: editing.pid)
+    let closing = mach_absolute_time()
+    while owned().contains(where: { $0.id == editing.id }) && ms(closing, mach_absolute_time()) < 5000 { sleepMs(25) }
+    guard !owned().contains(where: { $0.id == editing.id }) else { fail("editing window still open") }
+    sleepMs(3000)
+    emit(String(format: "{\"run\":%d,\"ms\":%@,\"how\":\"%@\",\"editor_mb\":%.1f,\"after_mb\":%.1f,\"closed\":true}", run, latency, method, editingMB, memory()))
+}
+
 /// The content-checked timing. The harness covers the whole screen with its own test pattern
 /// (above the menu bar and Dock, below capture screens): a still gray area and a square that
 /// changes brightness every frame. It presses the tool's keys and reads only two probe areas of
@@ -402,9 +549,9 @@ func clip() {
 ///   when a frozen copy of the screen covers it. A capture screen drawn over the live screen
 ///   never freezes it.
 /// The frozen moment is the one comparable across tools: it is when the frozen screenshot shows.
-func patternRuns(_ bundles: [String]) async throws {
+func patternRuns(_ bundles: [String], editor: Bool) async throws {
     guard let keys = opt("keys") else { fail("--keys is required") }
-    let runs = Int(opt("runs") ?? "13")!, gap = Int(opt("gap") ?? "1500")!
+    let runs = Int(opt("runs") ?? (editor ? "11" : "21"))!, gap = Int(opt("gap") ?? "1500")!
     guard AXIsProcessTrusted() else { fail("accessibility not granted") }
     let screen = displayBounds
     // Probe areas in points, vertically centered so AppKit's flipped origin doesn't matter.
@@ -416,6 +563,9 @@ func patternRuns(_ bundles: [String]) async throws {
         let frame = NSScreen.main!.frame
         let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.isOpaque = true
+        // No open animation: macOS zooms new windows in from about 98%, which would leave the
+        // screen edges uncovered when the coverage check runs.
+        window.animationBehavior = .none
         // Above the menu bar and the Dock (24, 20), below capture screens (1000 and up).
         window.level = NSWindow.Level(rawValue: 25)
         window.collectionBehavior = [.canJoinAllSpaces, .stationary]
@@ -440,19 +590,45 @@ func patternRuns(_ bundles: [String]) async throws {
     }
     defer { DispatchQueue.main.sync { window.orderOut(nil) } }
     // The pointer rests low on the screen, away from the probes and any magnifier near them.
+    let originalPointer = CGEvent(source: nil)?.location
+    defer { if let originalPointer { CGWarpMouseCursorPosition(originalPointer) } }
     CGWarpMouseCursorPosition(CGPoint(x: screen.midX, y: screen.height * 0.85))
-    let (stream, log) = try await startStream()
-    defer { Task { try? await stream.stopCapture() } }
-    let k = Double(log.width) / screen.width
-    log.probes = (still.applying(CGAffineTransform(scaleX: k, y: k)), moving.applying(CGAffineTransform(scaleX: k, y: k)))
+    func checkCoverage() {
+        guard CGDisplayIsAsleep(CGMainDisplayID()) == 0 else { fail("display is asleep") }
+        let screens = DispatchQueue.main.sync(execute: { NSScreen.screens.count })
+        guard screens == 1 else { fail("\(screens) displays are active") }
+        let first = visibleWindows().first
+        guard let first, first.id == DispatchQueue.main.sync(execute: { window.windowNumber }), first.bounds.equalTo(screen) else {
+            let owner = first.flatMap { NSRunningApplication(processIdentifier: $0.pid)?.localizedName } ?? "nothing"
+            fail("pattern does not cover the display: top window belongs to \(owner), bounds \(first?.bounds ?? .zero), screen \(screen)")
+        }
+    }
+    checkCoverage()
+    let tool = toolPids(bundles)
+    // Capture runs record the whole display, as on 29 November: with a filter of only the tool's and
+    // the harness's windows, Shottr's and CleanShot's capture screens never showed in the stream.
+    // Only the two probe areas, both inside the harness's own pattern, are read from each frame.
+    let (stream, log) = try await startStream(including: editor ? tool.union([getpid()]) : nil, probes: editor ? nil : (still, moving))
     sleepMs(1000)
-
     for run in 0..<runs {
+        DispatchQueue.main.sync {
+            window.level = NSWindow.Level(rawValue: 25)
+            window.orderFrontRegardless()
+        }
+        sleepMs(150)
+        checkCoverage()
         let before = largeWindows(toolPids(bundles))
+        if editor {
+            try editorRun(run, bundles, keys, window, log, tool)
+            continue
+        }
         let first = log.count
-        let reference = log.since(max(0, first - 5)).map(\.still)
-        let still0 = reference.isEmpty ? 0 : reference.reduce(0, +) / Double(reference.count)
-        let pressed = press(keys)
+        let reference = log.since(max(0, first - 8)).prefix(8)
+        guard let last = reference.last, reference.contains(where: { abs($0.moving - last.moving) > 1 }) else {
+            fail("moving probe is stationary before the shortcut")
+        }
+        let still0 = reference.map(\.still).reduce(0, +) / Double(reference.count)
+        let pressed = try startCapture(keys)
         sleepMs(700)
         let frames = log.since(first).filter { ms(pressed, $0.time) < 650 }
         let late = frames.filter { ms(pressed, $0.time) > 15 }
@@ -460,38 +636,63 @@ func patternRuns(_ bundles: [String]) async throws {
         // The last frame whose moving square differs from the one before it: from there on the
         // square no longer changes. A live square changes every frame, so a final value reached
         // well before the end means a frozen copy covers it.
-        var frozen: Double?
-        if let lastChange = late.indices.last(where: { $0 > late.startIndex && abs(late[$0].moving - late[$0 - 1].moving) > 1 }) {
-            let t = ms(pressed, late[lastChange].time)
-            if t < 500 { frozen = t }
+        // A fast panel can leave only one changed frame after 15 ms. Compare each displayed
+        // frame with its actual predecessor, including the last one before the shortcut.
+        var previous = last.moving
+        var lastChange: Double?
+        for frame in frames {
+            if frame.time >= pressed && abs(frame.moving - previous) > 1 {
+                lastChange = ms(pressed, frame.time)
+            }
+            previous = frame.moving
         }
+        let frozen = lastChange.flatMap { $0 < 500 ? $0 : nil }
+        // An empty window list after Escape also happens when the shortcut never showed a panel.
+        let sawCapture = frozen != nil || !largeWindows(toolPids(bundles)).subtracting(before).isEmpty
         press("esc")
-        var closed = "escape"
+        var closed = sawCapture ? "escape" : "not-observed"
         for attempt in 0..<30 {
             sleepMs(100)
             if largeWindows(toolPids(bundles)).subtracting(before).isEmpty { break }
             if attempt == 5 || attempt == 15 { press("esc"); closed = "escape-again" }
-            if attempt == 29 { closed = "still-open" }
+            if attempt == 29 { fail("capture window still open") }
         }
         let fmt = { (v: Double?) in v.map { String(format: "%.1f", $0) } ?? "null" }
         emit("{\"run\":\(run),\"appear\":\(fmt(appear)),\"frozen\":\(fmt(frozen)),\"frames\":\(frames.count),\"closed\":\"\(closed)\"}")
         sleepMs(gap)
     }
+    try await stream.stopCapture()
 }
 
 let command = argv.first ?? ""
 let bundles = (opt("app") ?? "").split(separator: ",").map(String.init)
 Task {
     switch command {
+    case "pointer":
+        guard let p = CGEvent(source: nil)?.location else { fail("no pointer") }
+        emit("{\"x\":\(p.x),\"y\":\(p.y)}")
+    case "restore-pointer":
+        guard let x = opt("x").flatMap(Double.init), let y = opt("y").flatMap(Double.init) else { fail("missing pointer position") }
+        CGWarpMouseCursorPosition(CGPoint(x: x, y: y))
+        emit("{\"restored\":true}")
+    case "check":
+        emit("{\"accessibility\":\(AXIsProcessTrusted()),\"screen_recording\":\(CGPreflightScreenCaptureAccess())}")
+    case "occupied":
+        let pids = toolPids(bundles)
+        let visible = visibleWindows().contains { pids.contains($0.pid) && $0.bounds.width > 80 && $0.bounds.height > 50 }
+        let hidden = NSWorkspace.shared.runningApplications.contains { app in
+            bundles.contains(app.bundleURL?.path ?? "") && app.isHidden
+        }
+        emit("{\"visible\":\(visible),\"hidden\":\(hidden)}")
     case "perm": perm()
     case "mem": mem(bundles)
     case "input": input()
     case "clip": clip()
-    case "pattern":
+    case "pattern", "editor":
         // Off the main thread: the main run loop must keep running so the test pattern's window
         // stays live while this sleeps between steps.
         Task.detached {
-            do { try await patternRuns(bundles) } catch { fail("\(error)") }
+            do { try await patternRuns(bundles, editor: command == "editor") } catch { fail("\(error)") }
             exit(0)
         }
         return

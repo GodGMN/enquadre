@@ -1,0 +1,16 @@
+Linux lima-linux-bench 6.8.0-151-generic #151-Ubuntu SMP PREEMPT_DYNAMIC Wed Nov 11 01:43:36 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
+vendor string:    The X.Org Foundation
+  dimensions:    2624x1644 pixels (694x435 millimeters)
+2026-12-01 00:55:16
+total 0
+srwxrwxrwx 1 microck microck 0 2026-12-01 00:55 1265
+flameshot	15.0.0-1
+kde-spectacle	23.08.5-0ubuntu3
+ksnip	1.10.1-1build2
+shutter	0.99.2-4
+ca208d8e5e1820e9449a6600139a92eb4e65692cbc13cd5ad4c18b5b0a93a7e6  enquadre-0.1.8-linux-arm64.tar.xz
+3b95084ad3f6b29add773520e412d912b092468aa65eb05ccd5b5627436a4fd3  ../linux-latency-20261129
+094f18c9f12b313fab3e3a20d32e0f17205c9a343dc21b3b169d90018ca41914  ../linux-latency
+3b95084ad3f6b29add773520e412d912b092468aa65eb05ccd5b5627436a4fd3  provenance/old
+094f18c9f12b313fab3e3a20d32e0f17205c9a343dc21b3b169d90018ca41914  provenance/candidate
+2026-12-01T01:55:10+01:00

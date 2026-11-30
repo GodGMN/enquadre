@@ -1,0 +1,232 @@
+{
+    "machine":  {
+                    "os":  "Microsoft Windows 10 Pro 10.0.19045.0",
+                    "cpu":  "AMD Ryzen 5 5600X 6-Core Processor",
+                    "gpu":  "NVIDIA GeForce GTX 1660 SUPER",
+                    "date":  "2026-11-30"
+                },
+    "results":  [
+                    {
+                        "tool":  "Greenshot",
+                        "version":  "1.3.328+a771a8c7c1",
+                        "keys":  "snapshot",
+                        "disk_mb":  9.4,
+                        "idle_private_mb":  21.5,
+                        "memory_samples":  [
+                                               21.6,
+                                               21.6,
+                                               21.6,
+                                               21.6,
+                                               21.6,
+                                               21.5,
+                                               21.5,
+                                               21.5,
+                                               21.5,
+                                               21.5,
+                                               21.5,
+                                               21.5
+                                           ],
+                        "first_frozen_ms":  644.8,
+                        "frozen_median_ms":  371.3,
+                        "frozen_min_ms":  352.7,
+                        "frozen_max_ms":  406.4,
+                        "appear_median_ms":  {
+
+                                             },
+                        "misses":  0,
+                        "runs_frozen_ms":  [
+                                               644.8,
+                                               393.1,
+                                               387.7,
+                                               378.3,
+                                               371.3,
+                                               357.7,
+                                               374.4,
+                                               374.2,
+                                               376.3,
+                                               358.3,
+                                               357.9,
+                                               372.4,
+                                               385.2,
+                                               371.7,
+                                               360.3,
+                                               362.0,
+                                               352.7,
+                                               367.9,
+                                               364.3,
+                                               406.4,
+                                               360.1
+                                           ],
+                        "runs":  [
+                                     {
+                                         "run":  0,
+                                         "appear":  null,
+                                         "frozen":  644.8,
+                                         "frames":  151,
+                                         "top":  "Greenshot.exe/WindowsForms10.Window.8.app.0.2ec5d9c_r8_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  1,
+                                         "appear":  null,
+                                         "frozen":  393.1,
+                                         "frames":  101,
+                                         "top":  "Greenshot.exe/WindowsForms10.Window.8.app.0.2ec5d9c_r8_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  2,
+                                         "appear":  null,
+                                         "frozen":  387.7,
+                                         "frames":  98,
+                                         "top":  "Greenshot.exe/WindowsForms10.Window.8.app.0.2ec5d9c_r8_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  3,
+                                         "appear":  null,
+                                         "frozen":  378.3,
+                                         "frames":  96,
+                                         "top":  "Greenshot.exe/WindowsForms10.Window.8.app.0.2ec5d9c_r8_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  4,
+                                         "appear":  null,
+                                         "frozen":  371.3,
+                                         "frames":  96,
+                                         "top":  "Greenshot.exe/WindowsForms10.Window.8.app.0.2ec5d9c_r8_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  5,
+                                         "appear":  null,
+                                         "frozen":  357.7,
+                                         "frames":  90,
+                                         "top":  "Greenshot.exe/WindowsForms10.Window.8.app.0.2ec5d9c_r8_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  6,
+                                         "appear":  null,
+                                         "frozen":  374.4,
+                                         "frames":  97,
+                                         "top":  "Greenshot.exe/WindowsForms10.Window.8.app.0.2ec5d9c_r8_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  7,
+                                         "appear":  null,
+                                         "frozen":  374.2,
+                                         "frames":  94,
+                                         "top":  "Greenshot.exe/WindowsForms10.Window.8.app.0.2ec5d9c_r8_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  8,
+                                         "appear":  null,
+                                         "frozen":  376.3,
+                                         "frames":  97,
+                                         "top":  "Greenshot.exe/WindowsForms10.Window.8.app.0.2ec5d9c_r8_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  9,
+                                         "appear":  null,
+                                         "frozen":  358.3,
+                                         "frames":  94,
+                                         "top":  "Greenshot.exe/WindowsForms10.Window.8.app.0.2ec5d9c_r8_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  10,
+                                         "appear":  null,
+                                         "frozen":  357.9,
+                                         "frames":  93,
+                                         "top":  "Greenshot.exe/WindowsForms10.Window.8.app.0.2ec5d9c_r8_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  11,
+                                         "appear":  null,
+                                         "frozen":  372.4,
+                                         "frames":  95,
+                                         "top":  "Greenshot.exe/WindowsForms10.Window.8.app.0.2ec5d9c_r8_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  12,
+                                         "appear":  null,
+                                         "frozen":  385.2,
+                                         "frames":  98,
+                                         "top":  "Greenshot.exe/WindowsForms10.Window.8.app.0.2ec5d9c_r8_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  13,
+                                         "appear":  null,
+                                         "frozen":  371.7,
+                                         "frames":  95,
+                                         "top":  "Greenshot.exe/WindowsForms10.Window.8.app.0.2ec5d9c_r8_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  14,
+                                         "appear":  null,
+                                         "frozen":  360.3,
+                                         "frames":  92,
+                                         "top":  "Greenshot.exe/WindowsForms10.Window.8.app.0.2ec5d9c_r8_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  15,
+                                         "appear":  null,
+                                         "frozen":  362.0,
+                                         "frames":  93,
+                                         "top":  "Greenshot.exe/WindowsForms10.Window.8.app.0.2ec5d9c_r8_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  16,
+                                         "appear":  null,
+                                         "frozen":  352.7,
+                                         "frames":  92,
+                                         "top":  "Greenshot.exe/WindowsForms10.Window.8.app.0.2ec5d9c_r8_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  17,
+                                         "appear":  null,
+                                         "frozen":  367.9,
+                                         "frames":  95,
+                                         "top":  "Greenshot.exe/WindowsForms10.Window.8.app.0.2ec5d9c_r8_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  18,
+                                         "appear":  null,
+                                         "frozen":  364.3,
+                                         "frames":  93,
+                                         "top":  "Greenshot.exe/WindowsForms10.Window.8.app.0.2ec5d9c_r8_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  19,
+                                         "appear":  null,
+                                         "frozen":  406.4,
+                                         "frames":  92,
+                                         "top":  "Greenshot.exe/WindowsForms10.Window.8.app.0.2ec5d9c_r8_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  20,
+                                         "appear":  null,
+                                         "frozen":  360.1,
+                                         "frames":  93,
+                                         "top":  "Greenshot.exe/WindowsForms10.Window.8.app.0.2ec5d9c_r8_ad1",
+                                         "closed":  "escape"
+                                     }
+                                 ]
+                    }
+                ]
+}

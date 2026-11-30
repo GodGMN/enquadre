@@ -1,0 +1,232 @@
+{
+    "machine":  {
+                    "os":  "Microsoft Windows 10 Pro 10.0.19045.0",
+                    "cpu":  "AMD Ryzen 5 5600X 6-Core Processor",
+                    "gpu":  "NVIDIA GeForce GTX 1660 SUPER",
+                    "date":  "2026-11-30"
+                },
+    "results":  [
+                    {
+                        "tool":  "Snagit",
+                        "version":  "13.1.2.7933",
+                        "keys":  "snapshot",
+                        "disk_mb":  173.9,
+                        "idle_private_mb":  161.7,
+                        "memory_samples":  [
+                                               225.2,
+                                               224.9,
+                                               205.6,
+                                               200.3,
+                                               187.5,
+                                               171.7,
+                                               161.7,
+                                               154.5,
+                                               149.3,
+                                               139.8,
+                                               135.7,
+                                               129.8
+                                           ],
+                        "first_frozen_ms":  914.8,
+                        "frozen_median_ms":  760.4,
+                        "frozen_min_ms":  721,
+                        "frozen_max_ms":  1812.6,
+                        "appear_median_ms":  {
+
+                                             },
+                        "misses":  0,
+                        "runs_frozen_ms":  [
+                                               914.8,
+                                               1812.6,
+                                               760.4,
+                                               749.7,
+                                               748.9,
+                                               1490.0,
+                                               744.8,
+                                               776.4,
+                                               752.3,
+                                               791.4,
+                                               811.5,
+                                               721.0,
+                                               734.0,
+                                               793.3,
+                                               795.8,
+                                               765.6,
+                                               831.0,
+                                               743.9,
+                                               768.1,
+                                               721.3,
+                                               723.8
+                                           ],
+                        "runs":  [
+                                     {
+                                         "run":  0,
+                                         "appear":  null,
+                                         "frozen":  914.8,
+                                         "frames":  231,
+                                         "top":  "Snagit32.exe/SnagitSelectWindowClass",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  1,
+                                         "appear":  null,
+                                         "frozen":  1812.6,
+                                         "frames":  193,
+                                         "top":  "Snagit32.exe/SnagitSelectWindowClass",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  2,
+                                         "appear":  null,
+                                         "frozen":  760.4,
+                                         "frames":  235,
+                                         "top":  "Snagit32.exe/SnagitSelectWindowClass",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  3,
+                                         "appear":  null,
+                                         "frozen":  749.7,
+                                         "frames":  191,
+                                         "top":  "Snagit32.exe/SnagitSelectWindowClass",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  4,
+                                         "appear":  null,
+                                         "frozen":  748.9,
+                                         "frames":  195,
+                                         "top":  "Snagit32.exe/SnagitSelectWindowClass",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  5,
+                                         "appear":  null,
+                                         "frozen":  1490.0,
+                                         "frames":  361,
+                                         "top":  "Snagit32.exe/SnagitSelectWindowClass",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  6,
+                                         "appear":  null,
+                                         "frozen":  744.8,
+                                         "frames":  191,
+                                         "top":  "Snagit32.exe/SnagitSelectWindowClass",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  7,
+                                         "appear":  null,
+                                         "frozen":  776.4,
+                                         "frames":  198,
+                                         "top":  "Snagit32.exe/SnagitSelectWindowClass",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  8,
+                                         "appear":  null,
+                                         "frozen":  752.3,
+                                         "frames":  194,
+                                         "top":  "Snagit32.exe/SnagitSelectWindowClass",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  9,
+                                         "appear":  null,
+                                         "frozen":  791.4,
+                                         "frames":  196,
+                                         "top":  "Snagit32.exe/SnagitSelectWindowClass",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  10,
+                                         "appear":  null,
+                                         "frozen":  811.5,
+                                         "frames":  204,
+                                         "top":  "Snagit32.exe/SnagitSelectWindowClass",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  11,
+                                         "appear":  null,
+                                         "frozen":  721.0,
+                                         "frames":  186,
+                                         "top":  "Snagit32.exe/SnagitSelectWindowClass",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  12,
+                                         "appear":  null,
+                                         "frozen":  734.0,
+                                         "frames":  192,
+                                         "top":  "Snagit32.exe/SnagitSelectWindowClass",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  13,
+                                         "appear":  null,
+                                         "frozen":  793.3,
+                                         "frames":  198,
+                                         "top":  "Snagit32.exe/SnagitSelectWindowClass",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  14,
+                                         "appear":  null,
+                                         "frozen":  795.8,
+                                         "frames":  203,
+                                         "top":  "Snagit32.exe/SnagitSelectWindowClass",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  15,
+                                         "appear":  null,
+                                         "frozen":  765.6,
+                                         "frames":  196,
+                                         "top":  "Snagit32.exe/SnagitSelectWindowClass",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  16,
+                                         "appear":  null,
+                                         "frozen":  831.0,
+                                         "frames":  208,
+                                         "top":  "Snagit32.exe/SnagitSelectWindowClass",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  17,
+                                         "appear":  null,
+                                         "frozen":  743.9,
+                                         "frames":  191,
+                                         "top":  "Snagit32.exe/SnagitSelectWindowClass",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  18,
+                                         "appear":  null,
+                                         "frozen":  768.1,
+                                         "frames":  199,
+                                         "top":  "Snagit32.exe/SnagitSelectWindowClass",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  19,
+                                         "appear":  null,
+                                         "frozen":  721.3,
+                                         "frames":  187,
+                                         "top":  "Snagit32.exe/SnagitSelectWindowClass",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  20,
+                                         "appear":  null,
+                                         "frozen":  723.8,
+                                         "frames":  188,
+                                         "top":  "Snagit32.exe/SnagitSelectWindowClass",
+                                         "closed":  "escape"
+                                     }
+                                 ]
+                    }
+                ]
+}

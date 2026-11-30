@@ -4,30 +4,52 @@ Canonical public copy for enquadre, written to [TONE.md](TONE.md). Use this file
 
 ## Verified numbers (published on `/benchmarks/`)
 
-Currently published measurements come from one Windows 10 Pro PC comparing enquadre 0.1.1 against 12 other Windows screenshot tools at default settings:
+Each platform is measured on one machine with every tool at default settings. Rank counts the tools in that platform's table.
 
-| Metric | enquadre 0.1.1 | Published rank | Reference spread (other 12 tools) |
+**Windows** (Windows 10 Pro PC, Ryzen 5 5600X, enquadre 0.1.5 against 12 other tools; Windows 0.1.8 runs pending):
+
+| Metric | enquadre | Rank | Other tools |
 | --- | --- | --- | --- |
-| Shortcut to capture screen (median) | 59 ms | #1 of 13 | 86 ms (ksnip) to 644 ms (PicPick) |
-| Memory at idle | 1.2 MB | #1 of 13 | 5.3 MB (Snow Shot) to 161 MB (Snagit) |
-| Memory after closing editor | 3.8 MB | #1 of 13 | 6.8 MB (Lightshot) to 398 MB (Snagit) |
-| Windows installer download | 2.5 MB | #1 of 13 | 2.8 MB (Lightshot) to 168 MB (ShareX 22.5) |
+| Shortcut to capture screen (median) | 94 ms | #1 of 13 | 121 ms (ksnip) to 842 ms (PicPick) |
+| First press | 144 ms | #1 of 13 | |
+| Memory at idle | 1.2 MB | #1 of 13 | 5.4 MB to 162 MB |
+| Memory after closing editor | 3.8 MB | #1 | |
+| Installer download (0.1.8) | 2.2 MB | #1 | 2.8 MB (Lightshot) to 168 MB (ShareX 22.5) |
 
-**Columns where enquadre is not #1 on the live Windows page (do not claim #1 on these):** disk size (7.7 MB, #2 behind Lightshot 4.1 MB), editor open time (116 ms, #3 behind ksnip 81 ms and PicPick 104 ms), and memory while editing (38 MB, #3 behind Lightshot 31.5 MB and Flameshot 35 MB).
+**macOS** (MacBook Pro M5, macOS 26.3, enquadre 0.1.8):
 
-**Pending publication:** macOS and Linux latency/memory harnesses and raw runs exist in `bench/run-mac/` and `bench/run-linux-vm/`, but those results are not yet published on `https://enquadre.micr.dev/benchmarks/`. Keep cross-platform #1 claims gated until the live benchmarks page publishes those tables.
+| Metric | enquadre | Rank | Other tools |
+| --- | --- | --- | --- |
+| Shortcut to capture screen (median) | 43 ms | #1 of 3 | 53 ms (Shottr), 58 ms (CleanShot X) |
+| First press | 41 ms | #1 of 3 | 113 ms (Shottr), 129 ms (CleanShot X) |
+| Memory at idle | 13.5 MB | #1 of 3 | 54.0 MB (CleanShot X), 60.4 MB (Shottr) |
+| Download | 2.4 MB | #1 of 3 | 2.6 MB (Shottr), 48.8 MB (CleanShot X) |
+| Disk | 6.0 MB | #1 of 3 | 7.3 MB (Shottr), 69.6 MB (CleanShot X) |
+| Price | Free | | $12 (Shottr), $35 (CleanShot X) |
+
+**Linux** (Ubuntu 24.04 VM, Cinnamon on X11, enquadre 0.1.8; sizes include dependencies on a stock Ubuntu 24.04 desktop):
+
+| Metric | enquadre | Rank | Other tools |
+| --- | --- | --- | --- |
+| Shortcut to capture screen (median) | 68 ms | #1 of 5 | 137 ms (ksnip) to 745 ms (Shutter) |
+| First press | 79 ms | #1 of 5 | 168 ms (ksnip) to 795 ms (Shutter) |
+| Memory at idle | 7.7 MB | #1 of 4 | 25.9 MB (Flameshot) to 91.4 MB (Shutter) |
+| Download | 4.4 MB | #1 of 5 | 15.1 MB (Shutter) to 124 MB (Spectacle) |
+| Disk | 15.1 MB | #1 of 5 | 64.9 MB (Flameshot) to 435 MB (Spectacle) |
+
+**Not #1, do not claim:** on Windows, disk size (enquadre 0.1.8 installs at 6.5 MB, Lightshot 4.1 MB), editor open time (116 ms, behind ksnip 81 ms and PicPick 104 ms) and memory while editing (38 MB, behind Lightshot 31.5 MB and Flameshot 35 MB). Work on these is in progress.
 
 ## One-liners and metadata
 
 ### GitHub repository description
 
-> Fast, offline screenshot tool for Windows, macOS, and Linux. Opens in 59 ms and idles at 1.2 MB on Windows, with zero bloat.
+> Fast, offline screenshot tool for Windows, macOS, and Linux. Opens in 94 ms and idles at 1.2 MB on Windows, with zero bloat.
 
 ### HTML metadata
 
 - **Homepage `<title>`:** `enquadre: fast, bloat-free screenshot tool for Windows, macOS, and Linux`
-- **Homepage `<meta name="description">`:** `Enquadre is a free, offline screenshot tool for Windows, macOS, and Linux. It opens in 59 ms, idles at 1.2 MB on Windows, and stays simple without cloud suites or bloat.`
-- **Homepage `og:description`:** `Capture, annotate, and copy screenshots without a 500 MB suite. Enquadre opens in 59 ms, idles at 1.2 MB on Windows, and runs natively on macOS and Linux.`
+- **Homepage `<meta name="description">`:** `Enquadre is a free, offline screenshot tool for Windows, macOS, and Linux. It opens in 94 ms, idles at 1.2 MB on Windows, and stays simple without cloud suites or bloat.`
+- **Homepage `og:description`:** `Capture, annotate, and copy screenshots without a 500 MB suite. Enquadre opens in 94 ms, idles at 1.2 MB on Windows, and runs natively on macOS and Linux.`
 - **Benchmarks `<title>`:** `Benchmarks: enquadre vs. 12 screenshot tools`
 - **Benchmarks `<meta name="description">`:** `Shortcut-to-capture latency, idle memory, editor memory, and download size for enquadre and 12 other screenshot tools measured on the same machine.`
 
@@ -47,17 +69,17 @@ Prose and subheadlines below use natural, complete sentences and avoid staccato 
 
 **Primary (recommended):**
 - **H1:** The fastest screenshot tool, without the bloat
-- **Subheadline:** Enquadre opens in 59 ms and idles at 1.2 MB on Windows, with native offline builds for macOS and Linux that stay focused on screenshots instead of turning into a 500 MB suite.
+- **Subheadline:** Enquadre opens in 94 ms and idles at 1.2 MB on Windows, with native offline builds for macOS and Linux that stay focused on screenshots instead of turning into a 500 MB suite.
 - **Primary CTA:** Download enquadre
 - **Secondary CTA:** See the benchmarks
 
 **Alternate A (shorter display headline):**
 - **H1:** A screenshot tool that refuses to bloat
-- **Subheadline:** Enquadre ranked #1 on capture latency (59 ms), idle memory (1.2 MB), and installer size (2.5 MB) across 13 Windows tools, and ships native builds for macOS and Linux.
+- **Subheadline:** Enquadre ranked #1 on capture latency (94 ms), idle memory (1.2 MB), and installer size (2.2 MB) across 13 Windows tools, and ships native builds for macOS and Linux.
 
 **Alternate B (number-first headline):**
-- **H1:** 59 ms to capture, 1.2 MB in your tray
-- **Subheadline:** Enquadre measured 59 ms to capture and 1.2 MB at idle on Windows, and ships native offline builds for macOS and Linux that stay fast and simple instead of growing into a desktop suite.
+- **H1:** 94 ms to capture, 1.2 MB in your tray
+- **Subheadline:** Enquadre measured 94 ms to capture and 1.2 MB at idle on Windows, and ships native offline builds for macOS and Linux that stay fast and simple instead of growing into a desktop suite.
 
 ### Benchmarks section
 
@@ -98,12 +120,12 @@ Prose and subheadlines below use natural, complete sentences and avoid staccato 
 
 ### Directory blurb (AlternativeTo, Awesome lists, package indices)
 
-> Enquadre is a free, open-source screenshot tool for Windows, macOS, and Linux built in Rust. In side-by-side Windows benchmarks across 13 tools, it is the fastest to open its capture screen (59 ms), the lightest at idle (1.2 MB RAM), and the smallest installer (2.5 MB). It runs offline with region and window capture, annotations, system or offline PaddleOCR text copy, and an optional after-capture shell hook, with updates focused strictly on bug fixes and small quality-of-life refinements.
+> Enquadre is a free, open-source screenshot tool for Windows, macOS, and Linux built in Rust. In side-by-side Windows benchmarks across 13 tools, it is the fastest to open its capture screen (94 ms), the lightest at idle (1.2 MB RAM), and the smallest installer (2.2 MB). It runs offline with region and window capture, annotations, system or offline PaddleOCR text copy, and an optional after-capture shell hook, with updates focused strictly on bug fixes and small quality-of-life refinements.
 
 ### Launch thread opener (Show HN / Reddit)
 
-- **Title:** Show HN: Enquadre, an offline screenshot tool (59 ms capture, 1.2 MB idle on Windows)
-- **Opener:** I built enquadre because screenshot tools keep growing into 500 MB suites with accounts, cloud storage, and background processes eating memory all day. The tray stays in plain native code with no UI framework loaded, and the GPUI editor spawns in a separate process that exits when you close it. On a Windows benchmark against 12 other tools (methodology and raw runs at enquadre.micr.dev/benchmarks/), it opens in 59 ms and idles at 1.2 MB, and native builds run on macOS and Linux too. Updates stay limited to bug fixes, performance work, and small quality-of-life polish so it stays a simple screenshot tool.
+- **Title:** Show HN: Enquadre, an offline screenshot tool (94 ms capture, 1.2 MB idle on Windows)
+- **Opener:** I built enquadre because screenshot tools keep growing into 500 MB suites with accounts, cloud storage, and background processes eating memory all day. The tray stays in plain native code with no UI framework loaded, and the GPUI editor spawns in a separate process that exits when you close it. On a Windows benchmark against 12 other tools (methodology and raw runs at enquadre.micr.dev/benchmarks/), it opens in 94 ms and idles at 1.2 MB, and native builds run on macOS and Linux too. Updates stay limited to bug fixes, performance work, and small quality-of-life polish so it stays a simple screenshot tool.
 
 ## Release note voice examples
 

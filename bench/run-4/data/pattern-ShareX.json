@@ -1,0 +1,230 @@
+{
+    "machine":  {
+                    "os":  "Microsoft Windows 10 Pro 10.0.19045.0",
+                    "cpu":  "AMD Ryzen 5 5600X 6-Core Processor",
+                    "gpu":  "NVIDIA GeForce GTX 1660 SUPER",
+                    "date":  "2026-11-30"
+                },
+    "results":  [
+                    {
+                        "tool":  "ShareX",
+                        "version":  "22.5.0",
+                        "keys":  "ctrl+snapshot",
+                        "disk_mb":  516.7,
+                        "idle_private_mb":  29.6,
+                        "memory_samples":  [
+                                               48.2,
+                                               47.9,
+                                               44.6,
+                                               36.9,
+                                               34.2,
+                                               31.9,
+                                               29.6,
+                                               22.9,
+                                               17.4,
+                                               16.3,
+                                               16.3,
+                                               16.3
+                                           ],
+                        "first_frozen_ms":  653.9,
+                        "frozen_median_ms":  194.1,
+                        "frozen_min_ms":  173.7,
+                        "frozen_max_ms":  239.9,
+                        "appear_median_ms":  158.9,
+                        "misses":  0,
+                        "runs_frozen_ms":  [
+                                               653.9,
+                                               190.2,
+                                               193.5,
+                                               182.8,
+                                               195.8,
+                                               202.9,
+                                               195.4,
+                                               204.9,
+                                               208.6,
+                                               239.9,
+                                               181.1,
+                                               180.8,
+                                               183.8,
+                                               183.6,
+                                               197.1,
+                                               198.2,
+                                               196.1,
+                                               236.0,
+                                               183.6,
+                                               194.1,
+                                               173.7
+                                           ],
+                        "runs":  [
+                                     {
+                                         "run":  0,
+                                         "appear":  633.2,
+                                         "frozen":  653.9,
+                                         "frames":  593,
+                                         "top":  "ShareX.exe/Avalonia-3a44a154-e3d4-4c17-8a69-7dfd8117b2e1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  1,
+                                         "appear":  153.6,
+                                         "frozen":  190.2,
+                                         "frames":  593,
+                                         "top":  "ShareX.exe/Avalonia-4d1305a0-dce0-4faa-bb21-b176b24a3150",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  2,
+                                         "appear":  165.5,
+                                         "frozen":  193.5,
+                                         "frames":  584,
+                                         "top":  "ShareX.exe/Avalonia-78f1cc29-b361-4a2f-bef9-f0b6b32eb7fb",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  3,
+                                         "appear":  149.9,
+                                         "frozen":  182.8,
+                                         "frames":  589,
+                                         "top":  "ShareX.exe/Avalonia-0d93930d-e4b4-445a-93b3-563fdebbd90a",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  4,
+                                         "appear":  158.9,
+                                         "frozen":  195.8,
+                                         "frames":  589,
+                                         "top":  "ShareX.exe/Avalonia-9e59d3f2-acbb-462a-aab0-cf5fa641ccac",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  5,
+                                         "appear":  166.8,
+                                         "frozen":  202.9,
+                                         "frames":  584,
+                                         "top":  "ShareX.exe/Avalonia-d1a64049-6e3d-4b1c-88d3-938e3937ed4d",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  6,
+                                         "appear":  162.6,
+                                         "frozen":  195.4,
+                                         "frames":  560,
+                                         "top":  "ShareX.exe/Avalonia-73b34253-578a-4fc0-b9ed-d0f72ef16633",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  7,
+                                         "appear":  172.3,
+                                         "frozen":  204.9,
+                                         "frames":  570,
+                                         "top":  "ShareX.exe/Avalonia-0d88396b-ccf1-4f1c-9768-81b086419793",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  8,
+                                         "appear":  167.2,
+                                         "frozen":  208.6,
+                                         "frames":  563,
+                                         "top":  "ShareX.exe/Avalonia-0b3a2886-2b7a-4b85-9294-38bf5fc3f037",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  9,
+                                         "appear":  202.8,
+                                         "frozen":  239.9,
+                                         "frames":  586,
+                                         "top":  "ShareX.exe/Avalonia-3a165122-ce5a-45e6-9dca-2edff87724a4",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  10,
+                                         "appear":  148.7,
+                                         "frozen":  181.1,
+                                         "frames":  590,
+                                         "top":  "ShareX.exe/Avalonia-bf8baf70-a362-4ce3-b14e-ebf4e17f52e4",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  11,
+                                         "appear":  144.8,
+                                         "frozen":  180.8,
+                                         "frames":  590,
+                                         "top":  "ShareX.exe/Avalonia-e64b9839-fcf7-41e8-8d8d-f8bbe358f9fe",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  12,
+                                         "appear":  147.2,
+                                         "frozen":  183.8,
+                                         "frames":  590,
+                                         "top":  "ShareX.exe/Avalonia-1e6491d2-d687-4b85-a104-bfd7b714c2c0",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  13,
+                                         "appear":  151.2,
+                                         "frozen":  183.6,
+                                         "frames":  588,
+                                         "top":  "ShareX.exe/Avalonia-f6c736e0-e43e-4331-ba6f-55e0cd09648d",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  14,
+                                         "appear":  165.4,
+                                         "frozen":  197.1,
+                                         "frames":  589,
+                                         "top":  "ShareX.exe/Avalonia-da04759c-d074-43a8-b20c-a222025d1dc6",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  15,
+                                         "appear":  161.7,
+                                         "frozen":  198.2,
+                                         "frames":  589,
+                                         "top":  "ShareX.exe/Avalonia-f8bfb34f-665c-4701-a2d6-7de008e5a041",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  16,
+                                         "appear":  155.2,
+                                         "frozen":  196.1,
+                                         "frames":  591,
+                                         "top":  "ShareX.exe/Avalonia-48f54388-25e3-474f-8725-3faf70f5d30a",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  17,
+                                         "appear":  203.6,
+                                         "frozen":  236.0,
+                                         "frames":  574,
+                                         "top":  "ShareX.exe/Avalonia-7372564d-1996-4eaf-bb47-975223b74a6d",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  18,
+                                         "appear":  146.8,
+                                         "frozen":  183.6,
+                                         "frames":  574,
+                                         "top":  "ShareX.exe/Avalonia-7992becb-d04a-4530-91bf-d19d415ee3c1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  19,
+                                         "appear":  160.9,
+                                         "frozen":  194.1,
+                                         "frames":  587,
+                                         "top":  "ShareX.exe/Avalonia-78d275be-7c72-45fd-ae46-81da51ff0e98",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  20,
+                                         "appear":  140.5,
+                                         "frozen":  173.7,
+                                         "frames":  593,
+                                         "top":  "ShareX.exe/Avalonia-23b097c4-2e40-4535-9b3c-a8ddb4a56145",
+                                         "closed":  "escape"
+                                     }
+                                 ]
+                    }
+                ]
+}

@@ -1,0 +1,21 @@
+set -euo pipefail
+cd ~/bench-mac/cold-nov29
+fixture_work=$(mktemp -d "$PWD/fixture.XXXXXX")
+cd "$fixture_work"
+"$HOME/bench-mac/full-fixture/fixture" > fixture.log 2>&1 &
+pid=$!
+cleanup() { touch stop; wait "$pid"; }
+trap cleanup EXIT
+for ((i=0;i<80;i++)); do [ ! -f ready ] || break; sleep 0.1; done
+test -f ready
+printf '%s' 'fixture pasteboard marker' | pbcopy
+input() {
+  open -W "$HOME/bench-mac/mac-latency/MacBench.app" --args input --steps "$1" --out "$PWD/input.json"
+  grep -q '"done":true' input.json
+}
+input 'keys:cmd+shift+1 wait:550'
+touch recolor
+for ((i=0;i<30;i++)); do [ ! -f color-changed ] || break; sleep 0.1; done
+test -f color-changed
+input 'drag:500,300,900,600 wait:250 keys:cmd+c wait:650'
+"$HOME/bench-mac/full-fixture/check" 800 600 color

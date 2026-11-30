@@ -1,0 +1,40 @@
+Unable to block on applications (initial call to kevent() failed: No such process)
+Unable to block on application (GetProcessPID() returned 18446744073709551016)
+2026-11-30T23:31:25+01:00 enquadre: idle 180 seconds
+2026-11-30T23:35:21+01:00 enquadre: 21 capture presses
+2026-11-30T23:36:14+01:00 enquadre: first 78.0 ms, warm median 36.1 ms
+2026-11-30T23:36:14+01:00 enquadre: 11 editor runs
+2026-11-30T23:36:28+01:00 enquadre: enquadre-editor.jsonl: [{'error': 'no new editor window'}], expected 11 rows
+2026-11-30T23:36:28+01:00 shottr: idle 180 seconds
+2026-11-30T23:40:24+01:00 shottr: 21 capture presses
+2026-11-30T23:41:17+01:00 shottr: first 113.1 ms, warm median 53.25 ms
+2026-11-30T23:41:17+01:00 shottr: 11 editor runs
+2026-11-30T23:41:30+01:00 shottr: shottr-editor.jsonl: [{'error': 'no new editor window'}], expected 11 rows
+2026-11-30T23:41:30+01:00 cleanshot: idle 180 seconds
+2026-11-30T23:45:26+01:00 cleanshot: 21 capture presses
+2026-11-30T23:46:20+01:00 cleanshot: first 129.2 ms, warm median 58.3 ms
+2026-11-30T23:46:20+01:00 cleanshot: 11 editor runs
+2026-11-30T23:46:26+01:00 cleanshot: cleanshot-editor.jsonl: [{'error': 'no preview thumbnail'}], expected 11 rows
+2026-11-30T23:46:26+01:00 builtin: idle 180 seconds
+2026-11-30T23:50:21+01:00 builtin: 21 capture presses
+2026-11-30T23:50:28+01:00 builtin pattern: builtin-pattern.jsonl: [{'error': 'capture window still open'}], expected 21 rows
+Unable to block on application (GetProcessPID() returned 18446744073709551016)
+2026-11-30T23:50:29+01:00 builtin: capture window still up after pattern run
+Unable to block on application (GetProcessPID() returned 18446744073709551016)
+2026-11-30T23:50:29+01:00 incomplete tools: enquadre, shottr, cleanshot, builtin
+Traceback (most recent call last):
+  File "/Users/microck/bench-mac-2/run.py", line 196, in <module>
+    subprocess.run(["launchctl", "bootout", f"gui/{os.getuid()}/{label}"])
+  File "/Applications/Xcode-26.3.0.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/subprocess.py", line 507, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+  File "/Applications/Xcode-26.3.0.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/subprocess.py", line 1126, in communicate
+    self.wait()
+  File "/Applications/Xcode-26.3.0.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/subprocess.py", line 1189, in wait
+    return self._wait(timeout=timeout)
+  File "/Applications/Xcode-26.3.0.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/subprocess.py", line 1917, in _wait
+    (pid, sts) = self._try_wait(0)
+  File "/Applications/Xcode-26.3.0.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/subprocess.py", line 1875, in _try_wait
+    (pid, sts) = os.waitpid(self.pid, wait_flags)
+  File "/Users/microck/bench-mac-2/run.py", line 185, in interrupted
+    raise InterruptedError(f"signal {signum}")
+InterruptedError: signal 15

@@ -1,0 +1,45 @@
+--- linux-latency.c
++++ linux-latency.c
+@@ -206,6 +206,13 @@
+         XSetForeground(d, gc, 0xf0f0f0);
+         XFillRectangles(d, frame, gc, bright, count);
+         XCopyArea(d, frame, win, gc, 0, 0, moving_r.width, moving_r.height, moving_r.x, moving_r.y);
++        // Render a source timestamp beside the normal probes, in 8 ms ticks.
++        int tick = ((long long)(now_ms() / 8)) & 4095;
++        int bits = (tick << 2) | 2;
++        for (int bit = 0; bit < 14; bit++) {
++            XSetForeground(d, gc, bits & (1 << bit) ? 0xf0f0f0 : 0x202020);
++            XFillRectangle(d, win, gc, W * .24 + bit * 8, H / 2, 8, 8);
++        }
+         XFlush(d);
+         sleep_ms(8);
+     }
+@@ -314,6 +321,7 @@
+     return img;
+ }
+ 
++#include "witness.h"
+ static int pattern_cmd(int argc, char **argv) {
+     const char *keys = opt(argc, argv, "keys", NULL), *procs = opt(argc, argv, "procs", NULL);
+     if (!keys || !procs) fail("--keys and --procs are required");
+@@ -385,6 +393,10 @@
+         // --selftest: no key; the harness itself paints the square black and stops it, which times
+         // how long its own changes take to be seen (the method's floor).
+         int selftest = !strcmp(keys, "selftest");
++        pthread_t observer;
++        atomic_store(&observing, 1);
++        pthread_create(&observer, NULL, observe_strip, &run);
++        sleep_ms(100);
+         double pressed;
+         if (selftest) {
+             paused = 1;
+@@ -435,6 +447,9 @@
+             }
+             sleep_ms(0.5);
+         }
++        atomic_store(&observing, 0);
++        pthread_join(observer, NULL);
++        fprintf(stderr, "press,%d,%.3f\n", run, pressed);
+         if (getenv("LL_TRACE"))
+             for (int i = 0; i < n; i += 4) fprintf(stderr, "  run %d  %.1f ms  still %.1f  moving %.1f\n", run, reads[i].t, reads[i].still, reads[i].moving);
+         double appear = -1, frozen = -1;

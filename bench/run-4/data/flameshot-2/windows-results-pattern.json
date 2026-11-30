@@ -1,0 +1,62 @@
+{
+    "machine":  {
+                    "os":  "Microsoft Windows 10 Pro 10.0.19045.0",
+                    "cpu":  "AMD Ryzen 5 5600X 6-Core Processor",
+                    "gpu":  "NVIDIA GeForce GTX 1660 SUPER",
+                    "date":  "2026-11-30",
+                    "display":  "1920x1080 at 239 Hz (primary, the one covered and read), two more monitors attached"
+                },
+    "method":  "pattern",
+    "results":  [
+                    {
+                        "tool":  "Flameshot",
+                        "version":  "15.0.0",
+                        "keys":  "snapshot",
+                        "disk_mb":  95,
+                        "idle_private_mb":  6,
+                        "memory_samples":  [
+                                               6,
+                                               6,
+                                               6,
+                                               6,
+                                               6,
+                                               6,
+                                               6,
+                                               6,
+                                               6,
+                                               6,
+                                               6,
+                                               6
+                                           ],
+                        "first_frozen_ms":  162.8,
+                        "frozen_median_ms":  136.1,
+                        "frozen_min_ms":  129.4,
+                        "frozen_max_ms":  172.5,
+                        "appear_median_ms":  136.1,
+                        "misses":  0,
+                        "runs_frozen_ms":  [
+                                               162.8,
+                                               139.8,
+                                               136.1,
+                                               143.0,
+                                               132.2,
+                                               131.3,
+                                               136.7,
+                                               172.5,
+                                               130.9,
+                                               145.5,
+                                               132.1,
+                                               132.0,
+                                               129.4,
+                                               136.6,
+                                               145.6,
+                                               136.8,
+                                               135.3,
+                                               130.7,
+                                               140.5,
+                                               149.3,
+                                               134.6
+                                           ]
+                    }
+                ]
+}

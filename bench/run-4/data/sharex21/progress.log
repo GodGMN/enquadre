@@ -1,0 +1,13 @@
+2026-11-30 14:39:40 start; job on WIN-7R225JAK3UT as Microck
+2026-11-30 14:39:40 idle for 29 s
+2026-11-30 14:39:40 profile entries matching the tools before the run: C:\Users\Microck\AppData\Local\Greenshot; C:\Users\Microck\Documents\ShareX
+2026-11-30 14:39:43 owner apps found running: enquadre=True Lightshot=False Snagit=False; paused
+2026-11-30 14:39:44 snagit data backed up
+2026-11-30 14:40:48 self-test: 21/21 seen, median 7.1 ms, range 5.3-8.9 ms
+2026-11-30 14:42:23 floor: 20/20 frozen (runs 2-21), median 12 ms, range 10-14.9 ms
+2026-11-30 14:42:23 calibrations and probe passed; full run
+2026-11-30 14:48:33 ShareX 21 21.0.0: frozen median 412.9 ms (402.7-476.1), first 608.9, misses 0, idle 11.3 MB
+2026-11-30 14:48:33 bench processes stopped
+2026-11-30 14:48:35 snagit: robocopy C:\Users\Microck\AppData\Local\TechSmith exit 0; robocopy C:\Users\Microck\AppData\Roaming\TechSmith exit 0; snagit data restored
+2026-11-30 14:48:55 owner apps after restore: Enquadre
+2026-11-30 14:48:55 DONE

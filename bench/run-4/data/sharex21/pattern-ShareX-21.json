@@ -1,0 +1,230 @@
+{
+    "machine":  {
+                    "os":  "Microsoft Windows 10 Pro 10.0.19045.0",
+                    "cpu":  "AMD Ryzen 5 5600X 6-Core Processor",
+                    "gpu":  "NVIDIA GeForce GTX 1660 SUPER",
+                    "date":  "2026-11-30"
+                },
+    "results":  [
+                    {
+                        "tool":  "ShareX 21",
+                        "version":  "21.0.0",
+                        "keys":  "ctrl+snapshot",
+                        "disk_mb":  516.5,
+                        "idle_private_mb":  11.3,
+                        "memory_samples":  [
+                                               22.1,
+                                               21,
+                                               18.3,
+                                               15,
+                                               11.5,
+                                               11.2,
+                                               11.2,
+                                               11.3,
+                                               11.3,
+                                               11.3,
+                                               11.3,
+                                               11.3
+                                           ],
+                        "first_frozen_ms":  608.9,
+                        "frozen_median_ms":  412.9,
+                        "frozen_min_ms":  402.7,
+                        "frozen_max_ms":  476.1,
+                        "appear_median_ms":  412.9,
+                        "misses":  0,
+                        "runs_frozen_ms":  [
+                                               608.9,
+                                               460.2,
+                                               423.6,
+                                               408.3,
+                                               408.7,
+                                               409.5,
+                                               476.1,
+                                               417.9,
+                                               472.5,
+                                               414.3,
+                                               412.9,
+                                               405.3,
+                                               407.9,
+                                               412.8,
+                                               418.8,
+                                               402.7,
+                                               414.2,
+                                               405.4,
+                                               402.9,
+                                               422.4,
+                                               418.1
+                                           ],
+                        "runs":  [
+                                     {
+                                         "run":  0,
+                                         "appear":  608.9,
+                                         "frozen":  608.9,
+                                         "frames":  239,
+                                         "top":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  1,
+                                         "appear":  460.2,
+                                         "frozen":  460.2,
+                                         "frames":  215,
+                                         "top":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  2,
+                                         "appear":  423.6,
+                                         "frozen":  423.6,
+                                         "frames":  226,
+                                         "top":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  3,
+                                         "appear":  408.3,
+                                         "frozen":  408.3,
+                                         "frames":  195,
+                                         "top":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  4,
+                                         "appear":  408.7,
+                                         "frozen":  408.7,
+                                         "frames":  200,
+                                         "top":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  5,
+                                         "appear":  409.5,
+                                         "frozen":  409.5,
+                                         "frames":  197,
+                                         "top":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  6,
+                                         "appear":  476.1,
+                                         "frozen":  476.1,
+                                         "frames":  200,
+                                         "top":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  7,
+                                         "appear":  417.9,
+                                         "frozen":  417.9,
+                                         "frames":  195,
+                                         "top":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  8,
+                                         "appear":  472.5,
+                                         "frozen":  472.5,
+                                         "frames":  199,
+                                         "top":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  9,
+                                         "appear":  414.3,
+                                         "frozen":  414.3,
+                                         "frames":  195,
+                                         "top":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  10,
+                                         "appear":  412.9,
+                                         "frozen":  412.9,
+                                         "frames":  198,
+                                         "top":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  11,
+                                         "appear":  405.3,
+                                         "frozen":  405.3,
+                                         "frames":  196,
+                                         "top":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  12,
+                                         "appear":  407.9,
+                                         "frozen":  407.9,
+                                         "frames":  195,
+                                         "top":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  13,
+                                         "appear":  412.8,
+                                         "frozen":  412.8,
+                                         "frames":  197,
+                                         "top":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  14,
+                                         "appear":  418.8,
+                                         "frozen":  418.8,
+                                         "frames":  215,
+                                         "top":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  15,
+                                         "appear":  402.7,
+                                         "frozen":  402.7,
+                                         "frames":  197,
+                                         "top":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  16,
+                                         "appear":  414.2,
+                                         "frozen":  414.2,
+                                         "frames":  195,
+                                         "top":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  17,
+                                         "appear":  405.4,
+                                         "frozen":  405.4,
+                                         "frames":  219,
+                                         "top":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  18,
+                                         "appear":  402.9,
+                                         "frozen":  402.9,
+                                         "frames":  196,
+                                         "top":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  19,
+                                         "appear":  422.4,
+                                         "frozen":  422.4,
+                                         "frames":  198,
+                                         "top":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  20,
+                                         "appear":  418.1,
+                                         "frozen":  418.1,
+                                         "frames":  190,
+                                         "top":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "closed":  "escape"
+                                     }
+                                 ]
+                    }
+                ]
+}

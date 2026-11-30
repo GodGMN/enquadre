@@ -1,0 +1,31 @@
+enquadre 1795993459772920 52429 panel-prepared
+hotkey-ticks 9419252470479
+enquadre 1795993466940858 52429 hotkey-received
+enquadre 1795993466941820 52429 panel-prepared
+enquadre 1795993466970472 52429 capture-done
+enquadre 1795993466979679 52429 snap-targets-done
+enquadre 1795993466979983 52429 main-thread-entry
+enquadre 1795993466980037 52429 contents-set
+enquadre 1795993466983311 52429 scene-committed
+enquadre 1795993466983996 52429 panel-revealed
+enquadre 1795993466991949 52429 window-shown
+hotkey-ticks 9419313055649
+enquadre 1795993469465036 52429 hotkey-received
+enquadre 1795993469465898 52429 panel-prepared
+enquadre 1795993469489502 52429 capture-done
+enquadre 1795993469490753 52429 snap-targets-done
+enquadre 1795993469490969 52429 main-thread-entry
+enquadre 1795993469491042 52429 contents-set
+enquadre 1795993469500659 52429 scene-committed
+enquadre 1795993469502425 52429 panel-revealed
+enquadre 1795993469502500 52429 window-shown
+hotkey-ticks 9419374081184
+enquadre 1795993472007768 52429 hotkey-received
+enquadre 1795993472008701 52429 panel-prepared
+enquadre 1795993472025573 52429 capture-done
+enquadre 1795993472026338 52429 snap-targets-done
+enquadre 1795993472026503 52429 main-thread-entry
+enquadre 1795993472026551 52429 contents-set
+enquadre 1795993472038852 52429 scene-committed
+enquadre 1795993472040546 52429 panel-revealed
+enquadre 1795993472040612 52429 window-shown

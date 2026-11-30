@@ -1,0 +1,38 @@
+﻿**********************
+Inicio de la transcripción de Windows PowerShell
+Hora de inicio: 20261130135931
+Nombre de usuario: WIN-7R225JAK3UT\Microck
+Usuario RunAs: WIN-7R225JAK3UT\Microck
+Nombre de la configuración: 
+Máquina: WIN-7R225JAK3UT (Microsoft Windows NT 10.0.19045.0)
+Aplicación host: powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File D:\enquadre-bench\run.ps1
+Id. de proceso: 40432
+PSVersion: 5.1.19041.6328
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.19041.6328
+BuildVersion: 10.0.19041.6328
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+2026-11-30 13:59:31 start; job on WIN-7R225JAK3UT as Microck
+2026-11-30 13:59:31 idle for 269 s
+2026-11-30 13:59:31 profile entries matching the tools before the run: C:\Users\Microck\AppData\Local\Greenshot; C:\Users\Microck\Documents\ShareX
+2026-11-30 13:59:34 owner apps found running: enquadre=True Lightshot=False Snagit=False; paused
+2026-11-30 13:59:35 snagit data backed up
+2026-11-30 14:00:39 self-test: 21/21 seen, median 7.5 ms, range 5.2-9.4 ms
+2026-11-30 14:02:14 floor: 20/20 frozen (runs 2-21), median 11.3 ms, range 9.6-14 ms
+2026-11-30 14:02:14 calibrations and probe passed; full run
+== Flameshot
+{"tool":"Flameshot","version":"15.0.0","keys":"snapshot","disk_mb":95,"idle_private_mb":6,"memory_samples":[6,6,6,6,6,6,6,6,6,6,6,6],"first_frozen_ms":162.8,"frozen_median_ms":136.1,"frozen_min_ms":129.4,"frozen_max_ms":172.5,"appear_median_ms":136.1,"misses":0,"runs_frozen_ms":[162.8,139.8,136.1,143.0,132.2,131.3,136.7,172.5,130.9,145.5,132.1,132.0,129.4,136.6,145.6,136.8,135.3,130.7,140.5,149.3,134.6],"runs":[{"run":0,"appear":162.8,"frozen":162.8,"frames":34,"top":"flameshot.exe/Qt693QWindowIcon","closed":"posted-escape"},{"run":1,"appear":139.8,"frozen":139.8,"frames":29,"top":"flameshot.exe/Qt693QWindowIcon","closed":"escape"},{"run":2,"appear":136.1,"frozen":136.1,"frames":28,"top":"flameshot.exe/Qt693QWindowIcon","closed":"escape"},{"run":3,"appear":143.0,"frozen":143.0,"frames":28,"top":"flameshot.exe/Qt693QWindowIcon","closed":"escape"},{"run":4,"appear":132.2,"frozen":132.2,"frames":28,"top":"flameshot.exe/Qt693QWindowIcon","closed":"escape"},{"run":5,"appear":131.3,"frozen":131.3,"frames":28,"top":"flameshot.exe/Qt693QWindowIcon","closed":"escape"},{"run":6,"appear":136.7,"frozen":136.7,"frames":27,"top":"flameshot.exe/Qt693QWindowIcon","closed":"escape"},{"run":7,"appear":172.5,"frozen":172.5,"frames":34,"top":"flameshot.exe/Qt693QWindowIcon","closed":"escape"},{"run":8,"appear":130.9,"frozen":130.9,"frames":28,"top":"flameshot.exe/Qt693QWindowIcon","closed":"escape"},{"run":9,"appear":145.5,"frozen":145.5,"frames":30,"top":"flameshot.exe/Qt693QWindowIcon","closed":"escape"},{"run":10,"appear":132.1,"frozen":132.1,"frames":25,"top":"flameshot.exe/Qt693QWindowIcon","closed":"escape"},{"run":11,"appear":132.0,"frozen":132.0,"frames":28,"top":"flameshot.exe/Qt693QWindowIcon","closed":"escape"},{"run":12,"appear":129.4,"frozen":129.4,"frames":27,"top":"flameshot.exe/Qt693QWindowIcon","closed":"escape"},{"run":13,"appear":136.6,"frozen":136.6,"frames":28,"top":"flameshot.exe/Qt693QWindowIcon","closed":"escape"},{"run":14,"appear":145.6,"frozen":145.6,"frames":30,"top":"flameshot.exe/Qt693QWindowIcon","closed":"escape"},{"run":15,"appear":136.8,"frozen":136.8,"frames":26,"top":"flameshot.exe/Qt693QWindowIcon","closed":"escape"},{"run":16,"appear":135.3,"frozen":135.3,"frames":27,"top":"flameshot.exe/Qt693QWindowIcon","closed":"escape"},{"run":17,"appear":130.7,"frozen":130.7,"frames":28,"top":"flameshot.exe/Qt693QWindowIcon","closed":"escape"},{"run":18,"appear":140.5,"frozen":140.5,"frames":29,"top":"flameshot.exe/Qt693QWindowIcon","closed":"escape"},{"run":19,"appear":149.3,"frozen":149.3,"frames":30,"top":"flameshot.exe/Qt693QWindowIcon","closed":"escape"},{"run":20,"appear":134.6,"frozen":134.6,"frames":28,"top":"flameshot.exe/Qt693QWindowIcon","closed":"escape"}]}
+done: D:\enquadre-bench\results\flameshot-2\pattern-Flameshot.json
+2026-11-30 14:08:20 Flameshot 15.0.0: frozen median 136.1 ms (129.4-172.5), first 162.8, misses 0, idle 6 MB
+2026-11-30 14:08:20 bench processes stopped
+2026-11-30 14:08:22 snagit: robocopy C:\Users\Microck\AppData\Local\TechSmith exit 0; robocopy C:\Users\Microck\AppData\Roaming\TechSmith exit 0; snagit data restored
+2026-11-30 14:08:42 owner apps after restore: Enquadre
+2026-11-30 14:08:42 DONE
+**********************
+Fin de la transcripción de Windows PowerShell
+Hora de finalización: 20261130140842
+**********************

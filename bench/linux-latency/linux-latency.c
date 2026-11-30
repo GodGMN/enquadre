@@ -7,8 +7,11 @@
 // - It presses the tool's shortcut with XTest and reads two small probe areas of the screen about
 //   every millisecond (MIT-SHM).
 // - `appear` is the first read where the still area changed (a capture screen drew over it).
-// - `frozen` is the first read from which the square stopped changing for good: a frozen copy of
-//   the screen covers it. A capture screen drawn over the live screen never freezes it.
+// - `source_frame_ms` dates the drawing of the final visible frame relative to the trigger.
+//   `frame_visible_ms` dates the start of its final uninterrupted sequence of reads.
+// - `frozen` is the last observed change at either probe followed by 300 ms of steady
+//   pixels. The pointer rests on a separate fixture window so a snapped, frozen copy of
+//   that window keeps both probes outside the highlight.
 // It also reads a tool's memory as the private memory of its processes (Private_Clean +
 // Private_Dirty in /proc/PID/smaps_rollup), the counterpart of Task Manager's private working
 // set and Activity Monitor's footprint.
@@ -19,7 +22,7 @@
 // time, without the desktop's shortcut launcher (Cinnamon's takes ~160 ms on its own).
 //   linux-latency mem --procs flameshot[,more] [--samples 12] [--interval 5] --out f
 //
-// Build: cc -O2 -o linux-latency linux-latency.c -lX11 -lXext -lXtst -lpthread
+// Build: cc -O2 -o linux-latency linux-latency.c -lX11 -lXext -lXtst -lXRes -lXpresent -lpthread
 // (needs a 24/32-bit TrueColor display, the usual case.)
 
 #include <X11/Xatom.h>
@@ -40,6 +43,8 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <signal.h>
+#include <stdatomic.h>
+#include <stdint.h>
 #include <unistd.h>
 
 static FILE *out;
@@ -51,7 +56,7 @@ static void emit(const char *fmt, ...) {
     fputc('\n', out);
     fflush(out);
 }
-static void fail(const char *m) {
+static _Noreturn void fail(const char *m) {
     fprintf(stderr, "linux-latency: %s\n", m);
     exit(1);
 }
@@ -169,24 +174,38 @@ static double press(Display *d, const char *chord) {
 
 static int W, H;
 static XRectangle moving_r, still_r;
-static volatile int drawing = 1;
+static atomic_int drawing = 1;
 /// While set, the animation thread pauses (the self-test freezes the square itself).
-static volatile int paused = 0;
+static atomic_int paused = 0;
 
 /// Draws the moving square every 8 ms on its own connection, so it keeps changing while the
 /// main thread polls.
+static double pattern_epoch;
 static void *animate(void *win_ptr) {
     Window win = *(Window *)win_ptr;
     Display *d = XOpenDisplay(NULL);
     GC gc = XCreateGC(d, win, 0, NULL);
-    for (int step = 0; drawing; step++) {
+    Pixmap frame = XCreatePixmap(d, win, moving_r.width, moving_r.height, DefaultDepth(d, DefaultScreen(d)));
+    for (unsigned step = 0; drawing; step++) {
         if (paused) {
             sleep_ms(1);
             continue;
         }
         unsigned v = 0x30 + (step * 23) % 0xA0;
         XSetForeground(d, gc, (v << 16) | (v << 8) | v);
-        XFillRectangle(d, win, gc, moving_r.x, moving_r.y, moving_r.width, moving_r.height);
+        XFillRectangle(d, frame, gc, 0, 0, moving_r.width, moving_r.height);
+        // Pixel 0 carries the animation. Pixels 1 and 2 give black/white
+        // references, so the timestamp in pixels 3..34 survives overlay dimming.
+        uint32_t stamp = (uint32_t)(now_ms() - pattern_epoch);
+        XSetForeground(d, gc, 0x202020);
+        XFillRectangle(d, frame, gc, 1, 0, 34, 8);
+        XRectangle bright[33] = {{2, 0, 1, 8}};
+        int count = 1;
+        for (int bit = 0; bit < 32; bit++)
+            if ((stamp >> bit) & 1) bright[count++] = (XRectangle){3 + bit, 0, 1, 8};
+        XSetForeground(d, gc, 0xf0f0f0);
+        XFillRectangles(d, frame, gc, bright, count);
+        XCopyArea(d, frame, win, gc, 0, 0, moving_r.width, moving_r.height, moving_r.x, moving_r.y);
         XFlush(d);
         sleep_ms(8);
     }
@@ -197,6 +216,7 @@ static void *animate(void *win_ptr) {
 typedef struct {
     double t;
     double still, moving;
+    long long frame;
 } Read;
 
 /// Mean of the green channel over a probe image (32-bit pixels), every 4th pixel each way.
@@ -210,6 +230,78 @@ static double mean(XImage *img) {
         }
     }
     return n ? (double)sum / n : 0;
+}
+
+// A solid cover (including the floor calibration) has no decodable source frame.
+static long long source_frame(XImage *img) {
+    unsigned int *pixels = (unsigned int *)img->data;
+    int low = (pixels[1] >> 8) & 255, high = (pixels[2] >> 8) & 255;
+    if (high - low < 12) return -1;
+    uint32_t stamp = 0;
+    for (int bit = 0; bit < 32; bit++) {
+        int value = (pixels[bit + 3] >> 8) & 255;
+        if (abs(value - high) <= 2) stamp |= UINT32_C(1) << bit;
+        else if (abs(value - low) > 2) return -1;
+    }
+    return stamp;
+}
+
+// A frozen or covered pattern cannot distinguish a missed shortcut from a stuck capture.
+static double live_pattern_value(Display *d, Window root, XImage *img) {
+    XShmGetImage(d, root, img, moving_r.x, moving_r.y, AllPlanes);
+    double first = (XGetPixel(img, 0, 0) >> 8) & 255;
+    double deadline = now_ms() + 500;
+    do {
+        sleep_ms(8);
+        XShmGetImage(d, root, img, moving_r.x, moving_r.y, AllPlanes);
+        double value = (XGetPixel(img, 0, 0) >> 8) & 255;
+        if (value != first) return value;
+    } while (now_ms() < deadline);
+    fail("moving probe is stationary before the shortcut; check the pattern and screensaver");
+}
+
+// A window manager may put the test window inside a frame. Hit-testing from the root
+// returns that frame even when the compositor keeps redirected windows marked unobscured.
+static Window root_child(Display *d, Window root, Window win) {
+    for (;;) {
+        Window tree_root, parent, *children;
+        unsigned count;
+        if (!XQueryTree(d, win, &tree_root, &parent, &children, &count)) fail("test window is missing");
+        XFree(children);
+        if (parent == root) return win;
+        win = parent;
+    }
+}
+
+static Window window_over(Display *d, Window root, XRectangle probe) {
+    Window child;
+    int x, y;
+    XTranslateCoordinates(d, root, root, probe.x + probe.width / 2, probe.y + probe.height / 2, &x, &y, &child);
+    return child;
+}
+
+// A tray icon outside the sampled area does not cover a probe. Check every
+// visible window above the fixture so a partial overlap also invalidates a run.
+static int intersects(XWindowAttributes a, XRectangle r) {
+    return a.x < r.x + r.width && a.y < r.y + r.height &&
+           a.x + a.width + 2 * a.border_width > r.x && a.y + a.height + 2 * a.border_width > r.y;
+}
+
+static void require_fixture(Display *d, Window root, Window pattern, Window target, int whole_screen) {
+    Window tree_root, parent, *children;
+    unsigned count;
+    if (!XQueryTree(d, root, &tree_root, &parent, &children, &count)) fail("no window stack");
+    int saw_target = 0;
+    while (count && children[count - 1] != pattern) {
+        Window child = children[--count];
+        XWindowAttributes a;
+        if (!XGetWindowAttributes(d, child, &a) || a.map_state != IsViewable || a.class == InputOnly) continue;
+        if (child != target && whole_screen && intersects(a, (XRectangle){0, 0, W, H})) fail("debug snapshot would include another window");
+        if (intersects(a, moving_r) || intersects(a, still_r)) fail("test probe is covered before the shortcut");
+        if (child == target) saw_target = 1;
+    }
+    XFree(children);
+    if (!count || !saw_target) fail("test pattern or snap target is missing");
 }
 
 static XImage *shm_image(Display *d, XShmSegmentInfo *info, int w, int h) {
@@ -249,19 +341,44 @@ static int pattern_cmd(int argc, char **argv) {
     XMapRaised(d, win);
     XSync(d, False);
     sleep_ms(800);
-    // The pointer rests low on the screen, away from the probes and any magnifier near them.
-    XWarpPointer(d, None, root, 0, 0, 0, 0, W / 2, (int)(H * 0.85));
+    // Tools can snap to the window under the pointer. Give them a real, small window
+    // there so the pattern's probes stay outside the highlighted capture target.
+    int tx = W / 2 - 48, ty = H * .85 - 32;
+    Window target = XCreateSimpleWindow(d, root, tx, ty, 96, 64, 0, 0, 0x808080);
+    XStoreName(d, target, "linux-latency snap target");
+    XSetTransientForHint(d, target, win);
+    XSizeHints hints = {.flags = USPosition, .x = tx, .y = ty};
+    XSetWMNormalHints(d, target, &hints);
+    XMapRaised(d, target);
     XSync(d, False);
+    sleep_ms(200);
+    XWarpPointer(d, None, target, 0, 0, 0, 0, 48, 32);
+    XSync(d, False);
+    if (moving_r.width < 35 || moving_r.height < 8) fail("test pattern is too small");
+    pattern_epoch = now_ms();
     pthread_t anim;
     pthread_create(&anim, NULL, animate, &win);
 
     XShmSegmentInfo si, mi;
-    XImage *still_img = shm_image(d, &si, still_r.width, still_r.height);
-    XImage *moving_img = shm_image(d, &mi, moving_r.width, moving_r.height);
+    XImage *still_img = shm_image(d, &si, 4, 4);
+    XImage *moving_img = shm_image(d, &mi, 35, 1);
     Read *reads = malloc(sizeof(Read) * 20000);
     sleep_ms(1000);
 
+    Window pattern_frame = root_child(d, root, win);
+    Window target_frame = root_child(d, root, target);
+    int left, top;
+    Window child;
+    XWindowAttributes geometry;
+    if (!XGetWindowAttributes(d, win, &geometry) ||
+        !XTranslateCoordinates(d, win, root, 0, 0, &left, &top, &child) ||
+        left != 0 || top != 0 || geometry.width != W || geometry.height != H) fail("test pattern does not fill the display");
     for (int run = 0; run < runs; run++) {
+        require_fixture(d, root, pattern_frame, target_frame, opt(argc, argv, "snap", NULL) != NULL);
+        if (window_over(d, root, moving_r) != pattern_frame || window_over(d, root, still_r) != pattern_frame)
+            fail("snap target covers a test probe");
+        double moving0 = live_pattern_value(d, root, moving_img);
+        long long baseline_frame = source_frame(moving_img);
         // The still area's value before the press.
         XShmGetImage(d, root, still_img, still_r.x, still_r.y, AllPlanes);
         double still0 = mean(still_img);
@@ -301,7 +418,7 @@ static int pattern_cmd(int argc, char **argv) {
         while (now_ms() - pressed < window && n < 20000) {
             XShmGetImage(d, root, still_img, still_r.x, still_r.y, AllPlanes);
             XShmGetImage(d, root, moving_img, moving_r.x, moving_r.y, AllPlanes);
-            reads[n++] = (Read){now_ms() - pressed, mean(still_img), mean(moving_img)};
+            reads[n++] = (Read){now_ms() - pressed, mean(still_img), (XGetPixel(moving_img, 0, 0) >> 8) & 255, source_frame(moving_img)};
             if (run == 0 && snap_at >= 0 && !snapped && now_ms() - pressed >= snap_at) {
                 snapped = 1;
                 XImage *full = XGetImage(d, root, 0, 0, W, H, AllPlanes, ZPixmap);
@@ -322,34 +439,51 @@ static int pattern_cmd(int argc, char **argv) {
             for (int i = 0; i < n; i += 4) fprintf(stderr, "  run %d  %.1f ms  still %.1f  moving %.1f\n", run, reads[i].t, reads[i].still, reads[i].moving);
         double appear = -1, frozen = -1;
         for (int i = 0; i < n; i++)
-            if (reads[i].t > 15 && (reads[i].still - still0 > 3 || still0 - reads[i].still > 3)) {
+            if ((reads[i].still - still0 > 3 || still0 - reads[i].still > 3)) {
                 appear = reads[i].t;
                 break;
             }
         // The last read whose square differs from the one before: from there on it no longer
         // changes. A live square changes every 8 ms, so a final value reached well before the
         // end means a frozen copy covers it.
-        for (int i = n - 1; i > 0; i--)
-            if (reads[i].t > 15 && (reads[i].moving - reads[i - 1].moving > 1 || reads[i - 1].moving - reads[i].moving > 1)) {
-                if (reads[i].t < window - 300) frozen = reads[i].t;
+        double last_change = -1;
+        for (int i = n - 1; i >= 0; i--) {
+            double previous = i ? reads[i - 1].moving : moving0;
+            double prev_still = i ? reads[i - 1].still : still0;
+            long long prev_frame = i ? reads[i - 1].frame : baseline_frame;
+            if (reads[i].moving - previous > 1 || previous - reads[i].moving > 1 ||
+                reads[i].still != prev_still || reads[i].frame != prev_frame) {
+                last_change = reads[i].t;
                 break;
             }
+        }
+        if (n && last_change >= 0 && reads[n - 1].t - last_change >= 300) frozen = last_change;
+        char source[32] = "null", visible[32] = "null";
+        if (frozen >= 0 && reads[n - 1].frame >= 0) {
+            long long frame = reads[n - 1].frame;
+            snprintf(source, sizeof source, "%.1f", pattern_epoch + frame - pressed);
+            int i = n - 1;
+            while (i > 0 && reads[i - 1].frame == frame) i--;
+            if (i || baseline_frame != frame) snprintf(visible, sizeof visible, "%.1f", reads[i].t);
+        }
         // Close the capture screen; press Escape again until the square moves once more.
-        const char *closed = "escape";
         if (selftest) {
             paused = 0;
             emit("{\"run\":%d,\"selftest_frozen\":%.1f,\"reads\":%d}", run, frozen, n);
             sleep_ms(gap);
             continue;
         }
+        Window cover = window_over(d, root, moving_r);
+        int covered = cover != None && cover != pattern_frame && window_over(d, root, still_r) == cover;
+        const char *closed = (frozen >= 0 || appear >= 0 || covered) ? "escape" : "not-observed";
         press(d, "esc");
         for (int attempt = 0; attempt < 30; attempt++) {
             sleep_ms(100);
             XShmGetImage(d, root, moving_img, moving_r.x, moving_r.y, AllPlanes);
-            double m1 = mean(moving_img);
+            long long m1 = source_frame(moving_img);
             sleep_ms(20);
             XShmGetImage(d, root, moving_img, moving_r.x, moving_r.y, AllPlanes);
-            if (mean(moving_img) != m1) break;
+            if (source_frame(moving_img) >= 0 && source_frame(moving_img) != m1) break;
             if (attempt == 5 || attempt == 15) {
                 press(d, "esc");
                 closed = "escape-again";
@@ -359,26 +493,31 @@ static int pattern_cmd(int argc, char **argv) {
         char a_s[32] = "null", f_s[32] = "null";
         if (appear >= 0) snprintf(a_s, sizeof a_s, "%.1f", appear);
         if (frozen >= 0) snprintf(f_s, sizeof f_s, "%.1f", frozen);
-        emit("{\"run\":%d,\"appear\":%s,\"frozen\":%s,\"reads\":%d,\"closed\":\"%s\"}", run, a_s, f_s, n, closed);
+        emit("{\"run\":%d,\"appear\":%s,\"frozen\":%s,\"source_frame_ms\":%s,\"frame_visible_ms\":%s,\"reads\":%d,\"closed\":\"%s\"}", run, a_s, f_s, source, visible, n, closed);
         // The pattern window goes back on top in case a tool left another window over it.
         XRaiseWindow(d, win);
+        XRaiseWindow(d, target);
         XSync(d, False);
         sleep_ms(gap);
     }
     drawing = 0;
     pthread_join(anim, NULL);
+    XDestroyWindow(d, target);
     XDestroyWindow(d, win);
     XCloseDisplay(d);
     (void)procs;
     return 0;
 }
 
+#include "editor.h"
+
 int main(int argc, char **argv) {
-    if (argc < 2) fail("usage: pattern ... | mem ...");
+    if (argc < 2) fail("usage: pattern ... | editor ... | mem ...");
     const char *path = opt(argc, argv, "out", NULL);
     out = path ? fopen(path, "w") : stdout;
     if (!out) fail("cannot open --out");
     if (!strcmp(argv[1], "pattern")) return pattern_cmd(argc, argv);
+    if (!strcmp(argv[1], "editor")) return editor_cmd(argc, argv);
     if (!strcmp(argv[1], "mem")) return mem_cmd(argc, argv);
-    fail("usage: pattern ... | mem ...");
+    fail("usage: pattern ... | editor ... | mem ...");
 }

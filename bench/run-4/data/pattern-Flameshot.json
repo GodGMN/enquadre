@@ -1,0 +1,232 @@
+{
+    "machine":  {
+                    "os":  "Microsoft Windows 10 Pro 10.0.19045.0",
+                    "cpu":  "AMD Ryzen 5 5600X 6-Core Processor",
+                    "gpu":  "NVIDIA GeForce GTX 1660 SUPER",
+                    "date":  "2026-11-30"
+                },
+    "results":  [
+                    {
+                        "tool":  "Flameshot",
+                        "version":  "15.0.0",
+                        "keys":  "snapshot",
+                        "disk_mb":  95,
+                        "idle_private_mb":  6,
+                        "memory_samples":  [
+                                               6,
+                                               6,
+                                               6,
+                                               6,
+                                               6,
+                                               6,
+                                               6,
+                                               6,
+                                               6,
+                                               6,
+                                               6,
+                                               6
+                                           ],
+                        "first_frozen_ms":  null,
+                        "frozen_median_ms":  {
+
+                                             },
+                        "frozen_min_ms":  null,
+                        "frozen_max_ms":  null,
+                        "appear_median_ms":  121.2,
+                        "misses":  21,
+                        "runs_frozen_ms":  [
+                                               null,
+                                               null,
+                                               null,
+                                               null,
+                                               null,
+                                               null,
+                                               null,
+                                               null,
+                                               null,
+                                               null,
+                                               null,
+                                               null,
+                                               null,
+                                               null,
+                                               null,
+                                               null,
+                                               null,
+                                               null,
+                                               null,
+                                               null,
+                                               null
+                                           ],
+                        "runs":  [
+                                     {
+                                         "run":  0,
+                                         "appear":  241.5,
+                                         "frozen":  null,
+                                         "frames":  589,
+                                         "top":  "flameshot.exe/Qt693QWindowIcon",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  1,
+                                         "appear":  131.0,
+                                         "frozen":  null,
+                                         "frames":  592,
+                                         "top":  "flameshot.exe/Qt693QWindowIcon",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  2,
+                                         "appear":  119.6,
+                                         "frozen":  null,
+                                         "frames":  593,
+                                         "top":  "flameshot.exe/Qt693QWindowIcon",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  3,
+                                         "appear":  112.6,
+                                         "frozen":  null,
+                                         "frames":  592,
+                                         "top":  "flameshot.exe/Qt693QWindowIcon",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  4,
+                                         "appear":  118.5,
+                                         "frozen":  null,
+                                         "frames":  592,
+                                         "top":  "flameshot.exe/Qt693QWindowIcon",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  5,
+                                         "appear":  127.9,
+                                         "frozen":  null,
+                                         "frames":  593,
+                                         "top":  "flameshot.exe/Qt693QWindowIcon",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  6,
+                                         "appear":  122.1,
+                                         "frozen":  null,
+                                         "frames":  594,
+                                         "top":  "flameshot.exe/Qt693QWindowIcon",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  7,
+                                         "appear":  112.9,
+                                         "frozen":  null,
+                                         "frames":  592,
+                                         "top":  "flameshot.exe/Qt693QWindowIcon",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  8,
+                                         "appear":  117.2,
+                                         "frozen":  null,
+                                         "frames":  592,
+                                         "top":  "flameshot.exe/Qt693QWindowIcon",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  9,
+                                         "appear":  116.3,
+                                         "frozen":  null,
+                                         "frames":  584,
+                                         "top":  "flameshot.exe/Qt693QWindowIcon",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  10,
+                                         "appear":  127.8,
+                                         "frozen":  null,
+                                         "frames":  590,
+                                         "top":  "flameshot.exe/Qt693QWindowIcon",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  11,
+                                         "appear":  127.6,
+                                         "frozen":  null,
+                                         "frames":  590,
+                                         "top":  "flameshot.exe/Qt693QWindowIcon",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  12,
+                                         "appear":  119.7,
+                                         "frozen":  null,
+                                         "frames":  591,
+                                         "top":  "flameshot.exe/Qt693QWindowIcon",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  13,
+                                         "appear":  123.6,
+                                         "frozen":  null,
+                                         "frames":  591,
+                                         "top":  "flameshot.exe/Qt693QWindowIcon",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  14,
+                                         "appear":  125.5,
+                                         "frozen":  null,
+                                         "frames":  592,
+                                         "top":  "flameshot.exe/Qt693QWindowIcon",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  15,
+                                         "appear":  118.5,
+                                         "frozen":  null,
+                                         "frames":  593,
+                                         "top":  "flameshot.exe/Qt693QWindowIcon",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  16,
+                                         "appear":  121.2,
+                                         "frozen":  null,
+                                         "frames":  591,
+                                         "top":  "flameshot.exe/Qt693QWindowIcon",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  17,
+                                         "appear":  122.4,
+                                         "frozen":  null,
+                                         "frames":  593,
+                                         "top":  "flameshot.exe/Qt693QWindowIcon",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  18,
+                                         "appear":  118.2,
+                                         "frozen":  null,
+                                         "frames":  571,
+                                         "top":  "flameshot.exe/Qt693QWindowIcon",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  19,
+                                         "appear":  123.1,
+                                         "frozen":  null,
+                                         "frames":  592,
+                                         "top":  "flameshot.exe/Qt693QWindowIcon",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  20,
+                                         "appear":  124.7,
+                                         "frozen":  null,
+                                         "frames":  591,
+                                         "top":  "flameshot.exe/Qt693QWindowIcon",
+                                         "closed":  "escape"
+                                     }
+                                 ]
+                    }
+                ]
+}
