@@ -28,8 +28,7 @@ impl Render for Countdown {
 
 pub fn run_countdown(seconds: u8) {
     let (x, y) = crate::unix::cursor();
-    crate::editor_ui::application().run(move |cx| {
-        crate::editor_ui::init(cx);
+    crate::editor_ui::run(move |cx| {
         // Below-right of the pointer, like the Windows countdown.
         let bounds = Bounds::new(point(px(x as f32 + 20.), px(y as f32 + 20.)), size(px(48.), px(48.)));
         let options = gpui::WindowOptions {

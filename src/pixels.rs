@@ -24,8 +24,30 @@ fn info(width: u32, height: u32) -> BITMAPINFO {
     }
 }
 
+/// Owns the DIB section after capture. GDI has finished writing before the pixels are exposed.
+pub struct Screenshot {
+    bitmap: HBITMAP,
+    bytes: std::ptr::NonNull<u8>,
+    len: usize,
+}
+
+impl std::ops::Deref for Screenshot {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        // The bitmap owns this mapping and is never selected into another DC.
+        unsafe { std::slice::from_raw_parts(self.bytes.as_ptr(), self.len) }
+    }
+}
+
+impl Drop for Screenshot {
+    fn drop(&mut self) {
+        unsafe { DeleteObject(self.bitmap) };
+    }
+}
+
 /// Captures the whole virtual desktop as BGRA, with the mouse pointer drawn in when `cursor`.
-pub fn capture(cursor: bool) -> Option<(RECT, Vec<u8>)> {
+pub fn capture(cursor: bool) -> Option<(RECT, Screenshot)> {
     unsafe {
         let x = GetSystemMetrics(SM_XVIRTUALSCREEN);
         let y = GetSystemMetrics(SM_YVIRTUALSCREEN);
@@ -51,38 +73,40 @@ pub fn capture(cursor: bool) -> Option<(RECT, Vec<u8>)> {
         let mut captured = None;
         if !memory.is_null() && !bitmap.is_null() {
             let old = SelectObject(memory, bitmap);
-            if BitBlt(
-                memory,
-                0,
-                0,
-                width,
-                height,
-                desktop,
-                x,
-                y,
-                SRCCOPY | CAPTUREBLT,
-            ) != 0
-            {
-                if cursor {
-                    draw_cursor(memory, x, y);
+            if !old.is_null() {
+                if BitBlt(
+                    memory,
+                    0,
+                    0,
+                    width,
+                    height,
+                    desktop,
+                    x,
+                    y,
+                    SRCCOPY | CAPTUREBLT,
+                ) != 0
+                {
+                    if cursor {
+                        draw_cursor(memory, x, y);
+                    }
+                    GdiFlush();
+                    let pixels = Screenshot {
+                        bitmap,
+                        bytes: std::ptr::NonNull::new(bits.cast()).expect("a DIB section has pixels"),
+                        len: width as usize * height as usize * 4,
+                    };
+                    let bounds = RECT {
+                        left: x,
+                        top: y,
+                        right: x + width,
+                        bottom: y + height,
+                    };
+                    captured = Some((bounds, pixels));
                 }
-                GdiFlush();
-                let bgra = std::slice::from_raw_parts(
-                    bits.cast::<u8>(),
-                    width as usize * height as usize * 4,
-                )
-                .to_vec();
-                let bounds = RECT {
-                    left: x,
-                    top: y,
-                    right: x + width,
-                    bottom: y + height,
-                };
-                captured = Some((bounds, bgra));
+                SelectObject(memory, old);
             }
-            SelectObject(memory, old);
         }
-        if !bitmap.is_null() {
+        if captured.is_none() && !bitmap.is_null() {
             DeleteObject(bitmap);
         }
         if !memory.is_null() {
@@ -90,6 +114,30 @@ pub fn capture(cursor: bool) -> Option<(RECT, Vec<u8>)> {
         }
         ReleaseDC(null_mut(), desktop);
         captured
+    }
+}
+
+/// Draws an overlay-relative rectangle from the top-down screenshot, including across display devices.
+pub fn draw_region(dc: HDC, area: RECT, stride_pixels: u32, pixels: &Screenshot) {
+    let stride = stride_pixels as usize * 4;
+    let rows = &pixels[area.top as usize * stride..area.bottom as usize * stride];
+    let width = (area.right - area.left) as u32;
+    let height = (area.bottom - area.top) as u32;
+    unsafe {
+        SetDIBitsToDevice(
+            dc,
+            area.left,
+            area.top,
+            width,
+            height,
+            area.left,
+            0,
+            0,
+            height,
+            rows.as_ptr().cast(),
+            &info(stride_pixels, height),
+            DIB_RGB_COLORS,
+        );
     }
 }
 
@@ -181,36 +229,43 @@ pub fn paste(owner: HWND) -> Option<RgbaImage> {
             bytes
         };
         CloseClipboard();
-        let dib = bytes?;
-        // Prefix a BMP file header so the image crate can decode the DIB.
-        let field = |at: usize, len: usize| {
-            dib.get(at..at + len)
-                .map(|b| b.iter().rev().fold(0u32, |v, &x| v << 8 | u32::from(x)))
-        };
-        let header = field(0, 4)?;
-        let bits = field(14, 2)?;
-        let compression = field(16, 4)?;
-        let used = field(32, 4)?;
-        let masks = if header == 40 && compression == 3 { 12 } else { 0 };
-        let palette = match (used, bits) {
-            (0, 1..=8) => 4 << bits,
-            (n, _) => n * 4,
-        };
-        let offset = 14 + header + masks + palette;
-        let mut file = Vec::with_capacity(14 + dib.len());
-        file.extend_from_slice(b"BM");
-        file.extend_from_slice(&(14 + dib.len() as u32).to_le_bytes());
-        file.extend_from_slice(&[0; 4]);
-        file.extend_from_slice(&offset.to_le_bytes());
-        file.extend_from_slice(&dib);
-        let mut image = image::load_from_memory_with_format(&file, image::ImageFormat::Bmp)
-            .ok()?
-            .to_rgba8();
-        // 32-bit clipboard bitmaps usually leave alpha at zero; treat them as opaque.
-        if image.pixels().all(|p| p.0[3] == 0) {
-            image.pixels_mut().for_each(|p| p.0[3] = 255);
-        }
-        Some(image)
+        decode_dib(bytes.as_deref()?).ok()
+    }
+}
+
+fn decode_dib(bytes: &[u8]) -> image::ImageResult<RgbaImage> {
+    use image::ImageDecoder;
+    let mut decoder = image::codecs::bmp::BmpDecoder::new_without_file_header(std::io::Cursor::new(bytes))?;
+    // Apply the same allocation limit as ImageReader::decode before allocating the output.
+    let mut limits = image::Limits::default();
+    limits.reserve(decoder.total_bytes())?;
+    decoder.set_limits(limits)?;
+    let mut image = image::DynamicImage::from_decoder(decoder)?.into_rgba8();
+    // 32-bit clipboard bitmaps usually leave alpha at zero; treat them as opaque.
+    if image.pixels().all(|p| p.0[3] == 0) {
+        image.pixels_mut().for_each(|p| p.0[3] = 255);
+    }
+    Ok(image)
+}
+
+#[cfg(test)]
+#[test]
+fn clipboard_bitmaps_use_their_palette_or_channel_masks() {
+    for (bits, compression, palette, masks_or_colors, row) in [
+        (1u16, 0u32, 2u32, vec![0x00ff0000u32, 0x0000ff00], [0x40, 0, 0, 0]),
+        (16, 3, 0, vec![0xf800, 0x07e0, 0x001f], [0, 0xf8, 0xe0, 0x07]),
+    ] {
+        let mut dib = vec![0; 40];
+        dib[..4].copy_from_slice(&40u32.to_le_bytes());
+        dib[4..8].copy_from_slice(&2i32.to_le_bytes());
+        dib[8..12].copy_from_slice(&1i32.to_le_bytes());
+        dib[12..14].copy_from_slice(&1u16.to_le_bytes());
+        dib[14..16].copy_from_slice(&bits.to_le_bytes());
+        dib[16..20].copy_from_slice(&compression.to_le_bytes());
+        dib[32..36].copy_from_slice(&palette.to_le_bytes());
+        for entry in masks_or_colors { dib.extend_from_slice(&entry.to_le_bytes()); }
+        dib.extend_from_slice(&row);
+        assert_eq!(decode_dib(&dib).unwrap().as_raw(), &[255, 0, 0, 255, 0, 255, 0, 255]);
     }
 }
 
@@ -219,10 +274,7 @@ pub fn paste(owner: HWND) -> Option<RgbaImage> {
 /// bitmap. Must run while the clipboard is open.
 unsafe fn set_png(image: &RgbaImage) {
     let mut bytes = Vec::new();
-    if image::DynamicImage::ImageRgba8(image.clone())
-        .write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png)
-        .is_err()
-    {
+    if crate::render::write_png(image, &mut bytes).is_err() {
         return;
     }
     unsafe {

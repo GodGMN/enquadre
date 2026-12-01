@@ -21,7 +21,7 @@ use gpui::{
     WindowControlArea, WindowOptions, canvas, div, fill, linear_color_stop, linear_gradient,
     point, px, rgb, rgba, size, svg,
 };
-use image::{Frame, RgbaImage};
+use image::RgbaImage;
 use std::{
     borrow::Cow,
     cell::Cell,
@@ -200,9 +200,7 @@ const ICONS: &[(&str, &[u8])] = bundled!["icons":
     "tick.svg", "transparency.svg", "undo.svg",
 ];
 
-const FONTS: &[(&str, &[u8])] = bundled!["fonts":
-    "Inter-Regular.ttf", "Inter-Medium.ttf", "Inter-SemiBold.ttf", "JetBrainsMono-Medium.ttf",
-];
+
 
 /// Serves the bundled SVG icons to `svg().path(..)`.
 pub struct Assets;
@@ -220,23 +218,20 @@ impl AssetSource for Assets {
     }
 }
 
-/// The GPUI application with the editor's icons and fonts registered.
-pub fn application() -> gpui::Application {
-    gpui::Application::new().with_assets(Assets)
-}
-
-/// Registers the bundled fonts. Call once before opening an editor window.
-pub fn init(cx: &mut App) {
-    let fonts = FONTS.iter().map(|(_, bytes)| Cow::Borrowed(*bytes)).collect();
-    cx.text_system()
-        .add_fonts(fonts)
-        .expect("bundled fonts are valid");
+/// Register the bundled fonts before the first window. Inflate them while the UI platform starts.
+pub(crate) fn run(start: impl FnOnce(&mut App) + 'static) {
+    let fonts = std::thread::spawn(crate::fonts::editor_faces);
+    gpui::Application::new().with_assets(Assets).run(move |cx| {
+        cx.text_system()
+            .add_fonts(fonts.join().expect("bundled font loader panicked"))
+            .expect("bundled fonts are valid");
+        start(cx);
+    });
 }
 
 /// Runs a child app until its last window closes.
 pub(crate) fn run_windowed(start: impl FnOnce(&mut App) + 'static) {
-    application().run(move |cx| {
-        init(cx);
+    run(move |cx| {
         // Both Linux backends stop their event loop when the last window drops. Calling
         // quit here re-enters the X11 client during its WM_DELETE_WINDOW callback.
         #[cfg(not(target_os = "linux"))]
@@ -646,13 +641,10 @@ impl EditorView {
 
     fn image_frame(&mut self) -> Arc<RenderImage> {
         if self.frame.is_none() {
-            let mut image = self.model.render(self.tool == Tool::Crop);
-            self.frame_size = image.dimensions();
-            // GPUI's RenderImage expects BGRA frames.
-            for pixel in image.as_flat_samples_mut().samples.chunks_exact_mut(4) {
-                pixel.swap(0, 2);
-            }
-            self.frame = Some(Arc::new(RenderImage::new([Frame::new(image)])));
+            let frame = self.model.display(self.tool == Tool::Crop);
+            let size = frame.size(0);
+            self.frame_size = (size.width.0 as u32, size.height.0 as u32);
+            self.frame = Some(frame);
         }
         self.frame.clone().expect("frame was just rendered")
     }
@@ -2714,7 +2706,7 @@ impl Render for EditorView {
                 if let Some(image) = paths.paths().iter().find_map(|path| image::open(path).ok()) {
                     this.input();
                     let at = this.to_work(bounds, window.mouse_position());
-                    this.add_layer(image.to_rgba8(), at, window, cx);
+                    this.add_layer(image.into_rgba8(), at, window, cx);
                 }
             }))
             .on_mouse_down(

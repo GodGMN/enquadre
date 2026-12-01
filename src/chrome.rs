@@ -7,7 +7,7 @@
 //! the Linux preview build can render it to PNG for checking.
 
 use resvg::{tiny_skia, usvg};
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, Mutex};
 
 /// What the capture screen's buttons do. Every capture screen (Windows, X11/macOS, Wayland)
 /// shows these, in this order; the first is the default (Enter).
@@ -21,11 +21,12 @@ pub enum Action {
 impl Action {
     pub const ALL: [Action; 3] = [Action::Copy, Action::Save, Action::Edit];
 
-    pub fn label(self) -> &'static str {
+    /// The pre-shaped Inter label and its advance in logical pixels.
+    fn label_art(self) -> (&'static str, f32) {
         match self {
-            Action::Copy => "Copy",
-            Action::Save => "Save",
-            Action::Edit => "Edit",
+            Self::Copy => COPY,
+            Self::Save => SAVE,
+            Self::Edit => EDIT,
         }
     }
 
@@ -71,7 +72,6 @@ const ICONS: [(&str, &str); 3] = [
 // The editor's tokens (editor_ui.rs): text, secondary text and the accent.
 const TEXT: &str = "#fafafa";
 const SUBTLE: &str = "#ababb4";
-const ACCENT: &str = "#e07a95";
 /// Keyboard focus: a neutral ring that reads on the panel and on the burgundy primary button.
 const FOCUS_RING: &str = "#fafafa99";
 /// Button fills: hover and pressed, for the primary (burgundy) and ghost buttons.
@@ -86,18 +86,8 @@ const SHADOW: f32 = 12.;
 pub const BAR_PAD: f32 = 4.;
 pub const BUTTON_H: f32 = 32.;
 const GAP: f32 = 2.;
-const FONT: f32 = 14.;
-
-static FONTS: LazyLock<Arc<usvg::fontdb::Database>> = LazyLock::new(|| {
-    let mut db = usvg::fontdb::Database::new();
-    for font in [
-        include_bytes!("../assets/fonts/Inter-Medium.ttf").as_slice(),
-        include_bytes!("../assets/fonts/JetBrainsMono-Medium.ttf").as_slice(),
-    ] {
-        db.load_font_source(usvg::fontdb::Source::Binary(Arc::new(font)));
-    }
-    Arc::new(db)
-});
+// The same bundled fonts shape the fixed overlay labels at build time.
+include!(concat!(env!("OUT_DIR"), "/capture-type.rs"));
 
 /// A rasterized piece: premultiplied RGBA, `width` x `height` physical pixels. `inset` is the
 /// margin (physical pixels) around the content for its shadow: drawing the sprite at (x, y)
@@ -139,7 +129,7 @@ const ICON_ONLY_W: f32 = 36.;
 pub fn button_width(action: Action, buttons: Buttons) -> f32 {
     match buttons {
         Buttons::Labeled => {
-            BUTTON_PAD_ICON + BUTTON_ICON + BUTTON_GAP + label_width(action.label(), FONT).ceil() + BUTTON_PAD_LABEL
+            BUTTON_PAD_ICON + BUTTON_ICON + BUTTON_GAP + action.label_art().1.ceil() + BUTTON_PAD_LABEL
         }
         Buttons::IconOnly => ICON_ONLY_W,
     }
@@ -147,28 +137,6 @@ pub fn button_width(action: Action, buttons: Buttons) -> f32 {
 
 fn button_widths(buttons: Buttons) -> [f32; Action::ALL.len()] {
     Action::ALL.map(|action| button_width(action, buttons))
-}
-
-static LABEL_FONT: LazyLock<ab_glyph::FontRef<'static>> = LazyLock::new(|| {
-    ab_glyph::FontRef::try_from_slice(include_bytes!("../assets/fonts/Inter-Medium.ttf")).expect("bundled font")
-});
-
-/// The advance width of `text` set in Inter Medium at `size` px, as resvg and GPUI lay it out.
-/// `size` is the em (CSS font-size); ab_glyph's `PxScale` is the ascent-to-descent height
-/// instead, so it is converted here. (`render::text_size` measures the editor's text tool, whose
-/// sizes use ab_glyph's convention, and must not be used for UI labels.)
-pub fn label_width(text: &str, size: f32) -> f32 {
-    use ab_glyph::{Font, ScaleFont};
-    let font = &*LABEL_FONT;
-    let em = font.units_per_em().expect("scalable font");
-    let font = font.as_scaled(ab_glyph::PxScale::from(size * font.height_unscaled() / em));
-    let mut previous = None;
-    text.chars().fold(0., |width, ch| {
-        let id = font.glyph_id(ch);
-        let kern = previous.map_or(0., |p| font.kern(p, id));
-        previous = Some(id);
-        width + kern + font.h_advance(id)
-    })
 }
 
 /// Bar size in logical pixels.
@@ -211,7 +179,7 @@ pub fn bar(scale: f32, buttons: Buttons, hover: Option<usize>, focus: Option<usi
 fn bar_buttons(buttons: Buttons, hover: Option<usize>, focus: Option<usize>, pressed: Option<usize>) -> String {
     let mut body = String::new();
     for (i, (action, (x, bw))) in Action::ALL.into_iter().zip(button_spans(buttons)).enumerate() {
-        let (label, icon) = (action.label(), action.icon());
+        let (label, icon) = (action.label_art().0, action.icon());
         let primary = i == 0;
         let fill = match (primary, pressed == Some(i), hover == Some(i)) {
             (true, true, _) => PRIMARY_PRESSED,
@@ -243,7 +211,7 @@ fn bar_buttons(buttons: Buttons, hover: Option<usize>, focus: Option<usize>, pre
         }
         body += &icon_svg(icon, x + BUTTON_PAD_ICON, icon_y, BUTTON_ICON, TEXT);
         body += &format!(
-            r#"<text x="{}" y="{}" font-family="Inter" font-weight="500" font-size="{FONT}" fill="{TEXT}">{label}</text>"#,
+            r#"<path transform="translate({} {})" fill="{TEXT}" d="{label}"/>"#,
             x + BUTTON_PAD_ICON + BUTTON_ICON + BUTTON_GAP,
             BAR_PAD + BUTTON_H / 2. + 5.
         );
@@ -282,9 +250,7 @@ pub fn badge(scale: f32, text: &str) -> Sprite {
     let size = 12.;
     let w = mono_width(text, size) + 16.;
     let h = 24.;
-    let body = format!(
-        r#"<text x="8" y="16.5" font-family="JetBrains Mono" font-size="{size}" fill="{SUBTLE}">{text}</text>"#
-    );
+    let body = number_paths(text, 8., 16.5, size, SUBTLE, &BADGE_GLYPHS);
     // No shadow: the sprite has no margin for one, so it would be blurred and then clipped.
     sprite(&panel(w, h, 7., false, &body), w, h, scale, 0.)
 }
@@ -293,10 +259,29 @@ pub fn badge(scale: f32, text: &str) -> Sprite {
 /// margin for the panel's shadow since it floats over whatever is on screen.
 pub fn countdown(scale: f32, seconds: u8) -> Sprite {
     let (w, h) = (40., 40.);
-    let body = format!(
-        r#"<text x="20" y="27" text-anchor="middle" font-family="JetBrains Mono" font-size="18" fill="{TEXT}">{seconds}</text>"#
-    );
+    let text = seconds.to_string();
+    let x = 20. - text.len() as f32 * 0.6 * 18. / 2.;
+    let body = number_paths(&text, x, 27., 18., TEXT, &COUNTDOWN_GLYPHS);
     sprite(&panel(w, h, 12., true, &body), w, h, scale, SHADOW)
+}
+
+/// Text here is a physical coordinate, a selection size, or the countdown in seconds.
+fn number_paths(text: &str, origin: f32, baseline: f32, size: f32, color: &str, glyphs: &[&str; 13]) -> String {
+    use std::fmt::Write;
+    let mut body = String::new();
+    for (position, ch) in text.chars().enumerate() {
+        let index = match ch {
+            '0'..='9' => ch as usize - '0' as usize,
+            '-' => 10,
+            ',' => 11,
+            '×' => 12,
+            ' ' => continue,
+            _ => unreachable!("numeric capture label"),
+        };
+        let x = origin + position as f32 * (0.6 * size);
+        write!(body, r#"<path transform="translate({x} {baseline})" fill="{color}" d="{}"/>"#, glyphs[index]).unwrap();
+    }
+    body
 }
 
 /// JetBrains Mono advances are 0.6 em for every glyph.
@@ -304,12 +289,8 @@ fn mono_width(text: &str, size: f32) -> f32 {
     (text.chars().count() as f32 * 0.6 * size).ceil()
 }
 
-/// The Crop mark at `px` square in the accent color, for the tray icon.
-pub fn logo(px: u32) -> Sprite {
-    logo_colored(px, ACCENT)
-}
-
 /// The Crop mark at `px` square in `color` (a CSS color).
+#[cfg(not(windows))]
 pub fn logo_colored(px: u32, color: &str) -> Sprite {
     let svg = include_str!("../assets/icons/logo.svg").replace("#000", color);
     let tree = usvg::Tree::from_str(&svg, &usvg::Options::default()).expect("logo SVG is valid");
@@ -366,10 +347,7 @@ fn sprite(body: &str, w: f32, h: f32, scale: f32, margin: f32) -> Sprite {
     let svg = format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{body}</svg>"#
     );
-    let options = usvg::Options {
-        fontdb: FONTS.clone(),
-        ..Default::default()
-    };
+    let options = usvg::Options::default();
     let tree = usvg::Tree::from_str(&svg, &options).expect("chrome SVG is valid");
     let (pw, ph) = ((w * scale).ceil() as u32, (h * scale).ceil() as u32);
     let mut pixmap = tiny_skia::Pixmap::new(pw, ph).expect("non-empty sprite");

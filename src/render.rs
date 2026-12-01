@@ -5,12 +5,13 @@
 //! image, and the mesh-gradient frame presets with ambient plus contact shadow.
 
 use crate::edit::{Background, Document, Kind, Layer, Layout, Orient, Pt, Rect, RedactStyle, Shape, pt};
+use std::borrow::Cow;
 use ab_glyph::{Font, FontRef, PxScale, ScaleFont};
 use image::{Rgba, RgbaImage, imageops};
 use std::{cell::RefCell, sync::LazyLock};
 
 static TEXT_FONT: LazyLock<FontRef<'static>> = LazyLock::new(|| {
-    FontRef::try_from_slice(include_bytes!("../assets/fonts/Inter-SemiBold.ttf"))
+    FontRef::try_from_slice(crate::fonts::semibold())
         .expect("bundled font parses")
 });
 
@@ -22,13 +23,13 @@ const SPOTLIGHT_DIM: f32 = 77. / 255.;
 
 /// Composes the document. `framed` adds the frame (background, padding, corners, shadow).
 pub fn compose(
-    source: &RgbaImage,
+    source: RgbaImage,
     doc: &Document,
     orient: Orient,
     layout: Layout,
     framed: bool,
 ) -> RgbaImage {
-    let mut image = oriented(source, doc.turns, doc.flip);
+    let mut image = oriented(Cow::Owned(source), doc.turns, doc.flip);
     for shape in &doc.shapes {
         draw(&mut image, &shape.map(|p| orient.fwd(p)), doc.turns, doc.flip);
     }
@@ -108,19 +109,18 @@ pub fn save(
 }
 
 /// The source flipped then turned, matching [`Orient::fwd`].
-fn oriented(source: &RgbaImage, turns: u8, flip: bool) -> RgbaImage {
-    let flipped;
-    let base = if flip {
-        flipped = imageops::flip_horizontal(source);
-        &flipped
-    } else {
-        source
-    };
+fn oriented(mut source: Cow<'_, RgbaImage>, turns: u8, flip: bool) -> RgbaImage {
+    if flip {
+        imageops::flip_horizontal_in_place(source.to_mut());
+    }
     match turns % 4 {
-        1 => imageops::rotate90(base),
-        2 => imageops::rotate180(base),
-        3 => imageops::rotate270(base),
-        _ => base.clone(),
+        1 => imageops::rotate90(source.as_ref()),
+        2 => {
+            imageops::rotate180_in_place(source.to_mut());
+            source.into_owned()
+        }
+        3 => imageops::rotate270(source.as_ref()),
+        _ => source.into_owned(),
     }
 }
 
@@ -246,9 +246,9 @@ fn with_layer(layer: &Layer, size: (u32, u32), turns: u8, flip: bool, paint: imp
                 let (w, h) = if turns % 2 == 1 { (size.1, size.0) } else { size };
                 let source = &*layer.0;
                 let scaled = if source.dimensions() == (w, h) {
-                    oriented(source, turns, flip)
+                    oriented(Cow::Borrowed(source), turns, flip)
                 } else {
-                    oriented(&resize_layer(source, w, h), turns, flip)
+                    oriented(Cow::Owned(resize_layer(source, w, h)), turns, flip)
                 };
                 cache.insert(0, (key, scaled));
                 cache.truncate(CACHED_LAYERS);
@@ -332,7 +332,7 @@ pub fn text_size(text: &str, font_size: f32) -> (f32, f32) {
     (width, lines * font_size * LINE_HEIGHT)
 }
 
-fn line_width(font: &ab_glyph::PxScaleFont<&FontRef<'static>>, line: &str) -> f32 {
+fn line_width(font: &ab_glyph::PxScaleFont<&FontRef<'_>>, line: &str) -> f32 {
     let mut width = 0.;
     let mut previous = None;
     for ch in line.chars() {
@@ -964,7 +964,7 @@ mod tests {
         }
         for turns in 0..4 {
             for flip in [false, true] {
-                assert_eq!(oriented(&unoriented(&image, turns, flip), turns, flip), image, "turns {turns} flip {flip}");
+                assert_eq!(oriented(Cow::Owned(unoriented(&image, turns, flip)), turns, flip), image, "turns {turns} flip {flip}");
             }
         }
     }

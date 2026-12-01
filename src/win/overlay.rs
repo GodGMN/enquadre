@@ -7,9 +7,9 @@ use super::*;
 pub(super) const ACCENT: [u8; 3] = [0xe0, 0x7a, 0x95];
 
 pub(super) struct Overlay {
-    pub(super) trace_first_paint: std::cell::Cell<bool>,
+    pub(super) first_paint: std::cell::Cell<bool>,
     pub(super) desktop: RECT,
-    pub(super) original: Vec<u8>,
+    pub(super) original: pixels::Screenshot,
     pub(super) dimmed: Vec<u8>,
     /// The selection, highlight, keys and buttons (shared with the other platforms).
     pub(super) sel: Selector,
@@ -44,11 +44,11 @@ fn dim_desktop(original: &[u8]) -> Vec<u8> {
 }
 
 impl Overlay {
-    pub(super) fn new(desktop: RECT, original: Vec<u8>, targets: Vec<RECT>, last: Option<RECT>, slop: i32) -> Self {
+    pub(super) fn new(desktop: RECT, original: pixels::Screenshot, targets: Vec<RECT>, last: Option<RECT>, slop: i32) -> Self {
         let dimmed = dim_desktop(&original);
         let size = (desktop.right - desktop.left, desktop.bottom - desktop.top);
         Self {
-            trace_first_paint: std::cell::Cell::new(crate::tracing()),
+            first_paint: std::cell::Cell::new(true),
             desktop,
             original,
             dimmed,
@@ -270,14 +270,26 @@ pub(super) fn capture(quick: settings::QuickActions) {
         let same = |d: &RECT| (d.left, d.top, d.right, d.bottom) == (desktop.left, desktop.top, desktop.right, desktop.bottom);
         let last = app.last_region.filter(|(d, _)| same(d)).map(|(_, r)| r);
         let mut overlay = Overlay::new(desktop, original, targets, last, dip(hwnd, 3));
+        // The pointer may already be over a snap target when the window opens.
+        // Paint its highlight and magnifier on the first frame, even if the mouse stays still.
+        let Point(x, y) = cursor_client(hwnd);
+        overlay.sel.pointer_move((x, y), None);
         overlay.sel.instant = quick.any();
         overlay.quick = quick;
         app.overlay = Some(overlay);
     });
+    // Keep the full-screen popup out of composition until its first opaque bitmap is ready.
+    let cloak = |value: i32| unsafe {
+        DwmSetWindowAttribute(hwnd, DWMWA_CLOAK as u32, (&value as *const i32).cast(), size_of::<i32>() as u32)
+    };
+    cloak(1);
     show(hwnd, previous);
+    unsafe {
+        UpdateWindow(hwnd);
+        GdiFlush();
+    }
+    cloak(0);
     crate::trace("window-shown");
-    // WM_PAINT normally waits for the message loop. Present the overlay before spawning GPUI.
-    unsafe { UpdateWindow(hwnd) };
     prestart_editor();
 }
 
@@ -460,12 +472,7 @@ pub(super) fn paint_overlay(dc: HDC, overlay: &Overlay) {
     let Some(live) = overlay.sel.live().map(from_rect) else {
         return;
     };
-    unsafe {
-        let saved = SaveDC(dc);
-        IntersectClipRect(dc, live.left, live.top, live.right, live.bottom);
-        pixels::draw(dc, bounds, width, height, &overlay.original);
-        RestoreDC(dc, saved);
-    }
+    pixels::draw_region(dc, live, width, &overlay.original);
     // Sized for the monitor holding the area's top-left corner, where the badge goes.
     let scale = overlay.scale_at(Point(live.left, live.top));
     // Outline just outside the area, so it never covers captured pixels.

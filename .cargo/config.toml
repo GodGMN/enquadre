@@ -1,4 +1,4 @@
-# The Windows builds link the C runtime statically, so the exe needs no Visual C++ redistributable.
+# Keep the compiler runtime static. Native Windows builds use the OS UCRT (see build.rs).
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]
 

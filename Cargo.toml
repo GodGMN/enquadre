@@ -10,25 +10,40 @@ readme = "README.md"
 keywords = ["screenshot", "screen-capture", "annotation", "ocr", "gpui"]
 categories = ["multimedia::images", "gui"]
 # Only what a source build needs; docs-site, packaging and CI stay out of the crate.
-include = ["/src", "/assets", "/build.rs", "/.cargo", "/README.md", "/LICENSE"]
+include = ["/src", "/assets", "/build.rs", "/build", "/.cargo", "/README.md", "/LICENSE"]
 
 [[bin]]
 name = "Enquadre"
 path = "src/main.rs"
 
+[build-dependencies]
+ab_glyph = "0.2"
+usvg = { version = "0.45", default-features = false, features = ["text"] }
+roxmltree = "0.20"
+bsdiff = "0.2.1"
+libdeflater = "1.26"
+
 [dependencies]
+bsdiff = "0.2.1"
+miniz_oxide = "0.9"
 serde_json = "1"
 sha2 = "0.10"
 tempfile = "3"
-ab_glyph = "0.2"
+# The annotation rasterizer reads a bundled static TrueType face.
+ab_glyph = { version = "0.2", default-features = false, features = ["libm"] }
 async-channel = "2"
 gpui = { version = "0.2.2", default-features = false }
-resvg = { version = "0.45", default-features = false, features = ["text"] }
+resvg = { version = "0.45", default-features = false }
 raw-window-handle = "0.6"
 image = { version = "0.25.9", default-features = false, features = ["png", "jpeg", "webp", "bmp"] }
 
+# Share image's decoder code between files and buffered image bytes.
+[patch.crates-io]
+image = { path = "vendor/image" }
+# The editor only uses SVG paths; allocate its graphics resources when the scene needs them.
+gpui = { path = "vendor/gpui" }
+
 [target.'cfg(windows)'.dependencies]
-gpui = { version = "0.2.2", default-features = false, features = ["windows-manifest"] }
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_Networking_WinHttp",
     "Win32_System_DataExchange",
@@ -96,9 +111,5 @@ panic = "abort"
 lto = "fat"
 # One codegen unit per crate shrinks the compressed downloads a little more.
 codegen-units = 1
-# Dependencies account for most of the executable.
+# Size-optimize the application and its dependencies.
 opt-level = "z"
-
-[profile.dist.package.enquadre]
-# Keep the capture and editor code faster while fitting the installer size target.
-opt-level = "s"

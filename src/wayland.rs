@@ -117,7 +117,7 @@ fn capture(layout: &[OutputLayout]) -> Result<Vec<Shot>, String> {
             .get_all_outputs()
             .iter()
             .filter_map(|output| {
-                let image = wayshot.screenshot_single_output(output, cursor).ok()?.to_rgba8();
+                let image = wayshot.screenshot_single_output(output, cursor).ok()?.into_rgba8();
                 let region = &output.logical_region.inner;
                 Some(Shot {
                     name: output.name.clone(),
@@ -215,7 +215,7 @@ fn portal_screenshot() -> Result<RgbaImage, String> {
         );
         let image = image::open(&path).map_err(|e| e.to_string());
         let _ = std::fs::remove_file(&path);
-        Ok(image?.to_rgba8())
+        Ok(image?.into_rgba8())
     })
 }
 

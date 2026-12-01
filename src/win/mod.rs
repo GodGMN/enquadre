@@ -330,7 +330,6 @@ fn quick_save(hwnd: HWND, image: &RgbaImage) -> Option<PathBuf> {
         now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond
     );
     let saved = (|| -> image::ImageResult<PathBuf> {
-        use image::ImageEncoder;
         use std::io::{BufWriter, ErrorKind, Write};
 
         std::fs::create_dir_all(&folder)?;
@@ -344,8 +343,7 @@ fn quick_save(hwnd: HWND, image: &RgbaImage) -> Option<PathBuf> {
             }
         };
         let mut file = BufWriter::new(file);
-        let encoded = image::codecs::png::PngEncoder::new(&mut file)
-            .write_image(image.as_raw(), image.width(), image.height(), image::ExtendedColorType::Rgba8)
+        let encoded = crate::render::write_png(image, &mut file)
             .and_then(|()| file.flush().map_err(Into::into));
         drop(file);
         if let Err(error) = encoded {
@@ -629,25 +627,34 @@ fn paint(hwnd: HWND, kind: usize) {
     unsafe {
         let mut ps = PAINTSTRUCT::default();
         let dc = BeginPaint(hwnd, &mut ps);
-        // Before the first pointer event the entire scene is one opaque bitmap. Drawing it
-        // directly avoids allocating and blitting a second desktop-sized bitmap.
-        let plain = kind == OVERLAY && APP.with(|app| {
+        let mut first = false;
+        let direct = kind == OVERLAY && APP.with(|app| {
             let app = app.borrow();
             let Some(o) = &app.overlay else { return false };
-            if o.sel.live().is_some() || (o.sel.loupe && o.sel.cursor.0 >= 0) {
+            first = o.first_paint.replace(false);
+            // DWM still cloaks the first paint. It can go straight into the window surface
+            // without allocating another desktop-sized bitmap to hide intermediate drawing.
+            if !first && (o.sel.live().is_some() || (o.sel.loupe && o.sel.cursor.0 >= 0)) {
                 return false;
             }
-            paint_overlay(dc, o);
+            draw_scene(dc, o);
             true
         });
-        if !plain {
+        if !direct {
             paint_buffered(kind, dc, ps.rcPaint);
         }
         EndPaint(hwnd, &ps);
-        if kind == OVERLAY && crate::tracing() && APP.with(|app| app.borrow().overlay.as_ref().is_some_and(|o| o.trace_first_paint.replace(false))) {
+        if first && crate::tracing() {
             GdiFlush();
             crate::trace("first-paint-done");
         }
+    }
+}
+
+fn draw_scene(dc: HDC, overlay: &Overlay) {
+    paint_overlay(dc, overlay);
+    if !overlay.sel.selected && overlay.sel.loupe {
+        paint_loupe(dc, overlay);
     }
 }
 
@@ -666,12 +673,7 @@ fn paint_buffered(kind: usize, dc: HDC, area: RECT) {
             if kind == OVERLAY
                 && let Some(o) = &app.borrow().overlay
             {
-                paint_overlay(buffer, o);
-                // The magnifier helps place a corner; once a selection exists it would only
-                // cover the action bar.
-                if !o.sel.selected && o.sel.loupe {
-                    paint_loupe(buffer, o);
-                }
+                draw_scene(buffer, o);
             }
         });
         BitBlt(dc, area.left, area.top, width, height, buffer, area.left, area.top, SRCCOPY);
@@ -726,7 +728,7 @@ pub fn run(launch: Launch) {
         }
         Launch::File(path) => {
             let image = match image::open(&path) {
-                Ok(image) => image.to_rgba8(),
+                Ok(image) => image.into_rgba8(),
                 Err(error) => {
                     alert(null_mut(), &format!("Could not open {}. {error}", path.display()));
                     return;

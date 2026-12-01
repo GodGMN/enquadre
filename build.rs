@@ -1,15 +1,61 @@
+#[path = "build/outline.rs"]
+mod outline;
 // Embeds the app icon (assets/logo/enquadre.ico) in Enquadre.exe on Windows hosts, so Explorer,
 // the taskbar and Alt+Tab show the Crop mark. Linux preview builds skip it.
 fn main() {
+    let output = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+    outline::generate(&output);
+    let base = "assets/fonts/Inter-Medium.ttf";
+    println!("cargo:rerun-if-changed={base}");
+    let medium = std::fs::read(base).expect("read bundled Inter Medium");
+    // Spend more time compressing at build time. The runtime still reads raw DEFLATE.
+    let mut compressor = libdeflater::Compressor::new(libdeflater::CompressionLvl::best());
+    let mut write_font = |name: String, bytes: &[u8]| {
+        let mut compressed = vec![0; compressor.deflate_compress_bound(bytes.len())];
+        let length = compressor
+            .deflate_compress(bytes, &mut compressed)
+            .expect("compress bundled font");
+        std::fs::write(output.join(name), &compressed[..length]).expect("write compressed font");
+    };
+    for (name, bytes) in [
+        ("Inter-Medium", medium.as_slice()),
+        ("JetBrainsMono-Medium", include_bytes!("assets/fonts/JetBrainsMono-Medium.ttf").as_slice()),
+    ] {
+        write_font(format!("{name}.deflate"), bytes);
+    }
+    for weight in ["Inter-Regular", "Inter-SemiBold"] {
+        let path = format!("assets/fonts/{weight}.ttf");
+        println!("cargo:rerun-if-changed={path}");
+        let face = std::fs::read(path).expect("read bundled Inter weight");
+        let mut delta = Vec::new();
+        bsdiff::diff(&medium, &face, &mut delta).expect("compute bundled font delta");
+        write_font(format!("{weight}.delta"), &delta);
+    }
+
     println!("cargo:rerun-if-changed=assets/logo/enquadre.ico");
+    println!("cargo:rerun-if-changed=assets/logo/tray.ico");
+    println!("cargo:rerun-if-changed=assets/enquadre.manifest");
     #[cfg(windows)]
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         let mut resource = winresource::WindowsResource::new();
+        resource.set_manifest_file("assets/enquadre.manifest");
         resource.set_icon("assets/logo/enquadre.ico");
+        resource.set_icon_with_id("assets/logo/tray.ico", "2");
         // File properties: the version comes from Cargo.toml; these name it as the app.
         resource.set("ProductName", "Enquadre");
         resource.set("FileDescription", "Enquadre");
         resource.set("LegalCopyright", "Copyright (c) 2026 Microck");
         resource.compile().expect("compile Windows resources");
+        if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+            // Windows 10 and later provide the UCRT. The compiler runtime stays statically linked.
+            println!("cargo:rustc-link-arg=/NODEFAULTLIB:libucrt.lib");
+            println!("cargo:rustc-link-arg=ucrt.lib");
+            // Only editor processes need the graphics and text stacks. The tray loads WinHTTP
+            // on its first network request. Let the Windows loader resolve these on first use.
+            println!("cargo:rustc-link-lib=delayimp");
+            for dll in ["d3d11", "dcomp", "dwrite", "dxgi", "icuuc", "winhttp"] {
+                println!("cargo:rustc-link-arg=/DELAYLOAD:{dll}.dll");
+            }
+        }
     }
 }

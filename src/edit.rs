@@ -496,10 +496,23 @@ impl Layout {
     }
 }
 
+fn swap_red_blue(pixels: &mut [u8]) {
+    for pixel in pixels.chunks_exact_mut(4) {
+        pixel.swap(0, 2);
+    }
+}
+
+fn display_frame(mut image: RgbaImage) -> Arc<gpui::RenderImage> {
+    swap_red_blue(image.as_mut());
+    Arc::new(gpui::RenderImage::new([image::Frame::new(image)]))
+}
+
 /// The source bitmap and the document history. `live` holds the document while a gesture is in
 /// progress; it becomes one undo step on [`Editor::commit`].
 pub struct Editor {
-    pub source: RgbaImage,
+    // The unedited screenshot is also the display frame. Annotations and exports get
+    // a writable RGBA copy only when the compositor needs one.
+    source: Arc<gpui::RenderImage>,
     history: Vec<Document>,
     index: usize,
     live: Option<Document>,
@@ -516,7 +529,7 @@ impl Editor {
             frame: Frame::for_size(w, h),
         };
         Self {
-            source,
+            source: display_frame(source),
             history: vec![document],
             index: 0,
             live: None,
@@ -574,8 +587,8 @@ impl Editor {
         Orient {
             turns: doc.turns,
             flip: doc.flip,
-            width: self.source.width() as f32,
-            height: self.source.height() as f32,
+            width: self.source.size(0).width.0 as f32,
+            height: self.source.size(0).height.0 as f32,
         }
     }
 
@@ -648,13 +661,38 @@ impl Editor {
     /// Composes the document into the output image used by the preview, Copy and Save.
     pub fn render(&self, uncropped: bool) -> RgbaImage {
         let framed = !uncropped && self.doc().frame.enabled;
-        render::compose(&self.source, self.doc(), self.orient(), self.layout(uncropped), framed)
+        let size = self.source.size(0);
+        let mut pixels = self.source.as_bytes(0).expect("screenshot frame").to_vec();
+        swap_red_blue(&mut pixels);
+        let image = RgbaImage::from_raw(size.width.0 as u32, size.height.0 as u32, pixels)
+            .expect("screenshot dimensions");
+        render::compose(image, self.doc(), self.orient(), self.layout(uncropped), framed)
+    }
+
+    pub fn display(&self, uncropped: bool) -> Arc<gpui::RenderImage> {
+        let doc = self.doc();
+        if doc.shapes.is_empty() && doc.turns == 0 && !doc.flip
+            && (uncropped || (doc.crop.is_none() && !doc.frame.enabled))
+        {
+            return self.source.clone();
+        }
+        display_frame(self.render(uncropped))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn original_pixels_back_the_display_frame_and_export_in_rgba() {
+        let image = RgbaImage::from_raw(2, 1, vec![10, 20, 30, 40, 50, 60, 70, 80]).unwrap();
+        let editor = Editor::new(image.clone());
+        let preview = editor.display(false);
+        assert!(Arc::ptr_eq(&preview, &editor.display(true)));
+        assert_eq!(preview.as_bytes(0).unwrap(), &[30, 20, 10, 40, 70, 60, 50, 80]);
+        assert_eq!(editor.render(false), image);
+    }
 
     #[test]
     fn orientation_round_trips() {
