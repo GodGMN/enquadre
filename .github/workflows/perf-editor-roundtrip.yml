@@ -21,7 +21,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference='Stop'
-          foreach ($case in @('stock','46592923560','46603548949')) {
+          foreach ($case in @('stock','46592923560','46605661445')) {
             New-Item -ItemType Directory $case | Out-Null
             if ($case -eq 'stock') {
               gh release download v0.1.8 -p '*windows-x64-portable.zip' -p 'SHA256SUMS.txt' --dir $case
@@ -40,20 +40,20 @@ jobs:
             if($code){throw "Editor round trip failed for $case"}
           }
       - name: Compare stage pixels at two window sizes
-        run: python bench/perf-study/editor-grid.py 46592923560/app/Enquadre.exe 46603548949/app/Enquadre.exe
+        run: python bench/perf-study/editor-grid.py 46592923560/app/Enquadre.exe 46605661445/app/Enquadre.exe
       - name: Exercise the existing windowed swap chain without DirectComposition
         shell: pwsh
         env:
           GPUI_DISABLE_DIRECT_COMPOSITION: '1'
         run: |
-          python -X utf8 bench/perf-study/editor-roundtrip.py 46603548949/app/Enquadre.exe
+          python -X utf8 bench/perf-study/editor-roundtrip.py 46605661445/app/Enquadre.exe
           if ($LASTEXITCODE) {throw 'Hwnd swap-chain round trip failed'}
-          Move-Item editor-roundtrip.json 46603548949/windowed-roundtrip.json
+          Move-Item editor-roundtrip.json 46605661445/windowed-roundtrip.json
       - name: Cancel a prepared capture without exposing or focusing its window
-        run: python bench/perf-study/hidden-editor.py 46603548949/app/Enquadre.exe
+        run: python bench/perf-study/hidden-editor.py 46605661445/app/Enquadre.exe
       - name: Compare release binaries on the same hosted display
         if: success() || failure()
-        run: python bench/perf-study/candidate-comparison.py stock 46592923560 46603548949
+        run: python bench/perf-study/candidate-comparison.py stock 46592923560 46605661445
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:

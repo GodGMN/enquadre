@@ -2,17 +2,15 @@
 $ErrorActionPreference='Stop'
 $root=(Get-Location).Path
 $out="$root/hosted-results"
-New-Item -ItemType Directory $out,"$root/stock","$root/candidate" | Out-Null
+New-Item -ItemType Directory $out,"$root/baseline","$root/candidate" | Out-Null
 $latency="$root/original/bench/latency/target/release/enquadre-bench-latency.exe"
-gh release download v0.1.8 -p '*windows-x64-portable.zip' -p SHA256SUMS.txt --dir stock
-if($LASTEXITCODE){throw 'Stock download failed'}
-$stock=Get-ChildItem stock/*portable.zip
-if ((Get-Content stock/SHA256SUMS.txt | Select-String $stock.Name).Line.Split(' ')[0] -ne (Get-FileHash $stock).Hash){throw 'Stock checksum mismatch'}
-gh run watch 46603548949 --exit-status --interval 20
-if ($LASTEXITCODE) {throw "System font build failed"}
-gh run download 46603548949 -n release-windows-x64 --dir candidate
+gh run download 46592923560 -n release-windows-x64 --dir baseline
+if($LASTEXITCODE){throw 'Could not download the Ryzen-tested control build'}
+gh run watch 46605661445 --exit-status --interval 20
+if ($LASTEXITCODE) {throw 'Candidate build failed'}
+gh run download 46605661445 -n release-windows-x64 --dir candidate
 if($LASTEXITCODE){throw 'Candidate download failed'}
-foreach ($label in 'stock','candidate') {
+foreach ($label in 'baseline','candidate') {
   Expand-Archive (Get-ChildItem "$label/*portable.zip") "$label/app"
   New-Item -ItemType Directory "$label/settings" | Out-Null
   'onboarded on' | Set-Content "$label/settings/settings.txt"
@@ -22,7 +20,7 @@ if($LASTEXITCODE){throw 'No calibrated hosted display'}
 $valid=@(Get-Content "$out/selftest.jsonl" | ConvertFrom-Json | Where-Object { $null -ne $_.selftest_frozen })
 if($valid.Count -ne 11){throw 'Hosted capture self-test missed a frame'}
 $i=0
-foreach ($label in 'stock','candidate','candidate','stock') {
+foreach ($label in 'baseline','candidate','candidate','baseline') {
   $i++
   $env:ENQUADRE_SETTINGS_DIR="$root/$label/settings"
   $app=Start-Process "$root/$label/app/Enquadre.exe" -PassThru
