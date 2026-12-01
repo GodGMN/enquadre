@@ -1,0 +1,29 @@
+name: Compare editor window and screenshot visibility
+on:
+  push:
+    branches: [perf/windows]
+    paths: ['bench/perf-study/editor-next.ps1', 'bench/perf-study/first-image.py', '.github/workflows/perf-editor-next.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  editor:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        order: [forward, reverse]
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - run: ./bench/perf-study/editor-next.ps1 -Order ${{ matrix.order }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: editor-${{ matrix.order }}
+          path: hosted-results/
