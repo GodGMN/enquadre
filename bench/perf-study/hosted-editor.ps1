@@ -2,7 +2,7 @@
 $ErrorActionPreference='Stop'
 $root=(Get-Location).Path
 $out=New-Item -ItemType Directory hosted-results
-New-Item -ItemType Directory stock,candidate,grouped,harness | Out-Null
+New-Item -ItemType Directory stock,candidate,atlas,harness | Out-Null
 Add-Type -AssemblyName System.Windows.Forms
 $original=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 try {
@@ -20,11 +20,13 @@ try {
   if ($LASTEXITCODE) {throw 'Official release download failed'}
   $zip=Get-ChildItem stock/*portable.zip
   if ((Get-Content stock/SHA256SUMS.txt | Select-String $zip.Name).Line.Split(' ')[0] -ne (Get-FileHash $zip).Hash){throw 'Stock checksum mismatch'}
-  gh run download 46575404228 -n release-windows-x64 --dir candidate
+  gh run watch 46583817687 --exit-status --interval 20
+  if ($LASTEXITCODE) {throw "Grouped editor build failed"}
+  gh run download 46583817687 -n release-windows-x64 --dir candidate
   if ($LASTEXITCODE) {throw 'Candidate download failed'}
-  gh run watch 46583405770 --exit-status --interval 20
+  gh run watch 46584032960 --exit-status --interval 20
   if ($LASTEXITCODE) {throw 'First frame build build failed'}
-  gh run download 46583405770 -n release-windows-x64 --dir grouped
+  gh run download 46584032960 -n release-windows-x64 --dir atlas
   if ($LASTEXITCODE) {throw 'First frame build download failed'}
   @'
 Add-Type -AssemblyName System.Windows.Forms
@@ -35,7 +37,7 @@ $f.BackColor=[Drawing.Color]::FromArgb(41,104,151)
 [Windows.Forms.Application]::Run($f)
 '@ | Set-Content "$root/backdrop.ps1"
   $cover=Start-Process powershell.exe -ArgumentList "-NoProfile -STA -File `"$root/backdrop.ps1`"" -PassThru
-  foreach ($label in 'stock','candidate','grouped') {
+  foreach ($label in 'stock','candidate','atlas') {
     $tools="$root/$label/tools"
     New-Item -ItemType Directory "$tools/enquadre","$tools/flameshot" | Out-Null
     Expand-Archive (Get-ChildItem "$label/*portable.zip") "$tools/enquadre"
