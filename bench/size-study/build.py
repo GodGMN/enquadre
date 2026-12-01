@@ -19,7 +19,6 @@ def single(label, options):
 sizes = {}
 sizes['intact'] = single('intact', [])
 sizes['application_z'] = single('application-z',['--config', 'profile.dist.package.enquadre.opt-level="z"'])
-sizes['machine_outliner'] = single('machine-outliner',['--','-C','llvm-args=-enable-machine-outliner=always'])
 source = Path('src/main.rs').read_text(encoding='utf-8')
 start = source.index('    let launch = match std::env::args_os().nth(1) {')
 end = source.index('\n}',start)

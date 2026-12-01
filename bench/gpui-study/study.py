@@ -29,7 +29,8 @@ def build():
             atlas.write_text(original_atlas.replace('DevicePixels(1024)', 'DevicePixels(512)'))
         elif profile == 'lazy':
             atlas.write_text(original_atlas)
-            subprocess.run(['git', 'apply', '--no-index', str(root / 'bench/gpui-study/lazy-path-targets.patch')], cwd=gpui, check=True)
+            patch = (root / 'bench/gpui-study/lazy-path-targets.patch').read_text(encoding='utf-8').encode()
+            subprocess.run(['git', 'apply', '--no-index', '-'], cwd=gpui, input=patch, check=True)
         subprocess.run(['cargo', 'build', '--offline', '--profile', 'dist', '--target', 'x86_64-pc-windows-msvc', '--config', config], check=True)
         shutil.copyfile(root/'target/x86_64-pc-windows-msvc/dist/Enquadre.exe', out / f'{profile}.exe')
 
