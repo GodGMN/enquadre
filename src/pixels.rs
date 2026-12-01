@@ -24,8 +24,30 @@ fn info(width: u32, height: u32) -> BITMAPINFO {
     }
 }
 
+/// Owns the DIB section after capture. GDI has finished writing before the pixels are exposed.
+pub struct Screenshot {
+    bitmap: HBITMAP,
+    bytes: std::ptr::NonNull<u8>,
+    len: usize,
+}
+
+impl std::ops::Deref for Screenshot {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        // The bitmap owns this mapping and is never selected into another DC.
+        unsafe { std::slice::from_raw_parts(self.bytes.as_ptr(), self.len) }
+    }
+}
+
+impl Drop for Screenshot {
+    fn drop(&mut self) {
+        unsafe { DeleteObject(self.bitmap) };
+    }
+}
+
 /// Captures the whole virtual desktop as BGRA, with the mouse pointer drawn in when `cursor`.
-pub fn capture(cursor: bool) -> Option<(RECT, Vec<u8>)> {
+pub fn capture(cursor: bool) -> Option<(RECT, Screenshot)> {
     unsafe {
         let x = GetSystemMetrics(SM_XVIRTUALSCREEN);
         let y = GetSystemMetrics(SM_YVIRTUALSCREEN);
@@ -51,38 +73,40 @@ pub fn capture(cursor: bool) -> Option<(RECT, Vec<u8>)> {
         let mut captured = None;
         if !memory.is_null() && !bitmap.is_null() {
             let old = SelectObject(memory, bitmap);
-            if BitBlt(
-                memory,
-                0,
-                0,
-                width,
-                height,
-                desktop,
-                x,
-                y,
-                SRCCOPY | CAPTUREBLT,
-            ) != 0
-            {
-                if cursor {
-                    draw_cursor(memory, x, y);
+            if !old.is_null() {
+                if BitBlt(
+                    memory,
+                    0,
+                    0,
+                    width,
+                    height,
+                    desktop,
+                    x,
+                    y,
+                    SRCCOPY | CAPTUREBLT,
+                ) != 0
+                {
+                    if cursor {
+                        draw_cursor(memory, x, y);
+                    }
+                    GdiFlush();
+                    let pixels = Screenshot {
+                        bitmap,
+                        bytes: std::ptr::NonNull::new(bits.cast()).expect("a DIB section has pixels"),
+                        len: width as usize * height as usize * 4,
+                    };
+                    let bounds = RECT {
+                        left: x,
+                        top: y,
+                        right: x + width,
+                        bottom: y + height,
+                    };
+                    captured = Some((bounds, pixels));
                 }
-                GdiFlush();
-                let bgra = std::slice::from_raw_parts(
-                    bits.cast::<u8>(),
-                    width as usize * height as usize * 4,
-                )
-                .to_vec();
-                let bounds = RECT {
-                    left: x,
-                    top: y,
-                    right: x + width,
-                    bottom: y + height,
-                };
-                captured = Some((bounds, bgra));
+                SelectObject(memory, old);
             }
-            SelectObject(memory, old);
         }
-        if !bitmap.is_null() {
+        if captured.is_none() && !bitmap.is_null() {
             DeleteObject(bitmap);
         }
         if !memory.is_null() {
@@ -90,6 +114,30 @@ pub fn capture(cursor: bool) -> Option<(RECT, Vec<u8>)> {
         }
         ReleaseDC(null_mut(), desktop);
         captured
+    }
+}
+
+/// Draws an overlay-relative rectangle from the top-down screenshot, including across display devices.
+pub fn draw_region(dc: HDC, area: RECT, stride_pixels: u32, pixels: &Screenshot) {
+    let stride = stride_pixels as usize * 4;
+    let rows = &pixels[area.top as usize * stride..area.bottom as usize * stride];
+    let width = (area.right - area.left) as u32;
+    let height = (area.bottom - area.top) as u32;
+    unsafe {
+        SetDIBitsToDevice(
+            dc,
+            area.left,
+            area.top,
+            width,
+            height,
+            area.left,
+            0,
+            0,
+            height,
+            rows.as_ptr().cast(),
+            &info(stride_pixels, height),
+            DIB_RGB_COLORS,
+        );
     }
 }
 

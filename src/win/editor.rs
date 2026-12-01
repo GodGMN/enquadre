@@ -155,21 +155,13 @@ pub(super) fn open_editor(image: RgbaImage, name: String, anchor: POINT, cx: &mu
 pub(super) fn show_editor(native: HWND, bounds: RECT) {
     use windows_sys::Win32::Graphics::Dwm::*;
     unsafe {
-        // Use physical bounds on the destination monitor and show even after a hidden launch.
-        SetWindowPos(
-            native,
-            null_mut(),
-            bounds.left,
-            bounds.top,
-            bounds.right - bounds.left,
-            bounds.bottom - bounds.top,
-            SWP_NOZORDER | SWP_SHOWWINDOW,
-        );
-        // `bounds` is the visible size, but window rects include the invisible resize borders.
-        // Grow the window by those borders, measured once it is shown, so the editor's client
-        // area gets the size that shows typical captures at 100%.
-        let mut outer = RECT { left: 0, top: 0, right: 0, bottom: 0 };
-        let mut visible = outer;
+        // Moving to the capture monitor first gives DWM its DPI. Resizing only after
+        // measuring the invisible frame avoids allocating two sets of editor render targets.
+        SetWindowPos(native, null_mut(), bounds.left, bounds.top, 0, 0,
+            SWP_NOZORDER | SWP_NOSIZE | SWP_SHOWWINDOW);
+        let mut target = bounds;
+        let mut outer = RECT::default();
+        let mut visible = RECT::default();
         if GetWindowRect(native, &mut outer) != 0
             && DwmGetWindowAttribute(
                 native,
@@ -178,16 +170,13 @@ pub(super) fn show_editor(native: HWND, bounds: RECT) {
                 size_of::<RECT>() as u32,
             ) == 0
         {
-            SetWindowPos(
-                native,
-                null_mut(),
-                bounds.left - (visible.left - outer.left),
-                bounds.top - (visible.top - outer.top),
-                bounds.right - bounds.left + (visible.left - outer.left) + (outer.right - visible.right),
-                bounds.bottom - bounds.top + (visible.top - outer.top) + (outer.bottom - visible.bottom),
-                SWP_NOZORDER,
-            );
+            target.left -= visible.left - outer.left;
+            target.top -= visible.top - outer.top;
+            target.right += outer.right - visible.right;
+            target.bottom += outer.bottom - visible.bottom;
         }
+        SetWindowPos(native, null_mut(), target.left, target.top,
+            target.right - target.left, target.bottom - target.top, SWP_NOZORDER);
         let dark = 1i32;
         DwmSetWindowAttribute(
             native,

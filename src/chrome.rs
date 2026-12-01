@@ -71,7 +71,6 @@ const ICONS: [(&str, &str); 3] = [
 // The editor's tokens (editor_ui.rs): text, secondary text and the accent.
 const TEXT: &str = "#fafafa";
 const SUBTLE: &str = "#ababb4";
-const ACCENT: &str = "#e07a95";
 /// Keyboard focus: a neutral ring that reads on the panel and on the burgundy primary button.
 const FOCUS_RING: &str = "#fafafa99";
 /// Button fills: hover and pressed, for the primary (burgundy) and ghost buttons.
@@ -304,12 +303,8 @@ fn mono_width(text: &str, size: f32) -> f32 {
     (text.chars().count() as f32 * 0.6 * size).ceil()
 }
 
-/// The Crop mark at `px` square in the accent color, for the tray icon.
-pub fn logo(px: u32) -> Sprite {
-    logo_colored(px, ACCENT)
-}
-
 /// The Crop mark at `px` square in `color` (a CSS color).
+#[cfg(not(windows))]
 pub fn logo_colored(px: u32, color: &str) -> Sprite {
     let svg = include_str!("../assets/icons/logo.svg").replace("#000", color);
     let tree = usvg::Tree::from_str(&svg, &usvg::Options::default()).expect("logo SVG is valid");

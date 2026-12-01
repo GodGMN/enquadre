@@ -437,29 +437,12 @@ pub(super) fn tray_menu(hwnd: HWND) {
     }
 }
 
-/// The tray icon: the Crop mark in the light accent, which reads on light and dark taskbars,
-/// at the system's small-icon size for the current DPI.
-pub(super) fn app_icon(instance: HINSTANCE) -> HICON {
-    let size = unsafe { GetSystemMetrics(SM_CXSMICON) }.max(16) as u32;
-    let sprite = chrome::logo(size);
-    // CreateIcon takes straight (not premultiplied) BGRA, plus an AND mask that is all zeros so
-    // the alpha channel decides. Mask rows are padded to 16 bits.
-    let mut pixels = Vec::with_capacity(sprite.rgba.len());
-    for p in sprite.rgba.chunks_exact(4) {
-        let a = u32::from(p[3]);
-        let straight = |c: u8| if a == 0 { 0 } else { (u32::from(c) * 255 / a).min(255) as u8 };
-        pixels.extend_from_slice(&[straight(p[2]), straight(p[1]), straight(p[0]), p[3]]);
-    }
-    let mask = vec![0u8; (size as usize).div_ceil(16) * 2 * size as usize];
-    unsafe {
-        CreateIcon(instance, size as i32, size as i32, 1, 32, mask.as_ptr(), pixels.as_ptr())
-    }
-}
-
 pub(super) fn init_tray() -> bool {
     unsafe {
         let instance = GetModuleHandleW(null());
-        let icon = app_icon(instance);
+        // Resource 2 contains the tray mark at Windows' small-icon sizes.
+        let size = GetSystemMetrics(SM_CXSMICON).max(16);
+        let icon = LoadImageW(instance, 2 as PCWSTR, IMAGE_ICON, size, size, LR_DEFAULTCOLOR) as HICON;
         APP.with(|app| app.borrow_mut().icon = icon);
         let class = WNDCLASSW {
             lpfnWndProc: Some(procedure),
