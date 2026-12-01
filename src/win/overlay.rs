@@ -112,14 +112,13 @@ impl Overlay {
         let stride = self.width() as usize * 4;
         let width = (r.right - r.left) as u32;
         let height = (r.bottom - r.top) as u32;
-        let mut rgba = Vec::with_capacity(width as usize * height as usize * 4);
+        let mut pixels = Vec::with_capacity(width as usize * height as usize);
         for y in r.top as usize..r.bottom as usize {
             let start = y * stride + r.left as usize * 4;
-            for pixel in self.original[start..start + width as usize * 4].chunks_exact(4) {
-                rgba.extend_from_slice(&[pixel[2], pixel[1], pixel[0], 255]);
-            }
+            let row = &self.original[start..start + width as usize * 4];
+            pixels.extend(row.as_chunks::<4>().0.iter().map(|&[b, g, r, _]| [r, g, b, 255]));
         }
-        RgbaImage::from_raw(width, height, rgba).unwrap()
+        RgbaImage::from_raw(width, height, pixels.into_flattened()).unwrap()
     }
 
     pub(super) fn width(&self) -> u32 {
