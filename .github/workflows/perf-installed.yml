@@ -9,7 +9,7 @@ permissions:
 jobs:
   installed:
     runs-on: windows-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - name: Install and count the stock and candidate files
         shell: pwsh
@@ -18,7 +18,7 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           $measurements=@()
-          foreach ($case in 'stock','46575404228') {
+          foreach ($case in 'stock','46582232438','46582578313','46582681138') {
             New-Item -ItemType Directory $case | Out-Null
             if ($case -eq 'stock') {
               gh release download v0.1.8 -R Microck/enquadre -p '*windows-x64-Setup.exe' -p SHA256SUMS.txt --dir $case
@@ -26,6 +26,8 @@ jobs:
               $setup=Get-ChildItem "$case/*Setup.exe"
               if ((Get-Content "$case/SHA256SUMS.txt" | Select-String $setup.Name).Line.Split(' ')[0] -ne (Get-FileHash $setup).Hash) {throw 'Stock hash mismatch'}
             } else {
+              gh run watch $case -R Microck/enquadre --exit-status --interval 20
+              if ($LASTEXITCODE) {throw "Candidate build failed: $case"}
               gh run download $case -R Microck/enquadre -n release-windows-x64 --dir $case
               if ($LASTEXITCODE) {throw 'Could not download candidate'}
               $setup=Get-ChildItem "$case/*Setup.exe"

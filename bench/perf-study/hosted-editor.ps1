@@ -2,7 +2,7 @@
 $ErrorActionPreference='Stop'
 $root=(Get-Location).Path
 $out=New-Item -ItemType Directory hosted-results
-New-Item -ItemType Directory stock,candidate,coalesced,harness | Out-Null
+New-Item -ItemType Directory stock,candidate,firstframe,harness | Out-Null
 Add-Type -AssemblyName System.Windows.Forms
 $original=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 try {
@@ -22,10 +22,10 @@ try {
   if ((Get-Content stock/SHA256SUMS.txt | Select-String $zip.Name).Line.Split(' ')[0] -ne (Get-FileHash $zip).Hash){throw 'Stock checksum mismatch'}
   gh run download 46575404228 -n release-windows-x64 --dir candidate
   if ($LASTEXITCODE) {throw 'Candidate download failed'}
-  gh run watch 46582232438 --exit-status --interval 20
-  if ($LASTEXITCODE) {throw 'Resize candidate build failed'}
-  gh run download 46582232438 -n release-windows-x64 --dir coalesced
-  if ($LASTEXITCODE) {throw 'Resize candidate download failed'}
+  gh run watch 46582681138 --exit-status --interval 20
+  if ($LASTEXITCODE) {throw 'First frame build build failed'}
+  gh run download 46582681138 -n release-windows-x64 --dir firstframe
+  if ($LASTEXITCODE) {throw 'First frame build download failed'}
   @'
 Add-Type -AssemblyName System.Windows.Forms
 $f=New-Object Windows.Forms.Form
@@ -35,7 +35,7 @@ $f.BackColor=[Drawing.Color]::FromArgb(41,104,151)
 [Windows.Forms.Application]::Run($f)
 '@ | Set-Content "$root/backdrop.ps1"
   $cover=Start-Process powershell.exe -ArgumentList "-NoProfile -STA -File `"$root/backdrop.ps1`"" -PassThru
-  foreach ($label in 'stock','candidate','coalesced') {
+  foreach ($label in 'stock','candidate','firstframe') {
     $tools="$root/$label/tools"
     New-Item -ItemType Directory "$tools/enquadre","$tools/flameshot" | Out-Null
     Expand-Archive (Get-ChildItem "$label/*portable.zip") "$tools/enquadre"
