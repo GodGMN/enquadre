@@ -213,8 +213,10 @@ pub(super) fn run_editor(handoff: async_channel::Receiver<Handoff>) {
                 window.update(cx, |_, window, cx| populate_editor(image, name, window, cx))
                     .map_err(|error| error.to_string())?;
                 unsafe {
-                    // Native paint reads the document installed above.
                     ShowWindow(native, SW_SHOW);
+                    // The client is visible now. Submit its first document frame before
+                    // foreground activation can wait on another window's input thread.
+                    UpdateWindow(native);
                     activate(native);
                 }
                 Ok(())
