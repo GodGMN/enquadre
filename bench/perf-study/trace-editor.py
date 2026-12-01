@@ -53,6 +53,23 @@ instrument(gpu,[
     ('self.resources.width = width;', 'profile_mark(&format!("resized-{}x{}-to-{}x{}",self.resources.width,self.resources.height,width,height));\n        self.resources.width = width;'),
     ('fn present(&mut self) -> Result<()> {', 'fn present(&mut self) -> Result<()> {\n        profile_mark("first_or_later_present_enter");'),
     ('result.ok().context("Presenting swap chain failed")','profile_mark("present_exit");\n        result.ok().context("Presenting swap chain failed")')])
+native='vendor/gpui/src/platform/windows/window.rs'
+window_mark=mark.replace('format!("{}.log",std::process::id())','format!("window-{}.log",std::process::id())')
+instrument(native,[
+    ('pub struct WindowsWindowState {', window_mark+'\npub struct WindowsWindowState {'),
+    ('let initial_bounds = display.window_bounds(params.bounds);','profile_mark("native_create_start");\n        let initial_bounds = display.window_bounds(params.bounds);'),
+    ('register_drag_drop(&this)?;', 'profile_mark("native_created");\n        register_drag_drop(&this)?;\n        profile_mark("drop_registered");'),
+    ('configure_dwm_dark_mode(hwnd, appearance);','configure_dwm_dark_mode(hwnd, appearance);\n        profile_mark("native_theme_applied");'),
+    ('if params.show {','profile_mark("placement_ready");\n        if params.show {'),
+    ('Ok(Self(this))','profile_mark("native_placement_applied");\n        Ok(Self(this))'),
+    ('let hwnd = self.0.hwnd;\n\n        match background_appearance','profile_mark("background_start");\n        let hwnd = self.0.hwnd;\n\n        match background_appearance'),
+])
+font='vendor/gpui/src/platform/windows/direct_write.rs'
+font_mark=mark.replace('format!("{}.log",std::process::id())','format!("font-{}.log",std::process::id())')
+instrument(font,[
+    ('struct DirectWriteComponent {',font_mark+'\nstruct DirectWriteComponent {'),
+    ('let font_id = lock.select_font(font);', 'profile_mark(&format!("font-start-{}-{}",font.family,font.weight.0));\n            let font_id = lock.select_font(font);\n            profile_mark(&format!("font-ready-{}-{}",font.family,font.weight.0));'),
+])
 harness = Path('bench/latency/src/main.rs')
 field = r'\"answered\":{answered}'
 instrument(harness, [(field, field+r',\"asked_qpc\":{asked},\"window_qpc\":{observed},\"qpc_frequency\":{frequency}'), ('let Some((_, window)) = shown else {','let Some((observed, window)) = shown else {')])
