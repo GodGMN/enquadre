@@ -21,7 +21,7 @@ use gpui::{
     WindowControlArea, WindowOptions, canvas, div, fill, linear_color_stop, linear_gradient,
     point, px, rgb, rgba, size, svg,
 };
-use image::{Frame, RgbaImage};
+use image::RgbaImage;
 use std::{
     borrow::Cow,
     cell::Cell,
@@ -646,13 +646,10 @@ impl EditorView {
 
     fn image_frame(&mut self) -> Arc<RenderImage> {
         if self.frame.is_none() {
-            let mut image = self.model.render(self.tool == Tool::Crop);
-            self.frame_size = image.dimensions();
-            // GPUI's RenderImage expects BGRA frames.
-            for pixel in image.as_flat_samples_mut().samples.chunks_exact_mut(4) {
-                pixel.swap(0, 2);
-            }
-            self.frame = Some(Arc::new(RenderImage::new([Frame::new(image)])));
+            let frame = self.model.display(self.tool == Tool::Crop);
+            let size = frame.size(0);
+            self.frame_size = (size.width.0 as u32, size.height.0 as u32);
+            self.frame = Some(frame);
         }
         self.frame.clone().expect("frame was just rendered")
     }
