@@ -21,7 +21,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference='Stop'
-          foreach ($case in @('stock','46575404228','46582681138')) {
+          foreach ($case in @('stock','46582681138','46583405770')) {
             New-Item -ItemType Directory $case | Out-Null
             if ($case -eq 'stock') {
               gh release download v0.1.8 -p '*windows-x64-portable.zip' -p 'SHA256SUMS.txt' --dir $case
@@ -39,8 +39,10 @@ jobs:
             if(Test-Path editor-roundtrip.json){Move-Item editor-roundtrip.json "$case/roundtrip.json"}
             if($code){throw "Editor round trip failed for $case"}
           }
+      - name: Compare stage pixels at two window sizes
+        run: python bench/perf-study/editor-grid.py 46582681138/app/Enquadre.exe 46583405770/app/Enquadre.exe
       - name: Compare release binaries on the same hosted display
-        run: python bench/perf-study/candidate-comparison.py stock 46575404228 46582681138
+        run: python bench/perf-study/candidate-comparison.py stock 46582681138 46583405770
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
@@ -48,3 +50,4 @@ jobs:
           path: |
             */roundtrip.json
             candidate-windows.json
+            grid-pixels.json

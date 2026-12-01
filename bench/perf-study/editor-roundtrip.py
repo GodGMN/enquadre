@@ -87,4 +87,5 @@ def main():
             if proc.poll() is None:proc.terminate()
             proc.wait()
             Path('editor-roundtrip.json').write_text(json.dumps(summary,indent=2));print(summary)
-main()
+if __name__ == '__main__':
+    main()
