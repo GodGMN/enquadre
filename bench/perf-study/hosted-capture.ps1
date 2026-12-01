@@ -7,9 +7,9 @@ New-Item -ItemType Directory $out,"$root/baseline","$root/candidate" | Out-Null
 $latency="$root/original/bench/latency/target/release/enquadre-bench-latency.exe"
 gh run download 46605661445 -n release-windows-x64 --dir baseline
 if($LASTEXITCODE){throw 'Could not download the original prepared-editor control build'}
-gh run watch 46745608290 --exit-status --interval 20
+gh run watch 46747230423 --exit-status --interval 20
 if ($LASTEXITCODE) {throw 'Candidate build failed'}
-gh run download 46745608290 -n release-windows-x64 --dir candidate
+gh run download 46747230423 -n release-windows-x64 --dir candidate
 if($LASTEXITCODE){throw 'Candidate download failed'}
 foreach ($label in 'baseline','candidate') {
   Expand-Archive (Get-ChildItem "$label/*portable.zip") "$label/app"
