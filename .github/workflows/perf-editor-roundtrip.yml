@@ -21,7 +21,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference='Stop'
-          foreach ($case in @('stock','46572916700','46573521925','46573754524')) {
+          foreach ($case in @('stock','46574486729','46575404228')) {
             New-Item -ItemType Directory $case | Out-Null
             if ($case -eq 'stock') {
               gh release download v0.1.8 -p '*windows-x64-portable.zip' -p 'SHA256SUMS.txt' --dir $case
@@ -40,7 +40,7 @@ jobs:
             if($code){throw "Editor round trip failed for $case"}
           }
       - name: Compare release binaries on the same hosted display
-        run: python bench/perf-study/candidate-comparison.py stock 46572916700 46573521925 46573754524
+        run: python bench/perf-study/candidate-comparison.py stock 46574486729 46575404228
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
