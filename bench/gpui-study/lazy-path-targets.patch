@@ -1,0 +1,182 @@
+--- a/src/platform/windows/directx_renderer.rs
++++ b/src/platform/windows/directx_renderer.rs
+@@ -63,16 +63,22 @@
+     render_target: ManuallyDrop<ID3D11Texture2D>,
+     render_target_view: [Option<ID3D11RenderTargetView>; 1],
+ 
++    path_targets: Option<PathTargets>,
++
++    // Cached window size and viewport
++    width: u32,
++    height: u32,
++    viewport: [D3D11_VIEWPORT; 1],
++}
++
++// A window that has only quads, images and text never needs the full-window MSAA targets.
++struct PathTargets {
+     // Path intermediate textures (with MSAA)
+     path_intermediate_texture: ID3D11Texture2D,
+     path_intermediate_srv: [Option<ID3D11ShaderResourceView>; 1],
+     path_intermediate_msaa_texture: ID3D11Texture2D,
+     path_intermediate_msaa_view: [Option<ID3D11RenderTargetView>; 1],
+ 
+-    // Cached window size and viewport
+-    width: u32,
+-    height: u32,
+-    viewport: [D3D11_VIEWPORT; 1],
+ }
+ 
+ struct DirectXRenderPipelines {
+@@ -290,6 +296,13 @@
+                 PrimitiveBatch::Shadows(shadows) => self.draw_shadows(shadows),
+                 PrimitiveBatch::Quads(quads) => self.draw_quads(quads),
+                 PrimitiveBatch::Paths(paths) => {
++                    if self.resources.path_targets.is_none() && !paths.is_empty() {
++                        self.resources.path_targets = Some(PathTargets::new(
++                            &self.devices.device,
++                            self.resources.width,
++                            self.resources.height,
++                        )?);
++                    }
+                     self.draw_paths_to_intermediate(paths)?;
+                     self.draw_paths_from_intermediate(paths)
+                 }
+@@ -400,10 +413,11 @@
+             return Ok(());
+         }
+ 
++        let targets = self.resources.path_targets.as_ref().unwrap();
+         // Clear intermediate MSAA texture
+         unsafe {
+             self.devices.device_context.ClearRenderTargetView(
+-                self.resources.path_intermediate_msaa_view[0]
++                targets.path_intermediate_msaa_view[0]
+                     .as_ref()
+                     .unwrap(),
+                 &[0.0; 4],
+@@ -411,7 +425,7 @@
+             // Set intermediate MSAA texture as render target
+             self.devices
+                 .device_context
+-                .OMSetRenderTargets(Some(&self.resources.path_intermediate_msaa_view), None);
++                .OMSetRenderTargets(Some(&targets.path_intermediate_msaa_view), None);
+         }
+ 
+         // Collect all vertices and sprites for a single draw call
+@@ -443,9 +457,9 @@
+         // Resolve MSAA to non-MSAA intermediate texture
+         unsafe {
+             self.devices.device_context.ResolveSubresource(
+-                &self.resources.path_intermediate_texture,
++                &targets.path_intermediate_texture,
+                 0,
+-                &self.resources.path_intermediate_msaa_texture,
++                &targets.path_intermediate_msaa_texture,
+                 0,
+                 RENDER_TARGET_FORMAT,
+             );
+@@ -463,6 +477,7 @@
+             return Ok(());
+         };
+ 
++        let targets = self.resources.path_targets.as_ref().unwrap();
+         // When copying paths from the intermediate texture to the drawable,
+         // each pixel must only be copied once, in case of transparent paths.
+         //
+@@ -494,7 +509,7 @@
+         // Draw the sprites with the path texture
+         self.pipelines.path_sprite_pipeline.draw_with_texture(
+             &self.devices.device_context,
+-            &self.resources.path_intermediate_srv,
++            &targets.path_intermediate_srv,
+             &self.resources.viewport,
+             &self.globals.global_params_buffer,
+             &self.globals.sampler,
+@@ -674,22 +689,15 @@
+         let (
+             render_target,
+             render_target_view,
+-            path_intermediate_texture,
+-            path_intermediate_srv,
+-            path_intermediate_msaa_texture,
+-            path_intermediate_msaa_view,
+             viewport,
+         ) = create_resources(devices, &swap_chain, width, height)?;
+         set_rasterizer_state(&devices.device, &devices.device_context)?;
+ 
+         Ok(ManuallyDrop::new(Self {
+             swap_chain,
++            path_targets: None,
+             render_target,
+             render_target_view,
+-            path_intermediate_texture,
+-            path_intermediate_msaa_texture,
+-            path_intermediate_msaa_view,
+-            path_intermediate_srv,
+             viewport,
+             width,
+             height,
+@@ -706,18 +714,11 @@
+         let (
+             render_target,
+             render_target_view,
+-            path_intermediate_texture,
+-            path_intermediate_srv,
+-            path_intermediate_msaa_texture,
+-            path_intermediate_msaa_view,
+             viewport,
+         ) = create_resources(devices, &self.swap_chain, width, height)?;
+         self.render_target = render_target;
+         self.render_target_view = render_target_view;
+-        self.path_intermediate_texture = path_intermediate_texture;
+-        self.path_intermediate_msaa_texture = path_intermediate_msaa_texture;
+-        self.path_intermediate_msaa_view = path_intermediate_msaa_view;
+-        self.path_intermediate_srv = path_intermediate_srv;
++        self.path_targets = None;
+         self.viewport = viewport;
+         Ok(())
+     }
+@@ -1084,28 +1085,31 @@
+ ) -> Result<(
+     ManuallyDrop<ID3D11Texture2D>,
+     [Option<ID3D11RenderTargetView>; 1],
+-    ID3D11Texture2D,
+-    [Option<ID3D11ShaderResourceView>; 1],
+-    ID3D11Texture2D,
+-    [Option<ID3D11RenderTargetView>; 1],
+     [D3D11_VIEWPORT; 1],
+ )> {
+     let (render_target, render_target_view) =
+         create_render_target_and_its_view(swap_chain, &devices.device)?;
+-    let (path_intermediate_texture, path_intermediate_srv) =
+-        create_path_intermediate_texture(&devices.device, width, height)?;
+-    let (path_intermediate_msaa_texture, path_intermediate_msaa_view) =
+-        create_path_intermediate_msaa_texture_and_view(&devices.device, width, height)?;
+     let viewport = set_viewport(&devices.device_context, width as f32, height as f32);
+     Ok((
+         render_target,
+         render_target_view,
+-        path_intermediate_texture,
+-        path_intermediate_srv,
+-        path_intermediate_msaa_texture,
+-        path_intermediate_msaa_view,
+         viewport,
+     ))
++}
++
++impl PathTargets {
++    fn new(device: &ID3D11Device, width: u32, height: u32) -> Result<Self> {
++        let (path_intermediate_texture, path_intermediate_srv) =
++            create_path_intermediate_texture(device, width, height)?;
++        let (path_intermediate_msaa_texture, path_intermediate_msaa_view) =
++            create_path_intermediate_msaa_texture_and_view(device, width, height)?;
++        Ok(Self {
++            path_intermediate_texture,
++            path_intermediate_srv,
++            path_intermediate_msaa_texture,
++            path_intermediate_msaa_view,
++        })
++    }
+ }
+ 
+ #[inline]
