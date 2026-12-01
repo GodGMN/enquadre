@@ -71,7 +71,7 @@ def changed(a,b):
 def main():
     exe=Path(sys.argv[1]).resolve();summary={}
     with tempfile.TemporaryDirectory() as tmp:
-        p=Path(tmp)/'synthetic.png'; src=Image.new('RGBA',(480,320),(47,96,173,255));src.save(p)
+        p=Path(tmp)/'Synthetic 日本語 Ж 🙂.png'; src=Image.new('RGBA',(480,320),(47,96,173,255));src.save(p)
         proc=subprocess.Popen([exe,p],env={**os.environ,'ENQUADRE_SETTINGS_DIR':tmp})
         try:
             end=time.monotonic()+15;hwnd=None

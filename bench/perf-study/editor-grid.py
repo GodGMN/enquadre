@@ -13,6 +13,8 @@ import time
 from ctypes.wintypes import HWND, POINT, RECT
 from PIL import ImageChops, ImageGrab
 
+ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+
 spec = importlib.util.spec_from_file_location('roundtrip', Path(__file__).with_name('editor-roundtrip.py'))
 roundtrip = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(roundtrip)
@@ -42,7 +44,8 @@ def grid(executable):
             samples = [dict(initial_frame=[frame.left, frame.top, frame.right, frame.bottom],
                             dpi=user.GetDpiForWindow(HWND(window)))]
             for width, height in [(860, 620), (901, 661)]:
-                assert user.SetWindowPos(window, 0, 20, 20, width, height, 0)
+                assert user.SetWindowPos(window, HWND(-1), 20, 20, width, height, 0)
+                user.SetForegroundWindow(HWND(window))
                 time.sleep(1)
                 ctypes.windll.dwmapi.DwmFlush()
                 client, origin = RECT(), POINT()
@@ -55,7 +58,7 @@ def grid(executable):
                         assert roundtrip.owner(user.WindowFromPoint(POINT(x+dx,y+dy))) == child.pid
                     block = ImageGrab.grab((x,y,x+160,y+110)).convert('RGB')
                     colors = sorted(block.getcolors(160*110),reverse=True)
-                    assert len(colors)>1 and colors[0][1]==(23,23,25), colors[:8]
+                    assert len(colors)>1 and colors[0][1]==(23,23,25), (str(executable), samples[0], [cx, cy], colors[:8])
                     step = round(24 * user.GetDpiForWindow(HWND(window)) / 96)
                     for dx, dy in [(step,0),(0,step)]:
                         first = block.crop((0,0,160-dx,110-dy))
