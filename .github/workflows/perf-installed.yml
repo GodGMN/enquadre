@@ -18,7 +18,7 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           $measurements=@()
-          foreach ($case in 'stock','46584712592') {
+          foreach ($case in 'stock','46585712064') {
             New-Item -ItemType Directory $case | Out-Null
             if ($case -eq 'stock') {
               gh release download v0.1.8 -R Microck/enquadre -p '*windows-x64-Setup.exe' -p SHA256SUMS.txt --dir $case
