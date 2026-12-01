@@ -8,6 +8,10 @@ permissions:
   actions: read
 jobs:
   capture:
+    strategy:
+      fail-fast: false
+      matrix:
+        order: [forward, reverse]
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -24,9 +28,9 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ./bench/perf-study/hosted-capture.ps1
+        run: ./bench/perf-study/hosted-capture.ps1 -Order ${{ matrix.order }}
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: hosted-capture
+          name: hosted-capture-${{ matrix.order }}
           path: hosted-results/
