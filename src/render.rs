@@ -73,6 +73,16 @@ impl Format {
     }
 }
 
+/// A format-specific encoder keeps unrelated export codecs out of the release binary.
+pub fn write_png(image: &RgbaImage, writer: impl std::io::Write) -> image::ImageResult<()> {
+    image.write_with_encoder(image::codecs::png::PngEncoder::new(writer))
+}
+
+pub fn save_png(image: &RgbaImage, path: &std::path::Path) -> image::ImageResult<()> {
+    let file = std::io::BufWriter::new(std::fs::File::create(path)?);
+    write_png(image, file)
+}
+
 /// Writes `image` as `format`, JPEG at `quality` (1 to 100). JPEG has no alpha, so transparent
 /// pixels flatten onto white. WebP is lossless, the encoder the image crate ships.
 pub fn save(
@@ -82,8 +92,11 @@ pub fn save(
     quality: u8,
 ) -> image::ImageResult<()> {
     match format {
-        Format::Png => image.save_with_format(path, image::ImageFormat::Png),
-        Format::Webp => image.save_with_format(path, image::ImageFormat::WebP),
+        Format::Png => save_png(image, path),
+        Format::Webp => {
+            let file = std::io::BufWriter::new(std::fs::File::create(path)?);
+            image.write_with_encoder(image::codecs::webp::WebPEncoder::new_lossless(file))
+        }
         Format::Jpeg => {
             let mut flat = RgbaImage::from_pixel(image.width(), image.height(), Rgba([255; 4]));
             imageops::overlay(&mut flat, image, 0, 0);

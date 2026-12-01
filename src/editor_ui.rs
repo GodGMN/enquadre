@@ -16,9 +16,9 @@ use crate::render::{self, Format, PRESETS};
 use gpui::prelude::*;
 use gpui::{
     Animation, AnimationExt, AnyElement, App, AssetSource, Bounds, BoxShadow, FocusHandle, FontWeight, Hsla, KeyDownEvent,
-    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ObjectFit, Pixels, Point,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point,
     RenderImage, ScrollWheelEvent, SharedString, TitlebarOptions, Window, WindowBounds,
-    WindowControlArea, WindowOptions, canvas, div, fill, img, linear_color_stop, linear_gradient,
+    WindowControlArea, WindowOptions, canvas, div, fill, linear_color_stop, linear_gradient,
     point, px, rgb, rgba, size, svg,
 };
 use image::{Frame, RgbaImage};
@@ -2686,7 +2686,11 @@ impl Render for EditorView {
                     spread_radius: px(0.),
                 }])
             })
-            .child(img(frame).size_full().object_fit(ObjectFit::Fill))
+            .child(canvas(|_, _, _| {}, move |bounds, _, window, _| {
+                if let Err(error) = window.paint_image(bounds, Default::default(), frame, 0, false) {
+                    eprintln!("Could not paint the editor image: {error}");
+                }
+            }).size_full())
             // A faint edge keeps dark screenshots from melting into the dark stage.
             .child(div().absolute().inset_0().border_1().border_color(rgba(0xffffff1a)));
 

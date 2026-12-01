@@ -3,7 +3,7 @@
 #
 #   windows         enquadre-<v>-windows-{x64,arm64}-Setup.exe, enquadre-<v>-windows-{x64,arm64}-portable.zip
 #   macos           enquadre-<v>-macos-arm64.dmg, enquadre-<v>-macos-x64.dmg
-#   linux           enquadre-<v>-linux-{amd64,arm64}.{AppImage,flatpak,tar.gz}
+#   linux           enquadre-<v>-linux-{amd64,arm64}.{AppImage,flatpak,tar.xz}
 #   all             enquadre-<v>-source.tar.gz, SHA256SUMS.txt, Scoop and Homebrew manifests
 #
 # macOS signing and notarization run when these repository secrets exist:
@@ -118,6 +118,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo test --profile dist --locked
       - run: cargo build --profile dist --locked --target ${{ matrix.target }}
+      - run: pipx install dmgbuild==1.6.7
       - name: Bundle, sign and notarize
         # Only release tags sign and notarize; other builds stay ad-hoc signed and fast.
         env:

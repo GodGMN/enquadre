@@ -1,6 +1,6 @@
 [package]
 name = "enquadre"
-version = "0.1.7"
+version = "0.1.8"
 edition = "2024"
 description = "Lightweight screenshot tool for Windows, macOS and Linux: select, annotate, copy"
 license = "MIT"
@@ -91,6 +91,7 @@ strip = "symbols"
 # matters. `cargo build --release` stays the quick local build.
 [profile.dist]
 inherits = "release"
+panic = "abort"
 # Whole-program optimization removes unused codec code and duplicate embedded fonts.
 lto = "fat"
 # One codegen unit per crate shrinks the compressed downloads a little more.

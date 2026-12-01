@@ -89,8 +89,7 @@ mod platform {
 
     pub fn recognize(image: &RgbaImage) -> Result<String, String> {
         let mut png = Vec::new();
-        image::DynamicImage::ImageRgba8(image.clone())
-            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        crate::render::write_png(image, &mut png)
             .map_err(|e| e.to_string())?;
         let data = NSData::with_bytes(&png);
         let handler = VNImageRequestHandler::initWithData_options(
@@ -126,8 +125,7 @@ mod platform {
 
     pub fn recognize(image: &RgbaImage) -> Result<String, String> {
         let mut png = Vec::new();
-        image::DynamicImage::ImageRgba8(image.clone())
-            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        crate::render::write_png(image, &mut png)
             .map_err(|e| e.to_string())?;
         let mut child = Command::new("tesseract")
             .args(["-", "-", "--psm", "6"])

@@ -766,8 +766,6 @@ fn quick_save(image: &RgbaImage) -> Result<PathBuf, String> {
 }
 
 fn save_new_png(image: &RgbaImage, folder: &Path, stem: &str) -> Result<PathBuf, String> {
-    use image::ImageEncoder;
-
     loop {
         let path = crate::protocol::free_path(folder, stem);
         let mut file = match std::fs::File::create_new(&path) {
@@ -775,9 +773,7 @@ fn save_new_png(image: &RgbaImage, folder: &Path, stem: &str) -> Result<PathBuf,
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(error) => return Err(error.to_string()),
         };
-        if let Err(error) = image::codecs::png::PngEncoder::new(&mut file).write_image(
-            image.as_raw(), image.width(), image.height(), image::ExtendedColorType::Rgba8,
-        ) {
+        if let Err(error) = crate::render::write_png(image, &mut file) {
             drop(file);
             let _ = std::fs::remove_file(&path);
             return Err(error.to_string());
@@ -1824,10 +1820,7 @@ fn copy_from_child(clip: Clip, cx: &mut gpui::App) {
         Clip::Text(text) => gpui::ClipboardItem::new_string(text),
         Clip::Image(image) => {
             let mut png = Vec::new();
-            if image::DynamicImage::ImageRgba8(image)
-                .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-                .is_err()
-            {
+            if crate::render::write_png(&image, &mut png).is_err() {
                 return;
             }
             gpui::ClipboardItem::new_image(&gpui::Image::from_bytes(gpui::ImageFormat::Png, png))

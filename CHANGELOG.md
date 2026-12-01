@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 0.1.8
+
+- Smaller downloads. The macOS disk image is about 2.4 MB, down from 4.4 MB, and takes about 6 MB once installed. The Linux archive is now `.tar.xz`, about 4.4 MB instead of 8.3 MB.
+
 ### 0.1.7
 
 - On macOS, the capture screen now shows when enquadre was started hidden, for example at login. Before, the shortcut opened it out of sight.

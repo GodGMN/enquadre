@@ -1,0 +1,102 @@
+{
+  "method": "DMG or zip file length and total logical bytes of regular files in the installed app bundle, excluding symlinks. The macOS comparison ranks five measured competitor archives and the Enquadre candidate. App Store catalog-only entries have no measured archive or installed payload and stay unranked.",
+  "tools": [
+    {
+      "tool": "enquadre",
+      "version": "0.1.7 size candidate",
+      "download_bytes": 2358119,
+      "disk_bytes": 5998923,
+      "source": "dist/macos/enquadre-0.1.7-macos-arm64.dmg",
+      "paths": [
+        "Enquadre.app"
+      ],
+      "sha256": "6dea4356826b8086a8c7898aa3c238598a21c8f4ee3ec1c08b4f96e73765b04b",
+      "note": "Unpublished arm64 build. Developer ID app and DMG signatures verified. No notarization ticket."
+    },
+    {
+      "tool": "CleanShot X",
+      "version": "5.0.4",
+      "download_bytes": 48830731,
+      "disk_bytes": 69649929,
+      "source": "https://updates.getcleanshot.com/v3/CleanShot-X-5.0.4.dmg",
+      "paths": [
+        "/Applications/CleanShot X.app"
+      ],
+      "sha256": "6c185fa72f1b3c9c0523667c5092d123b1580b94d6f29b24421eb7286eceef77"
+    },
+    {
+      "tool": "Shottr",
+      "version": "1.10.0",
+      "download_bytes": 2587276,
+      "disk_bytes": 7266713,
+      "source": "https://shottr.cc/dl/Shottr-1.10.0b.dmg",
+      "paths": [
+        "/Applications/Shottr.app"
+      ],
+      "sha256": "2294be936928096f328fae2f82583c765cf5352c28b6942eabaed1cbf61369b4"
+    },
+    {
+      "tool": "Flameshot",
+      "version": "15.0.0",
+      "download_bytes": 38997972,
+      "disk_bytes": 92224726,
+      "source": "https://github.com/flameshot-org/flameshot/releases/download/v15.0.0/Flameshot-15.0.0-macos-arm64.dmg",
+      "paths": [
+        "/Users/microck/bench-mac-2/apps/Flameshot.app"
+      ],
+      "sha256": "ff2f63fb630992385a8738f45fb819051dd6a30ff87909a8e98bfbf21170df3d"
+    },
+    {
+      "tool": "ksnip",
+      "version": "1.10.1",
+      "download_bytes": 14585428,
+      "disk_bytes": 30828607,
+      "source": "https://github.com/ksnip/ksnip/releases/download/v1.10.1/ksnip-1.10.1.dmg",
+      "paths": [
+        "/Users/microck/bench-mac-2/apps/ksnip.app"
+      ],
+      "sha256": "a029364951e0377f3e625a7af70313d1266145a62185e8e127286b5564b11e08"
+    },
+    {
+      "tool": "Skitch",
+      "version": "2.9",
+      "download_bytes": 30439603,
+      "disk_bytes": 55484434,
+      "source": "https://cdn1.evernote.com/skitch/mac/release/Skitch-2.9.zip",
+      "paths": [
+        "/Users/microck/bench-mac-2/apps/Skitch.app"
+      ],
+      "sha256": "8757600d471ed0cac2cc4242c44f1a3c6f1fffe934037845d23392fc5eb81712"
+    },
+    {
+      "tool": "Lightshot",
+      "version": "2.22",
+      "disk_bytes": null,
+      "source": "https://itunes.apple.com/lookup?id=526298438&country=es",
+      "paths": [],
+      "note": "Apple catalog fileSizeBytes. App Store install requires administrator authorization.",
+      "app_store_download_bytes": 723808,
+      "download_bytes": null,
+      "download_note": "Mac App Store only. Its listed size is a compressed, processor-thinned download, not comparable to a full DMG or zip, so it is not ranked in the download column."
+    },
+    {
+      "tool": "Monosnap",
+      "version": "7.0",
+      "disk_bytes": null,
+      "source": "https://itunes.apple.com/lookup?id=540348655&country=es",
+      "paths": [],
+      "note": "Apple catalog fileSizeBytes. App Store install requires administrator authorization.",
+      "app_store_download_bytes": 20595328,
+      "download_bytes": null,
+      "download_note": "Mac App Store only. Its listed size is a compressed, processor-thinned download, not comparable to a full DMG or zip, so it is not ranked in the download column."
+    }
+  ],
+  "baseline": {
+    "tool": "enquadre",
+    "version": "0.1.7",
+    "source": "https://github.com/Microck/enquadre/releases/download/v0.1.7/enquadre-0.1.7-macos-arm64.dmg",
+    "download_bytes": 4406769,
+    "disk_bytes": 8273067,
+    "sha256": "d0218038a07b183f8cea2dfff383ba272267bd02ebd52c92ecb9f78cfae803f1"
+  }
+}

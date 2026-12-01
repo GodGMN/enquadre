@@ -47,7 +47,7 @@ pub fn run_on_image(command: &str, image: &RgbaImage) -> Result<Option<String>, 
         }
     };
     let path = dir.join("Enquadre capture.png");
-    let outcome = image.save_with_format(&path, image::ImageFormat::Png)
+    let outcome = crate::render::save_png(image, &path)
         .map_err(|e| e.to_string())
         .and_then(|()| run(command, &path));
     let _ = fs::remove_file(&path);

@@ -1,0 +1,2143 @@
+{
+  "method": "Ubuntu 24.04.4 default GNOME desktop amd64. Each APT plan starts from the same installed image. Download sums the new .deb files including default recommendations. Disk sums regular-file payload bytes for those packages. Enquadre uses the portable archive plus any missing runtime packages. Optional OCR, caches and filesystem overhead are excluded. See size-record.md for the image checksum, scope and AppImage alternative.",
+  "tools": [
+    {
+      "tool": "enquadre",
+      "download_bytes": 4365108,
+      "disk_bytes": 15146930,
+      "sha256": "d35de6a691f247439ababf5e5748e9a86455916d952cd3ae957a5d1f61c36737",
+      "version": "0.1.7 size candidate",
+      "source": "dist/linux/enquadre-0.1.7-linux-amd64.tar.xz",
+      "packages": [
+        {
+          "package": "enquadre-0.1.7-linux-amd64.tar.xz",
+          "download_bytes": 4365108,
+          "disk_bytes": 15146930,
+          "sha256": "d35de6a691f247439ababf5e5748e9a86455916d952cd3ae957a5d1f61c36737"
+        }
+      ]
+    },
+    {
+      "tool": "ksnip",
+      "version": "1.10.1-1build2",
+      "download_bytes": 17597496,
+      "disk_bytes": 67690954,
+      "packages": [
+        {
+          "package": "libdouble-conversion3_3.3.0-1build1_amd64.deb",
+          "download_bytes": 40294,
+          "disk_bytes": 85144,
+          "sha256": "856f534738da20fa9d8c271e17781fba3dc180bbbab116c22a0b569f6f506e25"
+        },
+        {
+          "package": "libpcre2-16-0_10.42-4ubuntu2.1_amd64.deb",
+          "download_bytes": 210092,
+          "disk_bytes": 580357,
+          "sha256": "06bba768fd16e6ea6f744114a0c500d9f5d98ee82630edf0d8a54f2175d3921b"
+        },
+        {
+          "package": "libqt5core5t64_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 2010540,
+          "disk_bytes": 5841840,
+          "sha256": "8fb5c6a51ae436fefc41e0c9ad7a363ba8ab6b35db727eff5a469de2ee9f52bc"
+        },
+        {
+          "package": "libmd4c0_0.4.8-1build1_amd64.deb",
+          "download_bytes": 42274,
+          "disk_bytes": 91767,
+          "sha256": "34fd2e7a7aa62ada2597cffd4529f086cb5058a6d7ac0048695254bd9fd882d7"
+        },
+        {
+          "package": "libqt5dbus5t64_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 219892,
+          "disk_bytes": 727792,
+          "sha256": "c40a1469d41339bb8888f35d7dc6327d4bdd634b69974eaaaabe1b03f8924344"
+        },
+        {
+          "package": "libqt5network5t64_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 722778,
+          "disk_bytes": 2442105,
+          "sha256": "1b331252a34b1eb66e6deb8012d45db993fe3eb27ac6ded4978c7886471659d6"
+        },
+        {
+          "package": "libxcb-xinerama0_1.15-1ubuntu2_amd64.deb",
+          "download_bytes": 5410,
+          "disk_bytes": 16317,
+          "sha256": "9fea44960e39646a22139f4daca03c3d26190e0dcecf2300b665ed23ea316b54"
+        },
+        {
+          "package": "libxcb-xinput0_1.15-1ubuntu2_amd64.deb",
+          "download_bytes": 33240,
+          "disk_bytes": 143325,
+          "sha256": "8ed274ebfa657a079895a0b60b399394db29305f4ad3fc29dc10558bed14bd7a"
+        },
+        {
+          "package": "libqt5gui5t64_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 3747576,
+          "disk_bytes": 12601473,
+          "sha256": "e2c8a969c3566bdad2b692c611ec0e6bbeaeed88db55e71bbd4f61a414b89252"
+        },
+        {
+          "package": "libqt5widgets5t64_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 2560968,
+          "disk_bytes": 7189809,
+          "sha256": "bdcb4395194d5062fcbda9ba70ae6d4deef75671d70140543d58ef34728dff53"
+        },
+        {
+          "package": "libqt5svg5_5.15.13-1_amd64.deb",
+          "download_bytes": 146010,
+          "disk_bytes": 452803,
+          "sha256": "b96fb780917887196ee0be72340f71387ee77f4565113c660b8b08c64c0ec316"
+        },
+        {
+          "package": "libkcolorpicker0_0.2.0-1build3_amd64.deb",
+          "download_bytes": 20744,
+          "disk_bytes": 73846,
+          "sha256": "bac84ff20b8e6a1b66560c6f6038369462c58b995785563b3efff4ff5295e035"
+        },
+        {
+          "package": "libkimageannotator-common_0.6.1-1build2_all.deb",
+          "download_bytes": 40690,
+          "disk_bytes": 269223,
+          "sha256": "e407ab52ca825c19e83a7fdd67e01c123649c72c84f1d001277a4a4a75669764"
+        },
+        {
+          "package": "libkimageannotator0_0.6.1-1build2_amd64.deb",
+          "download_bytes": 344296,
+          "disk_bytes": 1372237,
+          "sha256": "655395937db8bc4148e2334b7b1f6705b0e4ad5f5fe018e67af5fa24c3800b1a"
+        },
+        {
+          "package": "libqt5printsupport5t64_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 208366,
+          "disk_bytes": 708952,
+          "sha256": "7576b79215515f2a126da74d5542ed7769974d8e96069c7fd68a4f44e56b538e"
+        },
+        {
+          "package": "libqt5x11extras5_5.15.13-1_amd64.deb",
+          "download_bytes": 10922,
+          "disk_bytes": 30174,
+          "sha256": "2a6013a82155fa0825737ea115e64dd13f554cf06f1fb636a9dc052245103c2b"
+        },
+        {
+          "package": "libqt5xml5t64_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 124102,
+          "disk_bytes": 414357,
+          "sha256": "01defcb7aa581d1a744e9824394c783b38623fc51ecc500b75d52abedf8982af"
+        },
+        {
+          "package": "ksnip_1.10.1-1build2_amd64.deb",
+          "download_bytes": 578158,
+          "disk_bytes": 2938204,
+          "sha256": "c67f00766af0c891d3dcab883fc94306760de4402e86fb6dd689999a561643dd"
+        },
+        {
+          "package": "libqt5qml5_5.15.13+dfsg-1ubuntu0.1_amd64.deb",
+          "download_bytes": 1482036,
+          "disk_bytes": 4837191,
+          "sha256": "b27c6430066ba004d23af7f2191bfd73b67918f00d15059acf5a2e721c3ce4e6"
+        },
+        {
+          "package": "libqt5qmlmodels5_5.15.13+dfsg-1ubuntu0.1_amd64.deb",
+          "download_bytes": 202694,
+          "disk_bytes": 612417,
+          "sha256": "b38374c11623b258156679f8f44a4aee66995f7b87c7d749949aadecf1a4e658"
+        },
+        {
+          "package": "libqt5quick5_5.15.13+dfsg-1ubuntu0.1_amd64.deb",
+          "download_bytes": 1732980,
+          "disk_bytes": 5782741,
+          "sha256": "8cd382f273e4a8b061fa722146bfeeaff2ea63a612b42493f6630ac85925cd86"
+        },
+        {
+          "package": "libqt5waylandclient5_5.15.13-1_amd64.deb",
+          "download_bytes": 405284,
+          "disk_bytes": 1390632,
+          "sha256": "399bc67fb5efaf46293ff2d0b85a37cf5a3f2a52a9480b8e217448db5046949c"
+        },
+        {
+          "package": "libqt5waylandcompositor5_5.15.13-1_amd64.deb",
+          "download_bytes": 396034,
+          "disk_bytes": 1676585,
+          "sha256": "311b4d8c7864d699293fc95dd53d9618d14f07dcad9927179c92cdbb12f11e48"
+        },
+        {
+          "package": "qt5-gtk-platformtheme_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 124894,
+          "disk_bytes": 466223,
+          "sha256": "012dc2f4a452014257e6d51c451fc23128ffa4327f47e1597dd7e2c678f2f1cb"
+        },
+        {
+          "package": "qttranslations5-l10n_5.15.13-1_all.deb",
+          "download_bytes": 1964478,
+          "disk_bytes": 15425552,
+          "sha256": "d3f0cf32f644e3e03bc98d62a80cfe749ce5b26827a2285e30fdea29c05d66ae"
+        },
+        {
+          "package": "qtwayland5_5.15.13-1_amd64.deb",
+          "download_bytes": 222744,
+          "disk_bytes": 1519888,
+          "sha256": "43b114f81630a14b9906b1843c627512be6e3be434fa205e06b6cf6d0d9d1ecc"
+        }
+      ]
+    },
+    {
+      "tool": "flameshot",
+      "version": "12.1.0-2build2",
+      "download_bytes": 16918708,
+      "disk_bytes": 64901727,
+      "packages": [
+        {
+          "package": "libdouble-conversion3_3.3.0-1build1_amd64.deb",
+          "download_bytes": 40294,
+          "disk_bytes": 85144,
+          "sha256": "856f534738da20fa9d8c271e17781fba3dc180bbbab116c22a0b569f6f506e25"
+        },
+        {
+          "package": "libpcre2-16-0_10.42-4ubuntu2.1_amd64.deb",
+          "download_bytes": 210092,
+          "disk_bytes": 580357,
+          "sha256": "06bba768fd16e6ea6f744114a0c500d9f5d98ee82630edf0d8a54f2175d3921b"
+        },
+        {
+          "package": "libqt5core5t64_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 2010540,
+          "disk_bytes": 5841840,
+          "sha256": "8fb5c6a51ae436fefc41e0c9ad7a363ba8ab6b35db727eff5a469de2ee9f52bc"
+        },
+        {
+          "package": "libmd4c0_0.4.8-1build1_amd64.deb",
+          "download_bytes": 42274,
+          "disk_bytes": 91767,
+          "sha256": "34fd2e7a7aa62ada2597cffd4529f086cb5058a6d7ac0048695254bd9fd882d7"
+        },
+        {
+          "package": "libqt5dbus5t64_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 219892,
+          "disk_bytes": 727792,
+          "sha256": "c40a1469d41339bb8888f35d7dc6327d4bdd634b69974eaaaabe1b03f8924344"
+        },
+        {
+          "package": "libqt5network5t64_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 722778,
+          "disk_bytes": 2442105,
+          "sha256": "1b331252a34b1eb66e6deb8012d45db993fe3eb27ac6ded4978c7886471659d6"
+        },
+        {
+          "package": "libxcb-xinerama0_1.15-1ubuntu2_amd64.deb",
+          "download_bytes": 5410,
+          "disk_bytes": 16317,
+          "sha256": "9fea44960e39646a22139f4daca03c3d26190e0dcecf2300b665ed23ea316b54"
+        },
+        {
+          "package": "libxcb-xinput0_1.15-1ubuntu2_amd64.deb",
+          "download_bytes": 33240,
+          "disk_bytes": 143325,
+          "sha256": "8ed274ebfa657a079895a0b60b399394db29305f4ad3fc29dc10558bed14bd7a"
+        },
+        {
+          "package": "libqt5gui5t64_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 3747576,
+          "disk_bytes": 12601473,
+          "sha256": "e2c8a969c3566bdad2b692c611ec0e6bbeaeed88db55e71bbd4f61a414b89252"
+        },
+        {
+          "package": "libqt5widgets5t64_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 2560968,
+          "disk_bytes": 7189809,
+          "sha256": "bdcb4395194d5062fcbda9ba70ae6d4deef75671d70140543d58ef34728dff53"
+        },
+        {
+          "package": "libqt5svg5_5.15.13-1_amd64.deb",
+          "download_bytes": 146010,
+          "disk_bytes": 452803,
+          "sha256": "b96fb780917887196ee0be72340f71387ee77f4565113c660b8b08c64c0ec316"
+        },
+        {
+          "package": "flameshot_12.1.0-2build2_amd64.deb",
+          "download_bytes": 632476,
+          "disk_bytes": 2975018,
+          "sha256": "5ee93a5f36d3ed6a860c6d957d4fadd3e97ca6480392ce25b9eb3a1eb750a973"
+        },
+        {
+          "package": "grim_1.4.0+ds-2build2_amd64.deb",
+          "download_bytes": 16014,
+          "disk_bytes": 42748,
+          "sha256": "d263a2fd11e23bb8c751799561683293f23c2e2315f96527b96e244ef2d45c44"
+        },
+        {
+          "package": "libqt5qml5_5.15.13+dfsg-1ubuntu0.1_amd64.deb",
+          "download_bytes": 1482036,
+          "disk_bytes": 4837191,
+          "sha256": "b27c6430066ba004d23af7f2191bfd73b67918f00d15059acf5a2e721c3ce4e6"
+        },
+        {
+          "package": "libqt5qmlmodels5_5.15.13+dfsg-1ubuntu0.1_amd64.deb",
+          "download_bytes": 202694,
+          "disk_bytes": 612417,
+          "sha256": "b38374c11623b258156679f8f44a4aee66995f7b87c7d749949aadecf1a4e658"
+        },
+        {
+          "package": "libqt5quick5_5.15.13+dfsg-1ubuntu0.1_amd64.deb",
+          "download_bytes": 1732980,
+          "disk_bytes": 5782741,
+          "sha256": "8cd382f273e4a8b061fa722146bfeeaff2ea63a612b42493f6630ac85925cd86"
+        },
+        {
+          "package": "libqt5waylandclient5_5.15.13-1_amd64.deb",
+          "download_bytes": 405284,
+          "disk_bytes": 1390632,
+          "sha256": "399bc67fb5efaf46293ff2d0b85a37cf5a3f2a52a9480b8e217448db5046949c"
+        },
+        {
+          "package": "libqt5waylandcompositor5_5.15.13-1_amd64.deb",
+          "download_bytes": 396034,
+          "disk_bytes": 1676585,
+          "sha256": "311b4d8c7864d699293fc95dd53d9618d14f07dcad9927179c92cdbb12f11e48"
+        },
+        {
+          "package": "qt5-gtk-platformtheme_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 124894,
+          "disk_bytes": 466223,
+          "sha256": "012dc2f4a452014257e6d51c451fc23128ffa4327f47e1597dd7e2c678f2f1cb"
+        },
+        {
+          "package": "qttranslations5-l10n_5.15.13-1_all.deb",
+          "download_bytes": 1964478,
+          "disk_bytes": 15425552,
+          "sha256": "d3f0cf32f644e3e03bc98d62a80cfe749ce5b26827a2285e30fdea29c05d66ae"
+        },
+        {
+          "package": "qtwayland5_5.15.13-1_amd64.deb",
+          "download_bytes": 222744,
+          "disk_bytes": 1519888,
+          "sha256": "43b114f81630a14b9906b1843c627512be6e3be434fa205e06b6cf6d0d9d1ecc"
+        }
+      ]
+    },
+    {
+      "tool": "shutter",
+      "version": "0.99.2-4",
+      "download_bytes": 15074568,
+      "disk_bytes": 70853539,
+      "packages": [
+        {
+          "package": "imagemagick-6-common_8%3a6.9.12.98+dfsg1-5.2build2_all.deb",
+          "download_bytes": 69496,
+          "disk_bytes": 461585,
+          "sha256": "d8f682afd12a677aa8033947fe7df3a032aadec23573cc3d711c97eda6820319"
+        },
+        {
+          "package": "libfftw3-double3_3.3.10-1ubuntu3_amd64.deb",
+          "download_bytes": 838254,
+          "disk_bytes": 2317764,
+          "sha256": "ff9396076103b305efe741e9acff11d52a040c6d95527c0f2dbd11e82a11bab8"
+        },
+        {
+          "package": "liblqr-1-0_0.4.2-2.1build2_amd64.deb",
+          "download_bytes": 28510,
+          "disk_bytes": 57732,
+          "sha256": "9ed7d7a803ece6a6455f1ff607403eac4b8e7fa60ab19cbcfbc58389a5e2d508"
+        },
+        {
+          "package": "libraw23t64_0.21.2-2.1ubuntu0.24.04.1_amd64.deb",
+          "download_bytes": 378276,
+          "disk_bytes": 2344754,
+          "sha256": "132dc4d43c37d0507edad7f5bff2c2fa605a40362913d5d583fb19b931d626da"
+        },
+        {
+          "package": "libmagickcore-6.q16-7t64_8%3a6.9.12.98+dfsg1-5.2build2_amd64.deb",
+          "download_bytes": 1811366,
+          "disk_bytes": 6674600,
+          "sha256": "0e063cfdeb994267b75a6d5b633d9a52ec8d5684fb2424ce7578fb37df09cd6f"
+        },
+        {
+          "package": "libimage-magick-q16-perl_8%3a6.9.12.98+dfsg1-5.2build2_amd64.deb",
+          "download_bytes": 105416,
+          "disk_bytes": 457392,
+          "sha256": "eed76cda29bd22910d4c5d5054d78b467fded3b5c043699d3772aef3942145b1"
+        },
+        {
+          "package": "libimage-magick-perl_8%3a6.9.12.98+dfsg1-5.2build2_all.deb",
+          "download_bytes": 40124,
+          "disk_bytes": 53110,
+          "sha256": "94efe5b2c1130ea0915751c58cdb0da5423dc55ba0415cd2ced4db8656fa3bef"
+        },
+        {
+          "package": "libmagickwand-6.q16-7t64_8%3a6.9.12.98+dfsg1-5.2build2_amd64.deb",
+          "download_bytes": 318196,
+          "disk_bytes": 1321279,
+          "sha256": "ad2fd826b05f25565a62f84594dcc11d47d5337a61f76f41c1a1619a3d9ac60f"
+        },
+        {
+          "package": "fonts-tuffy_20120614-3_all.deb",
+          "download_bytes": 231008,
+          "disk_bytes": 560805,
+          "sha256": "c204ca70eb2fbb8e9d5cc0959fb17a2170091c0283ddbf7301084aebdbdb8b7b"
+        },
+        {
+          "package": "gir1.2-ayatanaappindicator3-0.1_0.5.93-1build3_amd64.deb",
+          "download_bytes": 5838,
+          "disk_bytes": 16473,
+          "sha256": "27152eb8b489d6b2ce3f2a839f353135ed24be4e3417c35bef8b15fd6b342893"
+        },
+        {
+          "package": "libgoocanvas-2.0-common_2.0.4-1build3_all.deb",
+          "download_bytes": 120364,
+          "disk_bytes": 1688499,
+          "sha256": "53b87a07065d6a30d2e6ac085ff40d4f46ed0e1cc45f4bd69cd0d34e7a412fd7"
+        },
+        {
+          "package": "libgoocanvas-2.0-9_2.0.4-1build3_amd64.deb",
+          "download_bytes": 101490,
+          "disk_bytes": 291978,
+          "sha256": "d5cdba76b45ad963f56edc6f59ae79f1393af815b245a9aacb2b918740b259fc"
+        },
+        {
+          "package": "gir1.2-goocanvas-2.0_2.0.4-1build3_amd64.deb",
+          "download_bytes": 15610,
+          "disk_bytes": 58371,
+          "sha256": "28642e73661910692d756feedb61c2ca8379c185d9f237719198f5bd0613b157"
+        },
+        {
+          "package": "imagemagick-6.q16_8%3a6.9.12.98+dfsg1-5.2build2_amd64.deb",
+          "download_bytes": 254016,
+          "disk_bytes": 464916,
+          "sha256": "5dd63a2b9343783caa918c6d74d0dfb708ff7b6ebf5b5d4a22ef9c8adbc73f2f"
+        },
+        {
+          "package": "imagemagick_8%3a6.9.12.98+dfsg1-5.2build2_amd64.deb",
+          "download_bytes": 14224,
+          "disk_bytes": 61237,
+          "sha256": "8b072461337a6ed7f03feef46c9b68f7668ba7d625332c590785431676864c17"
+        },
+        {
+          "package": "libarchive-zip-perl_1.68-1_all.deb",
+          "download_bytes": 90188,
+          "disk_bytes": 280362,
+          "sha256": "44273c5a4315f3ef76c43d6cf15ff40f4075a787d8d6005d81275c2dc88035e2"
+        },
+        {
+          "package": "libcarp-always-perl_0.16-1_all.deb",
+          "download_bytes": 7644,
+          "disk_bytes": 9046,
+          "sha256": "09131076b1778a8d9534f67b68c1e79066ad9284b6b06043dd0fb2ffe4eaf342"
+        },
+        {
+          "package": "libcgi-pm-perl_4.63-1_all.deb",
+          "download_bytes": 184594,
+          "disk_bytes": 425910,
+          "sha256": "d335dac2d8ec9f650d5ef67db4a4327bd0754c308ea6c721a95b248f424c3417"
+        },
+        {
+          "package": "libfcgi0t64_2.4.2-2.1ubuntu0.24.04.1_amd64.deb",
+          "download_bytes": 27030,
+          "disk_bytes": 73447,
+          "sha256": "f950b2c803cbc13c86ca281dd5f8f9e319537d687daa816daaf9b701ebfd295d"
+        },
+        {
+          "package": "libfcgi-perl_0.82+ds-3build2_amd64.deb",
+          "download_bytes": 21684,
+          "disk_bytes": 51184,
+          "sha256": "c92bd5ade7d058a6433fb0b22b7ec8eab00e273c1f1297edc9dde69eb65c17a3"
+        },
+        {
+          "package": "libcgi-fast-perl_1%3a2.17-1_all.deb",
+          "download_bytes": 10300,
+          "disk_bytes": 15163,
+          "sha256": "69469da80e784c300913b062a42a7e1ee50571b828aa179908fc484ecc891d01"
+        },
+        {
+          "package": "libsub-name-perl_0.27-1build3_amd64.deb",
+          "download_bytes": 10768,
+          "disk_bytes": 23105,
+          "sha256": "6d0cc7f6c7614cc15e18af16bdb8e5b8590a9d28c3c57074440957bea760bda6"
+        },
+        {
+          "package": "libclass-accessor-perl_0.51-2_all.deb",
+          "download_bytes": 21446,
+          "disk_bytes": 38884,
+          "sha256": "a2c4973739a234a12de54d12aa557c14f2ec4da466f1b6e32d3a5902f78c0a0a"
+        },
+        {
+          "package": "libclass-data-inheritable-perl_0.08-3_all.deb",
+          "download_bytes": 8084,
+          "disk_bytes": 9531,
+          "sha256": "6d989a0a6ae168883c9abcb4443cb81e53f86ce4f73baf18a886a91e1d75b667"
+        },
+        {
+          "package": "libcommon-sense-perl_3.75-3build3_amd64.deb",
+          "download_bytes": 20430,
+          "disk_bytes": 30651,
+          "sha256": "bd02c616357cd9e47f4e7a077ec96387b91f3b840dfd9be8c02efcfbe5882655"
+        },
+        {
+          "package": "libcompress-raw-lzma-perl_2.209-1build2_amd64.deb",
+          "download_bytes": 35118,
+          "disk_bytes": 111947,
+          "sha256": "1466dec8162be3f8e1a4230ebe8d1a05c03a188f43cc12303376ddf3ed938a7c"
+        },
+        {
+          "package": "libcpanel-json-xs-perl_4.37-1ubuntu0.1_amd64.deb",
+          "download_bytes": 114362,
+          "disk_bytes": 256286,
+          "sha256": "5235544c43c1fa96956333ef1740466c046e0d79ba07ce3d494b06a07b9cc976"
+        },
+        {
+          "package": "libcrypt-openssl-bignum-perl_0.09-2build5_amd64.deb",
+          "download_bytes": 23516,
+          "disk_bytes": 68149,
+          "sha256": "bb0f99449b470c87ecf2e4e6b118ff3d195c25af43516514beb02846d4fa762d"
+        },
+        {
+          "package": "libcrypt-openssl-random-perl_0.15-3build4_amd64.deb",
+          "download_bytes": 9546,
+          "disk_bytes": 21919,
+          "sha256": "b1c7f93b7606b0445ff50122cae69fcb00f17bf7331e395cb165a894f1312239"
+        },
+        {
+          "package": "libcrypt-openssl-rsa-perl_0.33-3build4_amd64.deb",
+          "download_bytes": 21598,
+          "disk_bytes": 57523,
+          "sha256": "6c43ee46c469936061974dde28495e1a88bfb180f885d6d9c52e7b2975b8a912"
+        },
+        {
+          "package": "libdigest-hmac-perl_1.04+dfsg-2_all.deb",
+          "download_bytes": 9060,
+          "disk_bytes": 12173,
+          "sha256": "415383ab99403581b19938a6f088915c8ec0d320914c624bfc2a2f0936fecc8f"
+        },
+        {
+          "package": "libfcgi-bin_2.4.2-2.1ubuntu0.24.04.1_amd64.deb",
+          "download_bytes": 11154,
+          "disk_bytes": 22697,
+          "sha256": "3917a10163875bdc3312c48d84c1baca2b634afc937abd47533d8de3e688589a"
+        },
+        {
+          "package": "libfile-copy-recursive-perl_0.45-4_all.deb",
+          "download_bytes": 16508,
+          "disk_bytes": 35332,
+          "sha256": "aaa871ab09edc2ccb5090fa532b74cef629419c540bdc6152832f01567666952"
+        },
+        {
+          "package": "libfile-which-perl_1.27-2_all.deb",
+          "download_bytes": 12512,
+          "disk_bytes": 19151,
+          "sha256": "b6739ffa79ccb68591baea7175297d554b47e77358368a6a8aa980335099d163"
+        },
+        {
+          "package": "libgoocanvas2-cairotypes-perl_0.001-2build4_amd64.deb",
+          "download_bytes": 7708,
+          "disk_bytes": 20078,
+          "sha256": "b61b7d2c86cc0638ec1067d185f27f94bf7bffb97d55d2c200af0ee383f5406e"
+        },
+        {
+          "package": "libgoocanvas2-perl_0.06-3_all.deb",
+          "download_bytes": 8454,
+          "disk_bytes": 12196,
+          "sha256": "f5cc95393585a50c6ba7e7d4f8c4cffe1af3fd2ab2b950acac3aace5d7ac7a95"
+        },
+        {
+          "package": "libreadonly-perl_2.050-3_all.deb",
+          "download_bytes": 19860,
+          "disk_bytes": 40387,
+          "sha256": "a0c4f7c3a92611998ca5403632767053cd20e8a17c9cbdadfbd858fce0ed8144"
+        },
+        {
+          "package": "libgtk3-imageview-perl_10-2_all.deb",
+          "download_bytes": 15184,
+          "disk_bytes": 45671,
+          "sha256": "f3c9c1ffa9c5ff90f4d611fd7dc1d2070030f91df3514670d503066d5270c497"
+        },
+        {
+          "package": "libimage-exiftool-perl_12.76+dfsg-1_all.deb",
+          "download_bytes": 3900696,
+          "disk_bytes": 23767586,
+          "sha256": "4e9c3d6c9804a4ffb19721be60f67ed9b58fb9807cc267f54223f3c05fd3c11f"
+        },
+        {
+          "package": "libimath-3-1-29t64_3.1.9-3.1ubuntu2_amd64.deb",
+          "download_bytes": 72248,
+          "disk_bytes": 316310,
+          "sha256": "7b62292db74bab20ccea4db0039b5c7e720aec36aeed4a405d8da4c2c60b29c8"
+        },
+        {
+          "package": "libio-compress-brotli-perl_0.004001-2build3_amd64.deb",
+          "download_bytes": 16606,
+          "disk_bytes": 35703,
+          "sha256": "4621fbcfee472707c5297cdb57d2eac2edbdeac58b8ffd895d433060f4664a4d"
+        },
+        {
+          "package": "libtypes-serialiser-perl_1.01-1_all.deb",
+          "download_bytes": 11552,
+          "disk_bytes": 16973,
+          "sha256": "9a3ac11319c9cd681f901673716734252b5d8471af859bf41752065d2f1cd42f"
+        },
+        {
+          "package": "libjson-xs-perl_4.040-0ubuntu0.24.04.1_amd64.deb",
+          "download_bytes": 83724,
+          "disk_bytes": 176818,
+          "sha256": "09919da3666cd8d2403632ff858cabaaf36732d10854b9c265db4462e940ec19"
+        },
+        {
+          "package": "libjson-maybexs-perl_1.004005-1_all.deb",
+          "download_bytes": 11318,
+          "disk_bytes": 17023,
+          "sha256": "eba23479473623c69052672464077c385482201880b182a81b562ed9ed3153a5"
+        },
+        {
+          "package": "libjson-perl_4.10000-1_all.deb",
+          "download_bytes": 81896,
+          "disk_bytes": 223013,
+          "sha256": "b88095b0b6307650f581c17240ea2cc7ba1676c6f7eb72b0066eaf159215d926"
+        },
+        {
+          "package": "libjxr0t64_1.2~git20170615.f752187-5.1ubuntu2_amd64.deb",
+          "download_bytes": 181394,
+          "disk_bytes": 397580,
+          "sha256": "9de792bc7484e00b1251f4deaf4b49c7c653397eeef3c78e389607f3fffdc6e2"
+        },
+        {
+          "package": "libjxr-tools_1.2~git20170615.f752187-5.1ubuntu2_amd64.deb",
+          "download_bytes": 15756,
+          "disk_bytes": 59655,
+          "sha256": "21813c3f99a07cf8a2955ad1ca9de4c0171d894060ea6df29a43b6dc9c6e86a1"
+        },
+        {
+          "package": "libopenexr-3-1-30_3.1.5-5.1build3_amd64.deb",
+          "download_bytes": 1004380,
+          "disk_bytes": 4448222,
+          "sha256": "646d78a860e71d02414df08644f70125e670fb90e8f5d834a7cefd732a9eadfe"
+        },
+        {
+          "package": "libmagickcore-6.q16-7-extra_8%3a6.9.12.98+dfsg1-5.2build2_amd64.deb",
+          "download_bytes": 70054,
+          "disk_bytes": 280615,
+          "sha256": "85e8411f39b610fa5c94f646f89fbd4e24296928ecb44df01862d28a6f387b85"
+        },
+        {
+          "package": "libmime-charset-perl_1.013.1-2_all.deb",
+          "download_bytes": 31022,
+          "disk_bytes": 75414,
+          "sha256": "dadcd0c5e774a1f917d99a39754004ddcdacd3bcfefe9cad48d60a3dd83311b2"
+        },
+        {
+          "package": "libnet-dbus-glib-perl_0.33.0-4build4_amd64.deb",
+          "download_bytes": 10220,
+          "disk_bytes": 27528,
+          "sha256": "726ad005a80e771ae9143146a2100dca1d6519a9048c661316ba2aec04b10e76"
+        },
+        {
+          "package": "libnet-oauth-perl_0.28-4_all.deb",
+          "download_bytes": 65288,
+          "disk_bytes": 111666,
+          "sha256": "77e9bd325e1ee7b3ae259778df20bf3f9305fa995b1b93f0542b966536e67d70"
+        },
+        {
+          "package": "libnetpbm11t64_2%3a11.05.02-1.1build1_amd64.deb",
+          "download_bytes": 113666,
+          "disk_bytes": 315496,
+          "sha256": "a6d9151a49a94a94b36b4158d343072fedafd9333aac7f6a677e0615459c1555"
+        },
+        {
+          "package": "libnumber-bytes-human-perl_0.11-4_all.deb",
+          "download_bytes": 13748,
+          "disk_bytes": 25869,
+          "sha256": "e2d0b4f6ee4255bb7b80acf6220b4ba3ac965d80690114fc5f4932d4315f8431"
+        },
+        {
+          "package": "libpango-perl_1.227-4build4_amd64.deb",
+          "download_bytes": 144264,
+          "disk_bytes": 398831,
+          "sha256": "e752f13be7838acca6f360ea567294411418442798e70dd5a1b93dc62e90dbf6"
+        },
+        {
+          "package": "libpath-class-perl_0.37-4_all.deb",
+          "download_bytes": 36764,
+          "disk_bytes": 69980,
+          "sha256": "b4313b4c6895766f811d230d5f837d1b5e15daecd371d61296e0605693ae7021"
+        },
+        {
+          "package": "libproc-processtable-perl_0.636-1build3_amd64.deb",
+          "download_bytes": 35692,
+          "disk_bytes": 79238,
+          "sha256": "08b92841e13b2c955b9bedc276b632487982449c529b31acff0b2aecc4aff335"
+        },
+        {
+          "package": "libproc-simple-perl_1.32-3_all.deb",
+          "download_bytes": 15724,
+          "disk_bytes": 33793,
+          "sha256": "1786fbcdeebe7efc46c5af897c4ef18b614dffa8282edd2fe03d04dcdbba3d19"
+        },
+        {
+          "package": "libsombok3_2.4.0-2build1_amd64.deb",
+          "download_bytes": 29390,
+          "disk_bytes": 109405,
+          "sha256": "3f71c7194df98c3d6e22e734081aa145865335a1a740b3f6dcef02127270be66"
+        },
+        {
+          "package": "libsort-naturally-perl_1.03-4_all.deb",
+          "download_bytes": 13066,
+          "disk_bytes": 28933,
+          "sha256": "67cb7bb19a8b9406b13682296ff1df5848fd46d08338def2ec7ad50cb8b253fd"
+        },
+        {
+          "package": "libunicode-linebreak-perl_0.0.20190101-1build7_amd64.deb",
+          "download_bytes": 92638,
+          "disk_bytes": 227960,
+          "sha256": "40426779856c8ec98db49dc88df664ef7ad914cf9db0a6169f89564c60a6395b"
+        },
+        {
+          "package": "libwww-mechanize-perl_2.18-1ubuntu1_all.deb",
+          "download_bytes": 93134,
+          "disk_bytes": 210574,
+          "sha256": "0e36932bc937d1f59912cb34da808a2b5edd22feb370a38abdd11fed066bbf30"
+        },
+        {
+          "package": "libx11-protocol-other-perl_31-1_all.deb",
+          "download_bytes": 189028,
+          "disk_bytes": 508438,
+          "sha256": "df50baa1ade5a73d049b5555558b05cc1e70bed748523f81ac98ccd446e8a5f5"
+        },
+        {
+          "package": "libxml-namespacesupport-perl_1.12-2_all.deb",
+          "download_bytes": 13516,
+          "disk_bytes": 27453,
+          "sha256": "fa5c5ba9beb445220d9c73282f0845bfc3a0e1481e324175792b07155276807b"
+        },
+        {
+          "package": "libxml-sax-base-perl_1.09-3_all.deb",
+          "download_bytes": 18948,
+          "disk_bytes": 134674,
+          "sha256": "08ed3ee24927c53638871d2be63d5dd9c0f1f42a58124b4b28c776bb8f0b5888"
+        },
+        {
+          "package": "libxml-sax-perl_1.02+dfsg-3_all.deb",
+          "download_bytes": 56972,
+          "disk_bytes": 137361,
+          "sha256": "c75639a373b5873248e03c53ae204e0832e5b9addc22b6484e3851141868af65"
+        },
+        {
+          "package": "libxml-libxml-perl_2.0207+dfsg+really+2.0134-1build4_amd64.deb",
+          "download_bytes": 303984,
+          "disk_bytes": 891337,
+          "sha256": "9fb537ee60e15fd709b3315fcf963ce501d11894938e0e732108a410042bbba6"
+        },
+        {
+          "package": "libxml-sax-expat-perl_0.51-2_all.deb",
+          "download_bytes": 8644,
+          "disk_bytes": 23895,
+          "sha256": "e2814fb2a72dacbbfdaf83579f985101506093ec8161b339f0c3b5d7a5f405cc"
+        },
+        {
+          "package": "libxml-simple-perl_2.25-2_all.deb",
+          "download_bytes": 64060,
+          "disk_bytes": 151735,
+          "sha256": "bb35ef6cea41956acbbbbb5c0c6b8d1be3304f0c07f737cf2fe6fa3d4232046b"
+        },
+        {
+          "package": "netpbm_2%3a11.05.02-1.1build1_amd64.deb",
+          "download_bytes": 2054234,
+          "disk_bytes": 8231047,
+          "sha256": "a7660b8d53a93f9e72bd14eae321bc680aea6ac70c99c01949def9d770f16133"
+        },
+        {
+          "package": "shutter_0.99.2-4_all.deb",
+          "download_bytes": 1182006,
+          "disk_bytes": 10782127,
+          "sha256": "aba124a7063c68ccb89766e99c3e69d983f182798e12fa1ca78d39a50fa40e46"
+        }
+      ]
+    },
+    {
+      "tool": "kde-spectacle",
+      "version": "23.08.5-0ubuntu3",
+      "download_bytes": 124169860,
+      "disk_bytes": 434809954,
+      "packages": [
+        {
+          "package": "libdouble-conversion3_3.3.0-1build1_amd64.deb",
+          "download_bytes": 40294,
+          "disk_bytes": 85144,
+          "sha256": "856f534738da20fa9d8c271e17781fba3dc180bbbab116c22a0b569f6f506e25"
+        },
+        {
+          "package": "libpcre2-16-0_10.42-4ubuntu2.1_amd64.deb",
+          "download_bytes": 210092,
+          "disk_bytes": 580357,
+          "sha256": "06bba768fd16e6ea6f744114a0c500d9f5d98ee82630edf0d8a54f2175d3921b"
+        },
+        {
+          "package": "libqt5core5t64_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 2010540,
+          "disk_bytes": 5841840,
+          "sha256": "8fb5c6a51ae436fefc41e0c9ad7a363ba8ab6b35db727eff5a469de2ee9f52bc"
+        },
+        {
+          "package": "libmd4c0_0.4.8-1build1_amd64.deb",
+          "download_bytes": 42274,
+          "disk_bytes": 91767,
+          "sha256": "34fd2e7a7aa62ada2597cffd4529f086cb5058a6d7ac0048695254bd9fd882d7"
+        },
+        {
+          "package": "libqt5dbus5t64_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 219892,
+          "disk_bytes": 727792,
+          "sha256": "c40a1469d41339bb8888f35d7dc6327d4bdd634b69974eaaaabe1b03f8924344"
+        },
+        {
+          "package": "libqt5network5t64_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 722778,
+          "disk_bytes": 2442105,
+          "sha256": "1b331252a34b1eb66e6deb8012d45db993fe3eb27ac6ded4978c7886471659d6"
+        },
+        {
+          "package": "libxcb-xinerama0_1.15-1ubuntu2_amd64.deb",
+          "download_bytes": 5410,
+          "disk_bytes": 16317,
+          "sha256": "9fea44960e39646a22139f4daca03c3d26190e0dcecf2300b665ed23ea316b54"
+        },
+        {
+          "package": "libxcb-xinput0_1.15-1ubuntu2_amd64.deb",
+          "download_bytes": 33240,
+          "disk_bytes": 143325,
+          "sha256": "8ed274ebfa657a079895a0b60b399394db29305f4ad3fc29dc10558bed14bd7a"
+        },
+        {
+          "package": "libqt5gui5t64_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 3747576,
+          "disk_bytes": 12601473,
+          "sha256": "e2c8a969c3566bdad2b692c611ec0e6bbeaeed88db55e71bbd4f61a414b89252"
+        },
+        {
+          "package": "libqt5qml5_5.15.13+dfsg-1ubuntu0.1_amd64.deb",
+          "download_bytes": 1482036,
+          "disk_bytes": 4837191,
+          "sha256": "b27c6430066ba004d23af7f2191bfd73b67918f00d15059acf5a2e721c3ce4e6"
+        },
+        {
+          "package": "libqt5qmlmodels5_5.15.13+dfsg-1ubuntu0.1_amd64.deb",
+          "download_bytes": 202694,
+          "disk_bytes": 612417,
+          "sha256": "b38374c11623b258156679f8f44a4aee66995f7b87c7d749949aadecf1a4e658"
+        },
+        {
+          "package": "libqt5quick5_5.15.13+dfsg-1ubuntu0.1_amd64.deb",
+          "download_bytes": 1732980,
+          "disk_bytes": 5782741,
+          "sha256": "8cd382f273e4a8b061fa722146bfeeaff2ea63a612b42493f6630ac85925cd86"
+        },
+        {
+          "package": "qml-module-qtquick-window2_5.15.13+dfsg-1ubuntu0.1_amd64.deb",
+          "download_bytes": 26172,
+          "disk_bytes": 119049,
+          "sha256": "1ef8117db0779096275c458c0077c24f19e63e4b1a884159cb41d9a9747aef80"
+        },
+        {
+          "package": "libqt5qmlworkerscript5_5.15.13+dfsg-1ubuntu0.1_amd64.deb",
+          "download_bytes": 33576,
+          "disk_bytes": 108543,
+          "sha256": "78711de2b9d63c197b74aa689a5edbccbfb191aabcac519eea1543fcd875844e"
+        },
+        {
+          "package": "qml-module-qtquick2_5.15.13+dfsg-1ubuntu0.1_amd64.deb",
+          "download_bytes": 33690,
+          "disk_bytes": 267923,
+          "sha256": "cf5b35bf15e09510abd8581bbcdc36e8cb4dd0ca02c5591b946eac1815394753"
+        },
+        {
+          "package": "qml-module-qtgraphicaleffects_5.15.13-1_amd64.deb",
+          "download_bytes": 74418,
+          "disk_bytes": 558931,
+          "sha256": "dfc9e65070aea2ff37d87f9fc54f34ae2aa65ea26b2036e693d9f4e70a78b0cd"
+        },
+        {
+          "package": "qml-module-qtqml_5.15.13+dfsg-1ubuntu0.1_amd64.deb",
+          "download_bytes": 17262,
+          "disk_bytes": 72372,
+          "sha256": "8ef4797d54b154423d8ead2d8e3cb9efd193372918d3713c53ba9bd370b0a0e3"
+        },
+        {
+          "package": "qml-module-qtqml-models2_5.15.13+dfsg-1ubuntu0.1_amd64.deb",
+          "download_bytes": 18148,
+          "disk_bytes": 94900,
+          "sha256": "b77ea1a6aa54d33cb6b2dd6da06b864464cd3211d558517cd85d30864bbded1e"
+        },
+        {
+          "package": "qml-module-qtquick-layouts_5.15.13+dfsg-1ubuntu0.1_amd64.deb",
+          "download_bytes": 54592,
+          "disk_bytes": 215628,
+          "sha256": "e250a14ce124b5e54ee612d28c505c70a4ec65ebbb6a43434ea033c1d641b2f2"
+        },
+        {
+          "package": "libqt5widgets5t64_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 2560968,
+          "disk_bytes": 7189809,
+          "sha256": "bdcb4395194d5062fcbda9ba70ae6d4deef75671d70140543d58ef34728dff53"
+        },
+        {
+          "package": "qml-module-qtquick-controls_5.15.13-1_amd64.deb",
+          "download_bytes": 573708,
+          "disk_bytes": 3188387,
+          "sha256": "3b6ed58e5dffcb06fb1fd8ccecbae5ff51e53c812f487bc6dedbafb671dffb83"
+        },
+        {
+          "package": "libva2_2.20.0-2ubuntu0.1_amd64.deb",
+          "download_bytes": 66302,
+          "disk_bytes": 198154,
+          "sha256": "0dfc119924ed39f1e69110ed2facb276abc5f2682f02b4bc377470502a395f64"
+        },
+        {
+          "package": "libigdgmm12_22.3.17+ds1-1_amd64.deb",
+          "download_bytes": 144612,
+          "disk_bytes": 641815,
+          "sha256": "7c7d9d18b18a8f07c470bdc4f4805c7a2003ba792a4ce92ceb88024746895d7a"
+        },
+        {
+          "package": "intel-media-va-driver_24.1.0+dfsg1-1ubuntu0.1_amd64.deb",
+          "download_bytes": 3163256,
+          "disk_bytes": 13598015,
+          "sha256": "fb90d8cea05330b4741899d1635338f7487fd9ea3fb69da026233cf2f2a97e32"
+        },
+        {
+          "package": "libkf5activities5_5.115.0-0ubuntu3_amd64.deb",
+          "download_bytes": 74318,
+          "disk_bytes": 239697,
+          "sha256": "c080ec8cb36d8fa153b7adb8e3394d3837edc051f6356eaaaa5807630f963486"
+        },
+        {
+          "package": "kactivities-bin_5.115.0-0ubuntu3_amd64.deb",
+          "download_bytes": 14868,
+          "disk_bytes": 52025,
+          "sha256": "ca595fb00d98e1a9f5de1ae24ddc2916332ae4c9eab05e4925b64a578a3258e7"
+        },
+        {
+          "package": "libqt5sql5t64_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 121962,
+          "disk_bytes": 402157,
+          "sha256": "b03b73eda8d1a7c441c8e23d9e87644aec97cbfc0fcafb2a557269f3981483e1"
+        },
+        {
+          "package": "libqt5sql5-sqlite_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 51504,
+          "disk_bytes": 217703,
+          "sha256": "81b377bd7e2faa6c1930d60ad71f72be9661705de7a7ecc6179dd2881d276762"
+        },
+        {
+          "package": "libkf5config-data_5.115.0-0ubuntu5_all.deb",
+          "download_bytes": 105088,
+          "disk_bytes": 561374,
+          "sha256": "90c7ba241f2b1b88e64d8cbe2f91108692b53e5022d0f11fff2e00c7cc3c864a"
+        },
+        {
+          "package": "libkf5configcore5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 147254,
+          "disk_bytes": 465057,
+          "sha256": "5b18c12ed477e3d26b02fb6d7deb6a75f89d00b93498673558defcdfdc0ad5db"
+        },
+        {
+          "package": "libkf5coreaddons-data_5.115.0-0ubuntu5_all.deb",
+          "download_bytes": 148568,
+          "disk_bytes": 831246,
+          "sha256": "e44f71305e57cf6816478abe46031e4d18649edb8adfb8e33257ea46498222d2"
+        },
+        {
+          "package": "libkf5coreaddons5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 273886,
+          "disk_bytes": 776937,
+          "sha256": "fe7e9cb3840846e02cced54898121ddb4c61cc18f79ac112c55a120d67e34887"
+        },
+        {
+          "package": "libqt5x11extras5_5.15.13-1_amd64.deb",
+          "download_bytes": 10922,
+          "disk_bytes": 30174,
+          "sha256": "2a6013a82155fa0825737ea115e64dd13f554cf06f1fb636a9dc052245103c2b"
+        },
+        {
+          "package": "libkf5crash5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 20376,
+          "disk_bytes": 51560,
+          "sha256": "bc869e8ef0b11513a048a3e903ccda5c7805c9bd46cad9d37e2b0d5177dc765b"
+        },
+        {
+          "package": "libkf5dbusaddons-data_5.115.0-0ubuntu5_all.deb",
+          "download_bytes": 19906,
+          "disk_bytes": 63990,
+          "sha256": "21061f463d52f2bb0296463571eba33746ccf7de79d7600b5ab8781f170f7f88"
+        },
+        {
+          "package": "libkf5dbusaddons5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 40582,
+          "disk_bytes": 124064,
+          "sha256": "21388a25162f7975a41b20a54d511be3302afaf3104c4930170f303d69f8265c"
+        },
+        {
+          "package": "libkf5i18n-data_5.115.0-0ubuntu6_all.deb",
+          "download_bytes": 1200592,
+          "disk_bytes": 16193700,
+          "sha256": "b95b643d3a004117e1749b1056e67be704c3e126b77fcce043c1b932c9ea9470"
+        },
+        {
+          "package": "libkf5i18n5_5.115.0-0ubuntu6_amd64.deb",
+          "download_bytes": 120144,
+          "disk_bytes": 411970,
+          "sha256": "7544f307bba30ab356b19dd88a039e0226cd6c8bc268addbe48ac0c800668dfc"
+        },
+        {
+          "package": "libkf5service-data_5.115.0-0ubuntu4_all.deb",
+          "download_bytes": 76796,
+          "disk_bytes": 334604,
+          "sha256": "99f0484c5d7c41dc45993d2bc0c0df1cfadc48d262702bc4018163a13a543bc4"
+        },
+        {
+          "package": "libqt5xml5t64_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 124102,
+          "disk_bytes": 414357,
+          "sha256": "01defcb7aa581d1a744e9824394c783b38623fc51ecc500b75d52abedf8982af"
+        },
+        {
+          "package": "libkf5service5_5.115.0-0ubuntu4_amd64.deb",
+          "download_bytes": 200792,
+          "disk_bytes": 561991,
+          "sha256": "862c54197e9db1c884d8aafb6940e86ace1a70a00bc5395a3d47caf0c80bd55d"
+        },
+        {
+          "package": "libkf5service-bin_5.115.0-0ubuntu4_amd64.deb",
+          "download_bytes": 50508,
+          "disk_bytes": 71083,
+          "sha256": "8d93ec17be2235bdfa2a4b131aaa2e1c5645f47f84c8f2194a4a9a68fddd7827"
+        },
+        {
+          "package": "kded5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 60890,
+          "disk_bytes": 122594,
+          "sha256": "0ea404f41f3c0a68762d9223505b8fa04d29c172a2a6e6fb16e0fd78f6350012"
+        },
+        {
+          "package": "libkf5archive-data_5.115.0-0ubuntu5_all.deb",
+          "download_bytes": 51168,
+          "disk_bytes": 322518,
+          "sha256": "e89c48d21bda9fcbd883cb4a7ecf60a927664c7cbe0c15f1154d93b258dea0c1"
+        },
+        {
+          "package": "libkf5archive5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 97406,
+          "disk_bytes": 269148,
+          "sha256": "4fe8022579f789c313a8c5d1d2bafe17b3c1f21d886ab415a9eabda2d1b852a8"
+        },
+        {
+          "package": "libkf5auth-data_5.115.0-0ubuntu5_all.deb",
+          "download_bytes": 28004,
+          "disk_bytes": 101239,
+          "sha256": "fb2e74a4c06220cb4cbcf86465bfe57e8256b83d30c2977b833d512ccdc7c3a2"
+        },
+        {
+          "package": "libpolkit-qt5-1-1_0.200.0-1build4_amd64.deb",
+          "download_bytes": 60022,
+          "disk_bytes": 215100,
+          "sha256": "afd69c369c1059ce2d188be56bef751ffd033a9ee38adf1162293f2f833fbc67"
+        },
+        {
+          "package": "libkf5authcore5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 57500,
+          "disk_bytes": 212115,
+          "sha256": "169c00f409b5c44b85b5d87da42aeb0036b69348a88392077f2062a154b6f78c"
+        },
+        {
+          "package": "libkf5configwidgets-data_5.115.0-0ubuntu5_all.deb",
+          "download_bytes": 246256,
+          "disk_bytes": 1016786,
+          "sha256": "745d22a95165c2ec7930a17959cb9d8171a4c2d6b79529f1ad4170d279ffc4da"
+        },
+        {
+          "package": "libkf5codecs-data_5.115.0-0ubuntu5_all.deb",
+          "download_bytes": 55208,
+          "disk_bytes": 397058,
+          "sha256": "9d8979488e12be81f6727fa183e3eaf7a7b019d0e6a5deb2dc92946fafb755f5"
+        },
+        {
+          "package": "libkf5codecs5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 98278,
+          "disk_bytes": 251667,
+          "sha256": "60c7232c5bb26f4363297433b170692bf3b96638329196f917f2e6e72c6065e9"
+        },
+        {
+          "package": "libkf5configgui5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 52224,
+          "disk_bytes": 173288,
+          "sha256": "522788622fb279d9cc027634269cbd8f3ae09c44ca647de31bc3ff1a34c808f2"
+        },
+        {
+          "package": "libkf5guiaddons-bin_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 11698,
+          "disk_bytes": 33269,
+          "sha256": "b2baa9d8bde19e910a530914961fab737718de943b2784cb4f213b28ea47bd43"
+        },
+        {
+          "package": "libkf5guiaddons-data_5.115.0-0ubuntu5_all.deb",
+          "download_bytes": 7736,
+          "disk_bytes": 15374,
+          "sha256": "717b63a5755a50dd7b1007cb32ae0396ca92c537622bc4d42a8f1e50b32e9265"
+        },
+        {
+          "package": "libqt5waylandclient5_5.15.13-1_amd64.deb",
+          "download_bytes": 405284,
+          "disk_bytes": 1390632,
+          "sha256": "399bc67fb5efaf46293ff2d0b85a37cf5a3f2a52a9480b8e217448db5046949c"
+        },
+        {
+          "package": "libkf5guiaddons5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 85000,
+          "disk_bytes": 275976,
+          "sha256": "354b3315ed3575e4e2cdbc787e7cd917a7d5210deab66c187ca7e53380f08cc5"
+        },
+        {
+          "package": "libkf5widgetsaddons-data_5.115.0-0ubuntu4_all.deb",
+          "download_bytes": 1194784,
+          "disk_bytes": 5307915,
+          "sha256": "29536eb0f2d98aa7c629bcad6a422d6a719e2c9b0b3e37f930def5e3b0e62519"
+        },
+        {
+          "package": "libkf5widgetsaddons5_5.115.0-0ubuntu4_amd64.deb",
+          "download_bytes": 416634,
+          "disk_bytes": 1431546,
+          "sha256": "6facccb112ab22b163f1e503d40464f43092d6e4d3a7f42873105469d6053964"
+        },
+        {
+          "package": "libkf5configwidgets5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 154992,
+          "disk_bytes": 452804,
+          "sha256": "db02fa29c264a3bebcc90231e20b9b1d5f9ee0f806ac2949a41eff2947094885"
+        },
+        {
+          "package": "libkf5doctools5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 17700,
+          "disk_bytes": 43105,
+          "sha256": "dc75e03ec99747c26f3746e8d85fc832de07336d93b4824625382ec4101deb02"
+        },
+        {
+          "package": "libkf5itemviews-data_5.115.0-0ubuntu5_all.deb",
+          "download_bytes": 13902,
+          "disk_bytes": 26673,
+          "sha256": "e54b3d55fb4bbf43e97025b2c51227657e9e4dd7159cc91c9bd5eb174ca5c06b"
+        },
+        {
+          "package": "libkf5itemviews5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 82534,
+          "disk_bytes": 246836,
+          "sha256": "e2ad935ba0bcbfa251446b3202951ba8797c0ed4a37208d3ce351bab4c6e8d66"
+        },
+        {
+          "package": "libkf5kiocore5_5.115.0-0ubuntu6_amd64.deb",
+          "download_bytes": 560266,
+          "disk_bytes": 1799104,
+          "sha256": "57f7d94231e257b8be34022e6743bd17fe3a65b832378b3d807977fe9f2420f3"
+        },
+        {
+          "package": "libkf5windowsystem-data_5.115.0-0ubuntu4_all.deb",
+          "download_bytes": 13036,
+          "disk_bytes": 18372,
+          "sha256": "4b22f528e603324b7e018f422ea3ae2bd96aaf1e01728e5d4155f052eb83fdcb"
+        },
+        {
+          "package": "libkf5windowsystem5_5.115.0-0ubuntu4_amd64.deb",
+          "download_bytes": 153724,
+          "disk_bytes": 486772,
+          "sha256": "ef5bb24ced76343cbf59edaa9edf1d4ca534553c956f850b076038fee738dcbb"
+        },
+        {
+          "package": "libkf5kiogui5_5.115.0-0ubuntu6_amd64.deb",
+          "download_bytes": 104064,
+          "disk_bytes": 347455,
+          "sha256": "326e2c19fbd8b2c771bfcae7021b9f47030947eecdbd647e8be3ef128180ff6e"
+        },
+        {
+          "package": "libkf5kiontlm5_5.115.0-0ubuntu6_amd64.deb",
+          "download_bytes": 23768,
+          "disk_bytes": 66714,
+          "sha256": "da0690f0fe14d14e541992106ed7ba972fb1de64d607c8ae0e620eec5fc3aaa3"
+        },
+        {
+          "package": "libkf5completion-data_5.115.0-0ubuntu5_all.deb",
+          "download_bytes": 19166,
+          "disk_bytes": 50684,
+          "sha256": "a4f1619cc6aedff6c52acb61267b1ab0a310d2a1c7ea5c28473165a3dd5c1827"
+        },
+        {
+          "package": "libkf5completion5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 90980,
+          "disk_bytes": 278832,
+          "sha256": "8dc4fa0fe152ae6b111ae52b458215956c15d09924d88791095c2f668ed303b9"
+        },
+        {
+          "package": "libkf5iconthemes-data_5.115.0-0ubuntu6_all.deb",
+          "download_bytes": 32740,
+          "disk_bytes": 118233,
+          "sha256": "6a9cfcc1964b087bba1ebbe3866c692f0d4835097b825fcd53c16ac218718de8"
+        },
+        {
+          "package": "libqt5svg5_5.15.13-1_amd64.deb",
+          "download_bytes": 146010,
+          "disk_bytes": 452803,
+          "sha256": "b96fb780917887196ee0be72340f71387ee77f4565113c660b8b08c64c0ec316"
+        },
+        {
+          "package": "libkf5iconthemes5_5.115.0-0ubuntu6_amd64.deb",
+          "download_bytes": 102826,
+          "disk_bytes": 297572,
+          "sha256": "ad464eea526fc9cf61fae6eb54832f4c53ffb102732e12710fe8e20e0cd5829d"
+        },
+        {
+          "package": "libkf5jobwidgets-data_5.115.0-0ubuntu5_all.deb",
+          "download_bytes": 38704,
+          "disk_bytes": 209719,
+          "sha256": "b209a829f170cb957c0c9f46fc8800283273fd282d6aedc843a60112100d4b7d"
+        },
+        {
+          "package": "libkf5jobwidgets5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 64618,
+          "disk_bytes": 207119,
+          "sha256": "7869aecfee2ebc6ef133d13630ad3e04b3ec56d49320f0f15b5e012d0a0797d6"
+        },
+        {
+          "package": "libkf5solid5-data_5.115.0-0ubuntu5_all.deb",
+          "download_bytes": 112220,
+          "disk_bytes": 878408,
+          "sha256": "64ce7f046b8adf1be0c328f3a4587ab32a87076ca439ea5a5f8bca0f2fa2f08e"
+        },
+        {
+          "package": "libkf5solid5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 212592,
+          "disk_bytes": 724892,
+          "sha256": "c51010172c89fc22983b109f99cec55567101fe985e20e12a764abde8ac255f8"
+        },
+        {
+          "package": "libkf5kiowidgets5_5.115.0-0ubuntu6_amd64.deb",
+          "download_bytes": 451776,
+          "disk_bytes": 1502661,
+          "sha256": "b25d57856181ca767a3113e47d712aefc9cbaf3777d0b2cfda347740970c6c33"
+        },
+        {
+          "package": "libkf5notifications-data_5.115.0-0ubuntu6_all.deb",
+          "download_bytes": 19220,
+          "disk_bytes": 54179,
+          "sha256": "459017daf29e0698202d4b8295f81ac105e5d39351f290216a41fe5f7956cf21"
+        },
+        {
+          "package": "libdbusmenu-qt5-2_0.9.3+16.04.20160218-2build3_amd64.deb",
+          "download_bytes": 61720,
+          "disk_bytes": 174092,
+          "sha256": "e9635fd32d0bc21e59f7044c5efd83a988898d65a23e26480801168d80a4b9ad"
+        },
+        {
+          "package": "libqt5texttospeech5_5.15.13-1_amd64.deb",
+          "download_bytes": 21080,
+          "disk_bytes": 60910,
+          "sha256": "e61472d8ff27e4d2db46806ff2afbaa4d9aa62467afbf29207fb9887f2dd55ef"
+        },
+        {
+          "package": "libkf5notifications5_5.115.0-0ubuntu6_amd64.deb",
+          "download_bytes": 112366,
+          "disk_bytes": 351743,
+          "sha256": "1cd3e89e852565ed342822fada5248683afbf230442199211dba158f7ac5f566"
+        },
+        {
+          "package": "libkf5textwidgets-data_5.115.0-0ubuntu4_all.deb",
+          "download_bytes": 206506,
+          "disk_bytes": 1089757,
+          "sha256": "d1ab0be654030b89de0421d474001998b45606ff3dbbc0372565731a9a31399e"
+        },
+        {
+          "package": "libkf5sonnet5-data_5.115.0-0ubuntu5_all.deb",
+          "download_bytes": 106796,
+          "disk_bytes": 803485,
+          "sha256": "20b36765b00cde92c6e10dd65df60cc7d780e442e564e421b020b30b1805147b"
+        },
+        {
+          "package": "libkf5sonnetcore5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 136948,
+          "disk_bytes": 462420,
+          "sha256": "903355d8c6e0f9256442ec345121d62416492e1c655779e6f300c5e9b1587b51"
+        },
+        {
+          "package": "libkf5sonnetui5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 50154,
+          "disk_bytes": 184662,
+          "sha256": "db04f90a582bb8cbfee05f0854a4b25bace4caef40e9a4c48334a9523da89b0b"
+        },
+        {
+          "package": "libkf5textwidgets5_5.115.0-0ubuntu4_amd64.deb",
+          "download_bytes": 84118,
+          "disk_bytes": 286322,
+          "sha256": "9d80fa37cd9d7fcf23272de6e8ae2524a1384f62a84c97c73547d9f6810ab08c"
+        },
+        {
+          "package": "libkf5wallet-data_5.115.0-0ubuntu3_all.deb",
+          "download_bytes": 220328,
+          "disk_bytes": 1479815,
+          "sha256": "657b502d161e6e14d589fa6b61d9bc0d222549f710fdfbc689d6eda08f89f820"
+        },
+        {
+          "package": "libgpgmepp6t64_1.18.0-4.1ubuntu4_amd64.deb",
+          "download_bytes": 119480,
+          "disk_bytes": 386305,
+          "sha256": "52d1d13d77303d55db140409c2c352b667ce32102e651ab095419094459d043f"
+        },
+        {
+          "package": "libkwalletbackend5-5_5.115.0-0ubuntu3_amd64.deb",
+          "download_bytes": 53914,
+          "disk_bytes": 129912,
+          "sha256": "798089bce39249fae8e8b33720efeaad7fb458d6e5c04d87c9628d78693e43de"
+        },
+        {
+          "package": "libkf5wallet5_5.115.0-0ubuntu3_amd64.deb",
+          "download_bytes": 41424,
+          "disk_bytes": 126420,
+          "sha256": "db69e76c07c42cad34ca59f6335716e6b0249405ff4211f56d53abbbbd7014a8"
+        },
+        {
+          "package": "libqca-qt5-2_2.3.8-1build3_amd64.deb",
+          "download_bytes": 332552,
+          "disk_bytes": 1089337,
+          "sha256": "92f752829a771000c39c5f307d05b7cad1ab9d16d605214bfd9f07b59350f1b1"
+        },
+        {
+          "package": "libkf5wallet-bin_5.115.0-0ubuntu3_amd64.deb",
+          "download_bytes": 164480,
+          "disk_bytes": 528084,
+          "sha256": "f143a5be239a2ec57792f4e72dc3ceba838ff3f954f74f29cbe6b3ca71b73933"
+        },
+        {
+          "package": "kio_5.115.0-0ubuntu6_amd64.deb",
+          "download_bytes": 3381682,
+          "disk_bytes": 19479781,
+          "sha256": "fc20a9c3a78174e776a74e99bbf4cc706c4f3c52e640a5ea56b26d5316609f0c"
+        },
+        {
+          "package": "libkf5globalaccel-data_5.115.0-0ubuntu5_all.deb",
+          "download_bytes": 28066,
+          "disk_bytes": 97300,
+          "sha256": "29768c584dca74e73e6b8fac513161f782bd34279a23314e25e70cc4ae5a923c"
+        },
+        {
+          "package": "libkf5globalaccel5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 49008,
+          "disk_bytes": 137619,
+          "sha256": "434293ccd7918e9d17d873ba13ac9f3f51bf9602d4684800489751a0d384f867"
+        },
+        {
+          "package": "libkf5globalaccelprivate5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 55884,
+          "disk_bytes": 166178,
+          "sha256": "74e9d29211bc5ab17ee6d4d440249f74068df8c1ae74b4e7ac2ab53c9600d126"
+        },
+        {
+          "package": "libxcb-record0_1.15-1ubuntu2_amd64.deb",
+          "download_bytes": 7368,
+          "disk_bytes": 24509,
+          "sha256": "a08ebcbfe9305574da19b34902c48b52537e8f0d0071b619ccdf699620bb6112"
+        },
+        {
+          "package": "libkf5globalaccel-bin_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 15526,
+          "disk_bytes": 54380,
+          "sha256": "3eb42245ea2c2cf0e88375cb0c5e393134b7d2eddbe5b3b319d774fb783534d3"
+        },
+        {
+          "package": "libkf5xmlgui-data_5.115.0-0ubuntu5_all.deb",
+          "download_bytes": 438742,
+          "disk_bytes": 2486912,
+          "sha256": "29bbb8a86241514fcd7de07735e8b214ce92934fc7ff121a6c443636952ed3ed"
+        },
+        {
+          "package": "libqt5printsupport5t64_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 208366,
+          "disk_bytes": 708952,
+          "sha256": "7576b79215515f2a126da74d5542ed7769974d8e96069c7fd68a4f44e56b538e"
+        },
+        {
+          "package": "libkf5xmlgui5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 272954,
+          "disk_bytes": 861662,
+          "sha256": "e3b740f932a4eaa11e85a3a0a98a228530a7094b84faf6c67c285214bc9f66a9"
+        },
+        {
+          "package": "kactivitymanagerd_5.27.11-0ubuntu3_amd64.deb",
+          "download_bytes": 184070,
+          "disk_bytes": 776778,
+          "sha256": "6a9c958d7dae51ef1570596698ef052edd2cf9b7343a69d4a6ccb938999e52bf"
+        },
+        {
+          "package": "qtchooser_66-2build2_amd64.deb",
+          "download_bytes": 25886,
+          "disk_bytes": 55494,
+          "sha256": "26ab1fef1c1ef32a5d6bb0ef4f8c6deb115bec84c1b73198f0f301207c50bd71"
+        },
+        {
+          "package": "qdbus-qt5_5.15.13-1_amd64.deb",
+          "download_bytes": 27372,
+          "disk_bytes": 77273,
+          "sha256": "c71db8e8a177e66ad5641a6722dea03eb5e81ea189c33d299e2c323161c4f8f8"
+        },
+        {
+          "package": "libqt5quicktemplates2-5_5.15.13+dfsg-1_amd64.deb",
+          "download_bytes": 435116,
+          "disk_bytes": 1691744,
+          "sha256": "7bf692ab6f0276039a4639251d0d2f9d6562e7a97de80037bcabafd6ef46f6ce"
+        },
+        {
+          "package": "libqt5quickcontrols2-5_5.15.13+dfsg-1_amd64.deb",
+          "download_bytes": 66354,
+          "disk_bytes": 229123,
+          "sha256": "04f88feb4043cbf945b92a691064c1ca8e3972b6517389ad740c432baab53193"
+        },
+        {
+          "package": "libkf5kirigami2-5_5.115.0-0ubuntu6_amd64.deb",
+          "download_bytes": 69936,
+          "disk_bytes": 223713,
+          "sha256": "285d9b733c013d845109ffc0ecf3b43e6e915904dc5b1292457418a2f339f59f"
+        },
+        {
+          "package": "libkf5bluezqt-data_5.115.0-0ubuntu6_all.deb",
+          "download_bytes": 6210,
+          "disk_bytes": 6356,
+          "sha256": "1314aa7fb298ed900c4ea006c1253dd681211ce9fc9e45caaeed6ae6d2dfb036"
+        },
+        {
+          "package": "libkf5bluezqt6_5.115.0-0ubuntu6_amd64.deb",
+          "download_bytes": 187144,
+          "disk_bytes": 650927,
+          "sha256": "7fd95fbeee87a6b2f5b647e49a45ea85310b1c4bc29e95afa0f53f898bcd9f30"
+        },
+        {
+          "package": "qml-module-org-kde-bluezqt_5.115.0-0ubuntu6_amd64.deb",
+          "download_bytes": 36088,
+          "disk_bytes": 148593,
+          "sha256": "178f5649f0400f407635406830e82b91608e5f4728dc9e5c2d8ce1eb148e68f8"
+        },
+        {
+          "package": "libkf5declarative-data_5.115.0-0ubuntu5_all.deb",
+          "download_bytes": 65134,
+          "disk_bytes": 259462,
+          "sha256": "38a990d4be6c1941988d9be6f8810d6fbe061ffb20a0286cd75c5a301e6802d1"
+        },
+        {
+          "package": "libkf5package-data_5.115.0-0ubuntu5_all.deb",
+          "download_bytes": 79306,
+          "disk_bytes": 431844,
+          "sha256": "feb8c100e3729af76f9cac766a1e169d5f073188ee69b733b439a2b04f1db4f2"
+        },
+        {
+          "package": "libkf5package5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 54710,
+          "disk_bytes": 152172,
+          "sha256": "dee5e68d20b218161c80dceabd0162f6d380d42627e0db7b94e3a8c7ee72d90b"
+        },
+        {
+          "package": "kpackagetool5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 54506,
+          "disk_bytes": 133953,
+          "sha256": "1f9ad1614c921f3294f00ec286057b3f39a02157283c2fe73db94c984a0f601f"
+        },
+        {
+          "package": "libkf5declarative5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 32090,
+          "disk_bytes": 92106,
+          "sha256": "a86eece329b51717c03490c686fea3d167827e183e679ade5eca1b5a58938fc2"
+        },
+        {
+          "package": "libkf5quickaddons5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 39384,
+          "disk_bytes": 129610,
+          "sha256": "8cdeefc5015f807bd3e66eafda83cb48defbe6534320611a01ecd7f219a4a678"
+        },
+        {
+          "package": "qml-module-org-kde-kquickcontrolsaddons_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 73956,
+          "disk_bytes": 281328,
+          "sha256": "f50b53b3cfde04c1a197cc4c488cca31fa5f89c10c6b5c36657f3639f50d63a7"
+        },
+        {
+          "package": "libdmtx0t64_0.7.7-1.2build1_amd64.deb",
+          "download_bytes": 55522,
+          "disk_bytes": 104353,
+          "sha256": "535c5fe4c2fb941482cf4950a5dd881b95590fd237ce05a0afeb1b6a96cf95f7"
+        },
+        {
+          "package": "libqrencode4_4.1.1-1build2_amd64.deb",
+          "download_bytes": 24972,
+          "disk_bytes": 57745,
+          "sha256": "fac6fe1444827f29ab5f6eb40e28575caaacf54eefc5c647ff178b9237a45c4e"
+        },
+        {
+          "package": "libzxing3_2.2.1-3_amd64.deb",
+          "download_bytes": 583016,
+          "disk_bytes": 1177990,
+          "sha256": "1ca712c210883adec397a9dc3c99e59b58b7ac6d9d35bf0b922770b4d648a11f"
+        },
+        {
+          "package": "libkf5prison5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 36156,
+          "disk_bytes": 95210,
+          "sha256": "ceaf17e3750e6512ed804658ea2dcc61a67d143537096adf894e32ea91214672"
+        },
+        {
+          "package": "qml-module-org-kde-prison_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 12898,
+          "disk_bytes": 42881,
+          "sha256": "ab76b5c103f1a91e0a43d74663bc07c6d029b19cc9b21e4bc9a10410f0865afd"
+        },
+        {
+          "package": "qml-module-qt-labs-folderlistmodel_5.15.13+dfsg-1ubuntu0.1_amd64.deb",
+          "download_bytes": 35862,
+          "disk_bytes": 134250,
+          "sha256": "e2c6e8eddb2cfcde9b77887a69677392eace23df44b2a3cb56031ba186d30eda"
+        },
+        {
+          "package": "qml-module-qt-labs-settings_5.15.13+dfsg-1ubuntu0.1_amd64.deb",
+          "download_bytes": 26446,
+          "disk_bytes": 93163,
+          "sha256": "9a8b8e83ec34fee0e01987e826e3df2e249ed0d8eb473d429bce398d150e1c19"
+        },
+        {
+          "package": "qml-module-qtquick-privatewidgets_5.15.13-1_amd64.deb",
+          "download_bytes": 48088,
+          "disk_bytes": 186320,
+          "sha256": "357ccd363260ec9b45184c16451598cf3d2ce24fdbec438c5c04d36b46269e80"
+        },
+        {
+          "package": "qml-module-qtquick-dialogs_5.15.13-1_amd64.deb",
+          "download_bytes": 131612,
+          "disk_bytes": 597461,
+          "sha256": "303074c6febd127351af59bbf49065e21abf05cf2748d41d25f0c7f23f218003"
+        },
+        {
+          "package": "libaccounts-glib0_1.26-1build3_amd64.deb",
+          "download_bytes": 45148,
+          "disk_bytes": 127641,
+          "sha256": "7b266b389513673aa255049ce24a40f7507c7597ba6e65738b737beb2652ef9d"
+        },
+        {
+          "package": "libaccounts-qt5-1_1.16-2build4_amd64.deb",
+          "download_bytes": 38614,
+          "disk_bytes": 125354,
+          "sha256": "4c74f7017c224eeaae757e9850f9b95b0e86b0e1e8e116eb57a6a0d25a2de359"
+        },
+        {
+          "package": "libsignon-qt5-1_8.61-1ubuntu5_amd64.deb",
+          "download_bytes": 59026,
+          "disk_bytes": 176259,
+          "sha256": "b17741d61da21e94aba8a70f08075b50a9f6e53a3df56e56ab53f4f95ace3bb6"
+        },
+        {
+          "package": "qml-module-sso-onlineaccounts_0.7+git20231028.05e79eb-1ubuntu4_amd64.deb",
+          "download_bytes": 63078,
+          "disk_bytes": 233430,
+          "sha256": "1dee82a26e0cf777750be3652f079cb3f8ec5e34eba19eca9ecd503d2e65aaa8"
+        },
+        {
+          "package": "qml-module-ubuntu-onlineaccounts_0.7+git20231028.05e79eb-1ubuntu4_all.deb",
+          "download_bytes": 3008,
+          "disk_bytes": 5719,
+          "sha256": "4b955cc87a18b4461011a99bb5b1e1d62f7865752a4dc50b76e4485e4f26bc94"
+        },
+        {
+          "package": "libkaccounts2_4%3a23.08.5-0ubuntu4_amd64.deb",
+          "download_bytes": 52750,
+          "disk_bytes": 166913,
+          "sha256": "cfd0552b073dc0f98301010587e460d699654adcdf235da2315b95d75ec6461d"
+        },
+        {
+          "package": "qml-module-qtquick-templates2_5.15.13+dfsg-1_amd64.deb",
+          "download_bytes": 76492,
+          "disk_bytes": 697821,
+          "sha256": "195a393f0b714f8689385a4fa827a2b7a370cf25e530eebeec0031b35d1a4957"
+        },
+        {
+          "package": "qml-module-qtquick-controls2_5.15.13+dfsg-1_amd64.deb",
+          "download_bytes": 932514,
+          "disk_bytes": 5612529,
+          "sha256": "c8d9a372941bc6c907d5114d1aca06ab50c311ba523aa2fb15b7331ce4888e66"
+        },
+        {
+          "package": "libkf5purpose5_5.115.0-0ubuntu4_amd64.deb",
+          "download_bytes": 50146,
+          "disk_bytes": 167039,
+          "sha256": "050170a219fe4c09d58ef570e1ef4f1094d765a6336a2c497f1911161a91fabc"
+        },
+        {
+          "package": "libkf5purpose-bin_5.115.0-0ubuntu4_amd64.deb",
+          "download_bytes": 250320,
+          "disk_bytes": 1363007,
+          "sha256": "f1d3bd80fdb85b24e86978eb6151014272c2d7244808deef4051a381be2d47f0"
+        },
+        {
+          "package": "libva-drm2_2.20.0-2ubuntu0.1_amd64.deb",
+          "download_bytes": 7132,
+          "disk_bytes": 20227,
+          "sha256": "8380f65c188a137e1cb24cb3b7a5c98ee84c2f78f10ccdbdee042956f42d7912"
+        },
+        {
+          "package": "libva-x11-2_2.20.0-2ubuntu0.1_amd64.deb",
+          "download_bytes": 12028,
+          "disk_bytes": 32875,
+          "sha256": "ed40faa1d686cdc99c98c4ff2e3863cf1859d0861266b5061a8f1f3b884fe1af"
+        },
+        {
+          "package": "libvdpau1_1.5-2build1_amd64.deb",
+          "download_bytes": 27836,
+          "disk_bytes": 87425,
+          "sha256": "a071370329f6dfb954e0cd2ed28cadc17fbf1bdf30f6d1db1e178ad350844fb9"
+        },
+        {
+          "package": "libvpl2_2023.3.0-1build1_amd64.deb",
+          "download_bytes": 99802,
+          "disk_bytes": 281259,
+          "sha256": "4f5d05ce3abb95a45d7b0d1e78e137f2849548dd461feb12d9066d550da0ca70"
+        },
+        {
+          "package": "ocl-icd-libopencl1_2.3.2-1build1_amd64.deb",
+          "download_bytes": 38530,
+          "disk_bytes": 108765,
+          "sha256": "6d98029b06335bc23166834719ac5e697bcb4a136b40eebc263dfe481e05839b"
+        },
+        {
+          "package": "libavutil58_7%3a6.1.1-3ubuntu5_amd64.deb",
+          "download_bytes": 401184,
+          "disk_bytes": 1139883,
+          "sha256": "e57f8cc358f4b1b2af721ca6242723dc12290df543a142811ce7747e2d5b30cc"
+        },
+        {
+          "package": "libcodec2-1.2_1.2.0-2build1_amd64.deb",
+          "download_bytes": 8998330,
+          "disk_bytes": 16845154,
+          "sha256": "675a16e7260cc6773a325b9688c29f29fb7089f5780bc5360154ed6136d6331b"
+        },
+        {
+          "package": "libdav1d7_1.4.1-1build1_amd64.deb",
+          "download_bytes": 604018,
+          "disk_bytes": 1728728,
+          "sha256": "7246303bd3ed4b99a2fb98e6199950ceb2520e7572265aefa0a6e44352adb3f0"
+        },
+        {
+          "package": "libgsm1_1.0.22-1build1_amd64.deb",
+          "download_bytes": 27810,
+          "disk_bytes": 67931,
+          "sha256": "8cc765587a3275e861f166a98b4b79dd8d5c673f97e17967945ab4d1eb89c89a"
+        },
+        {
+          "package": "libhwy1t64_1.0.7-8.1build1_amd64.deb",
+          "download_bytes": 584050,
+          "disk_bytes": 3395934,
+          "sha256": "c092b1ea155d81a5985073f867e1479c48c5c6efe4adc1bfcdde27e5d2b8b89d"
+        },
+        {
+          "package": "libjxl0.7_0.7.0-10.2ubuntu6.1_amd64.deb",
+          "download_bytes": 1001370,
+          "disk_bytes": 3659298,
+          "sha256": "dc4a6436f7ab5e887c157d70a2784494be0db43b55fbb3a00d87d6385057f51d"
+        },
+        {
+          "package": "librav1e0_0.7.1-2_amd64.deb",
+          "download_bytes": 1021698,
+          "disk_bytes": 3298712,
+          "sha256": "be10d7e2dc028d9d7791997a8710b7a9a3147151613750f0f08963fbe9ac993c"
+        },
+        {
+          "package": "libshine3_3.1.1-2build1_amd64.deb",
+          "download_bytes": 23170,
+          "disk_bytes": 46169,
+          "sha256": "88a6e24ebb4be1c085acadb7778076de6980fa7e63b82570e29cc0f8a17a516b"
+        },
+        {
+          "package": "libsnappy1v5_1.1.10-1build1_amd64.deb",
+          "download_bytes": 28634,
+          "disk_bytes": 78484,
+          "sha256": "c44dfa3b8be7c2873efb770890cb282a36a7e59b3b1900cb50d99f92e6be2da5"
+        },
+        {
+          "package": "libsvtav1enc1d1_1.7.0+dfsg-2build1_amd64.deb",
+          "download_bytes": 2424900,
+          "disk_bytes": 7204843,
+          "sha256": "bac5f768bff928e85cecb39da8e37276a579639ef884692b089ed2de6c1cd2ad"
+        },
+        {
+          "package": "libsoxr0_0.1.3-4build3_amd64.deb",
+          "download_bytes": 80038,
+          "disk_bytes": 199892,
+          "sha256": "2ddb6d21ad8ae0c850d380b551f109fc6b50c9a9b62c64ce37607c115bd3382a"
+        },
+        {
+          "package": "libswresample4_7%3a6.1.1-3ubuntu5_amd64.deb",
+          "download_bytes": 63782,
+          "disk_bytes": 177380,
+          "sha256": "d55afe23e07b02b2def1647181a727dfad996001f72b5172da8a99691c3fa208"
+        },
+        {
+          "package": "libx264-164_2%3a0.164.3108+git31e19f9-1_amd64.deb",
+          "download_bytes": 603814,
+          "disk_bytes": 1892551,
+          "sha256": "7a410be6797c32357a2b7f0cc68ee14ae0e3b652bb17d16cdc941e4d830c7842"
+        },
+        {
+          "package": "libx265-199_3.5-2build1_amd64.deb",
+          "download_bytes": 1226422,
+          "disk_bytes": 16314099,
+          "sha256": "795a6ca9287cd521882178d6503703ee8f0cde955f0ffc03e5ceee9f6d084de7"
+        },
+        {
+          "package": "libxvidcore4_2%3a1.3.7-1build1_amd64.deb",
+          "download_bytes": 219400,
+          "disk_bytes": 675476,
+          "sha256": "4f70e6d3db3d3069797d84bccb082dbf6b14d6e837cbef6197519d8be8779cdd"
+        },
+        {
+          "package": "libzvbi-common_0.2.42-2_all.deb",
+          "download_bytes": 42360,
+          "disk_bytes": 133564,
+          "sha256": "c099fcdaaa1f0ccfb0551470faae76f43798150809e07ff8a08f4743fc1a8074"
+        },
+        {
+          "package": "libzvbi0t64_0.2.42-2_amd64.deb",
+          "download_bytes": 260558,
+          "disk_bytes": 668920,
+          "sha256": "0a596a628331e837b5756dec8bedf69ea699a9ef5d8a050c0c9b471f833039e1"
+        },
+        {
+          "package": "libavcodec60_7%3a6.1.1-3ubuntu5_amd64.deb",
+          "download_bytes": 5851220,
+          "disk_bytes": 16595199,
+          "sha256": "970d92c1697f762235af439d72df8c6cb492be45050a1a00bbe0d0842a137f93"
+        },
+        {
+          "package": "libudfread0_1.1.2-1build1_amd64.deb",
+          "download_bytes": 18980,
+          "disk_bytes": 46550,
+          "sha256": "9340c4bdb5954ed98a81eb7979c25187d0c4d95b633cac29eefe1f5b31c05162"
+        },
+        {
+          "package": "libbluray2_1%3a1.3.4-1build1_amd64.deb",
+          "download_bytes": 159390,
+          "disk_bytes": 380786,
+          "sha256": "2cfb2a7e4b6170efcfb96e0dbe3e9321b648acc43883ab4e7c248216de18ea6f"
+        },
+        {
+          "package": "libchromaprint1_1.5.1-5_amd64.deb",
+          "download_bytes": 30524,
+          "disk_bytes": 65021,
+          "sha256": "ff766f8382fff4e5d3b267e4cb93f31e1805ebbb9a619cc8c805b9a2355baeea"
+        },
+        {
+          "package": "libgme0_0.6.3-7build1_amd64.deb",
+          "download_bytes": 134050,
+          "disk_bytes": 309282,
+          "sha256": "a54fa608501f87f9e5064b60c75fc1bb62735c9f9ba9f7680cb804bb5eae2027"
+        },
+        {
+          "package": "libopenmpt0t64_0.7.3-1.1build3_amd64.deb",
+          "download_bytes": 647356,
+          "disk_bytes": 1576455,
+          "sha256": "512814f1ebdf8fe31b8185826ba08f7933998b7a7ac1599fac39717dbaaae6ff"
+        },
+        {
+          "package": "librabbitmq4_0.11.0-1build2_amd64.deb",
+          "download_bytes": 37408,
+          "disk_bytes": 96143,
+          "sha256": "648e805ceefb62f3a3a1b86349300655dd4fc222e163be7e56769d727cf5e207"
+        },
+        {
+          "package": "libcjson1_1.7.17-1_amd64.deb",
+          "download_bytes": 24762,
+          "disk_bytes": 64837,
+          "sha256": "43d758e214612877ec9029f2384bdbb0a6eeba6e74bb2cd3e7a60f4108947c41"
+        },
+        {
+          "package": "libmbedcrypto7t64_2.28.8-1_amd64.deb",
+          "download_bytes": 209262,
+          "disk_bytes": 493804,
+          "sha256": "1f0b795a2274f68edddaf2567d738fcee43383c2c4ba802d54ba3b710bbb3228"
+        },
+        {
+          "package": "librist4_0.2.10+dfsg-2_amd64.deb",
+          "download_bytes": 74894,
+          "disk_bytes": 174216,
+          "sha256": "c8050889949e75064db8c9c25c7e41d4d2a79be7a60e6537f9d9ab54774495dd"
+        },
+        {
+          "package": "libsrt1.5-gnutls_1.5.3-1build2_amd64.deb",
+          "download_bytes": 316428,
+          "disk_bytes": 823812,
+          "sha256": "77bf75aaa74be9552d5a3b05349d15dc6e00f3a854a12ad0dfffea0df3bd6523"
+        },
+        {
+          "package": "libssh-gcrypt-4_0.10.6-2ubuntu0.2_amd64.deb",
+          "download_bytes": 223722,
+          "disk_bytes": 588862,
+          "sha256": "001e56bcfd12c1d3ebbf6600e532922b1bb99442e14da20720c6b705498822e9"
+        },
+        {
+          "package": "libnorm1t64_1.5.9+dfsg-3.1build1_amd64.deb",
+          "download_bytes": 153694,
+          "disk_bytes": 377283,
+          "sha256": "0ff2047ae4ccf2d1b5f338922f98a8652344ee1c0f18dc80a419753d06582cc6"
+        },
+        {
+          "package": "libpgm-5.3-0t64_5.3.128~dfsg-2.1build1_amd64.deb",
+          "download_bytes": 166620,
+          "disk_bytes": 290988,
+          "sha256": "9382625866a207b3da34f541799d10203a5693e5928c8d08f6d10be1c545d0a5"
+        },
+        {
+          "package": "libsodium23_1.0.18-1ubuntu0.24.04.1_amd64.deb",
+          "download_bytes": 161290,
+          "disk_bytes": 368987,
+          "sha256": "74d6f8fbd65f7f71b6f4f4223bef5fb57c1c14cd4e9ce788ead2b88e8c3ee236"
+        },
+        {
+          "package": "libzmq5_4.3.5-1build2_amd64.deb",
+          "download_bytes": 260300,
+          "disk_bytes": 697607,
+          "sha256": "fff197d2a164e3ec83fef23afd55bad93971b3327d7353db9a305a199d55d402"
+        },
+        {
+          "package": "libavformat60_7%3a6.1.1-3ubuntu5_amd64.deb",
+          "download_bytes": 1153444,
+          "disk_bytes": 2888655,
+          "sha256": "3a855488d50b4ebe04425e5f690e00ebd65d70e60f85c9765d5823a2f82b4969"
+        },
+        {
+          "package": "libkpipewire5_5.27.11-0ubuntu2_amd64.deb",
+          "download_bytes": 53616,
+          "disk_bytes": 151298,
+          "sha256": "8c807f33756bd1dd63609c1bf82437ef8b6fdd2a8cdc157b56dd443d5e505f23"
+        },
+        {
+          "package": "libkpipewiredmabuf5_5.27.11-0ubuntu2_amd64.deb",
+          "download_bytes": 9954,
+          "disk_bytes": 28162,
+          "sha256": "5b0e324d3ef98b50edda15cdac7ffa1c0fdf008167a487a2dc296907ae11dbae"
+        },
+        {
+          "package": "libswscale7_7%3a6.1.1-3ubuntu5_amd64.deb",
+          "download_bytes": 192938,
+          "disk_bytes": 681182,
+          "sha256": "2c17ae58b35112aace5179d7deea51faa20e82e04847b257f339376b11744e22"
+        },
+        {
+          "package": "libkpipewirerecord5_5.27.11-0ubuntu2_amd64.deb",
+          "download_bytes": 22666,
+          "disk_bytes": 69401,
+          "sha256": "970375b4855fc7e7fc0857b55679b500e8a584e2c9a845a9484d07856f75825e"
+        },
+        {
+          "package": "libxcb-cursor0_0.1.4-1build1_amd64.deb",
+          "download_bytes": 10718,
+          "disk_bytes": 26270,
+          "sha256": "137cf52479b5a9d8c5926d70d311af04be41941a32ee777340d704cc458c06d8"
+        },
+        {
+          "package": "kde-spectacle_23.08.5-0ubuntu3_amd64.deb",
+          "download_bytes": 1490770,
+          "disk_bytes": 3465197,
+          "sha256": "ca3b1baa43cef44216529d752ee57e260fd80a96f64fa5874ab6c177dc1b8f6d"
+        },
+        {
+          "package": "kpackagelauncherqml_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 14116,
+          "disk_bytes": 47770,
+          "sha256": "9ef1347edcb2ae14f37b77fcc0bcd73c55cc06a078d813bdc54509d1c7c35fe2"
+        },
+        {
+          "package": "kwayland-data_4%3a5.115.0-0ubuntu5_all.deb",
+          "download_bytes": 8684,
+          "disk_bytes": 12527,
+          "sha256": "2310d13c628f8d283d5427b17d1ce2ccec8942db38fda5bdd08376266566408d"
+        },
+        {
+          "package": "libkf5waylandclient5_4%3a5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 229232,
+          "disk_bytes": 1004198,
+          "sha256": "2d13a82de069a14b249a71aa0f7b3f7039115964b7490225ef5fad0ae8dc426b"
+        },
+        {
+          "package": "kwayland-integration_4%3a5.27.11-0ubuntu3_amd64.deb",
+          "download_bytes": 33200,
+          "disk_bytes": 116946,
+          "sha256": "b265aafbd75fc0f8b5013e5dff37c968a7e39868e901cd837c12c665585d659f"
+        },
+        {
+          "package": "libaacs0_0.11.1-2build1_amd64.deb",
+          "download_bytes": 62906,
+          "disk_bytes": 145692,
+          "sha256": "66f6e132ae3cccda3ffa968f0980c70afec6e70122e3edda06d2eca500c9b7b0"
+        },
+        {
+          "package": "libbdplus0_0.2.0-3build1_amd64.deb",
+          "download_bytes": 52234,
+          "disk_bytes": 110520,
+          "sha256": "a9e41531834e608f69f95be993d8557694b6a8643de35d5fb4200a6bece805bc"
+        },
+        {
+          "package": "libevent-2.1-7t64_2.1.12-stable-9ubuntu2_amd64.deb",
+          "download_bytes": 144558,
+          "disk_bytes": 345312,
+          "sha256": "f95eddfc9e9028567a21b8162a1cb8aae96b2fb168f149c0a5b01d72bfd42471"
+        },
+        {
+          "package": "libharfbuzz-subset0_8.3.0-2build2_amd64.deb",
+          "download_bytes": 448092,
+          "disk_bytes": 1094945,
+          "sha256": "acd9db760e372a931ae04d834998366fb50717e1ba590c987224b3b72b2e411d"
+        },
+        {
+          "package": "libhfstospell11_0.5.4-1build3_amd64.deb",
+          "download_bytes": 61928,
+          "disk_bytes": 160654,
+          "sha256": "12939ca1e7940579a69ecf86323d95b64423099bf15d63dfc05bf95e45771b81"
+        },
+        {
+          "package": "libkf5calendarevents5_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 14368,
+          "disk_bytes": 42952,
+          "sha256": "18ab1546c49c4b6fb6ea427e15959360a3b063a799f6e43ac297fb2c9a7406e7"
+        },
+        {
+          "package": "libkf5config-bin_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 38724,
+          "disk_bytes": 145761,
+          "sha256": "cd8c25fd59870c0238ff854e7894522f0b989dc2dc54a10e37a35fc9eec0278f"
+        },
+        {
+          "package": "libkf5dbusaddons-bin_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 10260,
+          "disk_bytes": 25904,
+          "sha256": "a77e4556de99e7d29cff670bc51c5393c04234faf5e75c4276530b074788f408"
+        },
+        {
+          "package": "libkf5iconthemes-bin_5.115.0-0ubuntu6_amd64.deb",
+          "download_bytes": 8406,
+          "disk_bytes": 34637,
+          "sha256": "0575323e9563e2f4593564d4b78d06458cb68ca70d7e82705d0037bcc273add4"
+        },
+        {
+          "package": "libkf5plasma5_5.115.0-0ubuntu4_amd64.deb",
+          "download_bytes": 261278,
+          "disk_bytes": 840067,
+          "sha256": "874844873c99e34fad1bdd1df77562922e70841d18e29d865f7a5c0f0d22c8de"
+        },
+        {
+          "package": "libkf5plasmaquick5_5.115.0-0ubuntu4_amd64.deb",
+          "download_bytes": 111832,
+          "disk_bytes": 384377,
+          "sha256": "9997e7bc3add9e1d8de79af1a657ef8af4d073a789aa88de67603efcc044c136"
+        },
+        {
+          "package": "libkf5xmlgui-bin_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 21172,
+          "disk_bytes": 58997,
+          "sha256": "71ca7737be0abe908b90bc4b0cecf33e3e8f3ac0cebe1bb8258b75994e9d3614"
+        },
+        {
+          "package": "libminizip1t64_1%3a1.3.dfsg-3.1ubuntu2.1_amd64.deb",
+          "download_bytes": 22204,
+          "disk_bytes": 54493,
+          "sha256": "1631892d189552939b6717aef16d126f5d0895f58a8178b070d0c59a464a11a9"
+        },
+        {
+          "package": "libqca-qt5-2-plugins_2.3.8-1build3_amd64.deb",
+          "download_bytes": 204866,
+          "disk_bytes": 779945,
+          "sha256": "6d1bb204bf7b36c5811ac5a09a3f085560b6c1f0f9fe704a9abd1b4e5f54b30c"
+        },
+        {
+          "package": "libqt5positioning5_5.15.13+dfsg-1_amd64.deb",
+          "download_bytes": 222452,
+          "disk_bytes": 611666,
+          "sha256": "9ce807758d6f69020da0f86ebf6618130c0f473c29d5692369b5d0e800a705fa"
+        },
+        {
+          "package": "libqt5test5t64_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 147612,
+          "disk_bytes": 477440,
+          "sha256": "7f54b1e54ccf730a4118e3b41004d4f7c6f4ef2e705d513583ef543a35d6caff"
+        },
+        {
+          "package": "libqt5waylandcompositor5_5.15.13-1_amd64.deb",
+          "download_bytes": 396034,
+          "disk_bytes": 1676585,
+          "sha256": "311b4d8c7864d699293fc95dd53d9618d14f07dcad9927179c92cdbb12f11e48"
+        },
+        {
+          "package": "libqt5webchannel5_5.15.13-1_amd64.deb",
+          "download_bytes": 61864,
+          "disk_bytes": 163918,
+          "sha256": "d18efa22f7658b5c46ebb0db3278cbc2fd19a28da2f7a03bcf5c690bd48bf1e6"
+        },
+        {
+          "package": "libqt5webengine-data_5.15.16+dfsg-3_all.deb",
+          "download_bytes": 7622410,
+          "disk_bytes": 24514466,
+          "sha256": "24d35165f505241c367e5d48c3e463dbd1583f2668fc4978761a89fbbf007c43"
+        },
+        {
+          "package": "libre2-10_20230301-3build1_amd64.deb",
+          "download_bytes": 168028,
+          "disk_bytes": 406476,
+          "sha256": "4ce429c1254f57c96feb80536fe4418ea326603fa797d8311a50f946273fd29b"
+        },
+        {
+          "package": "libqt5webenginecore5_5.15.16+dfsg-3_amd64.deb",
+          "download_bytes": 42618064,
+          "disk_bytes": 134023183,
+          "sha256": "bd23acac21f89deecbc05e55c4778f218fec3a8c18d7c6a2a11d77f41f8f6503"
+        },
+        {
+          "package": "libqt5webengine5_5.15.16+dfsg-3_amd64.deb",
+          "download_bytes": 168732,
+          "disk_bytes": 665194,
+          "sha256": "efc6395af06ba221308e1b1d525df341486c22410925f3f1a4b1e8677fb56ca0"
+        },
+        {
+          "package": "libsignon-plugins-common1_8.61-1ubuntu5_amd64.deb",
+          "download_bytes": 21242,
+          "disk_bytes": 64108,
+          "sha256": "f8114cf63d9dba61d809685eaf36224fb1e5f102abda7a282a00a9161232f1ff"
+        },
+        {
+          "package": "libvoikko1_4.3.2-1build1_amd64.deb",
+          "download_bytes": 100902,
+          "disk_bytes": 242544,
+          "sha256": "f27d0ea3d6872987db60e1d4c8bdb6c5f6ee93f651cf3f0285e27d28ced1af58"
+        },
+        {
+          "package": "libxcb-composite0_1.15-1ubuntu2_amd64.deb",
+          "download_bytes": 5304,
+          "disk_bytes": 16317,
+          "sha256": "a6cfd3799a2fab79ecc1539e7ab2092da1f2ae6abe560017686314276e71884e"
+        },
+        {
+          "package": "media-player-info_24-3_all.deb",
+          "download_bytes": 30030,
+          "disk_bytes": 171621,
+          "sha256": "9a223ff86d133fb7b0fd2e77aef978ca415a98e4ce240a3c716d0e286c88d6dd"
+        },
+        {
+          "package": "mesa-va-drivers_25.2.8-0ubuntu0.24.04.1_amd64.deb",
+          "download_bytes": 6776,
+          "disk_bytes": 18780,
+          "sha256": "9b6dce25e3d4ef8ed71d53dbad3626e93236fc3fcf8a9893fbc86ee9f230c18d"
+        },
+        {
+          "package": "mesa-vdpau-drivers_25.2.8-0ubuntu0.24.04.1_amd64.deb",
+          "download_bytes": 23004,
+          "disk_bytes": 34143,
+          "sha256": "2427434cdbe3b1cb1cc29203880cfd017add19ddd6b0a9f19a61735f394375c1"
+        },
+        {
+          "package": "qml-module-org-kde-kconfig_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 10868,
+          "disk_bytes": 35526,
+          "sha256": "d666f1ca3d827f7f97e94fd6d48f7da2ac654df21e9f78ae962ebfbb7548a2d3"
+        },
+        {
+          "package": "qml-module-org-kde-kquickcontrols_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 25924,
+          "disk_bytes": 93960,
+          "sha256": "e51517a34210401f2bdfa6d96ada22a40968143013cb185c472a2dfbf45597c0"
+        },
+        {
+          "package": "plasma-framework_5.115.0-0ubuntu4_amd64.deb",
+          "download_bytes": 2768426,
+          "disk_bytes": 6350283,
+          "sha256": "07693de67ccf9e28646baf35e890541b7084b97bc2295c0285b57e29445c3eb6"
+        },
+        {
+          "package": "qml-module-org-kde-kirigami2_5.115.0-0ubuntu6_amd64.deb",
+          "download_bytes": 348884,
+          "disk_bytes": 1611295,
+          "sha256": "a87e23b9edb7044a6167704bfcc2c0b82cbb89f92c63185a7e4ff69b7b767499"
+        },
+        {
+          "package": "qml-module-org-kde-purpose_5.115.0-0ubuntu4_amd64.deb",
+          "download_bytes": 40512,
+          "disk_bytes": 176154,
+          "sha256": "cbe28ba8d3f63158c54ade40168fdba233d4be94b201d5a3a8b4c99417752dd0"
+        },
+        {
+          "package": "qml-module-qtwebengine_5.15.16+dfsg-3_amd64.deb",
+          "download_bytes": 70426,
+          "disk_bytes": 431197,
+          "sha256": "625a88f456b9a54673f0a42dec64cf042a36060d72b86b0550f84added1ac68c"
+        },
+        {
+          "package": "qt5-gtk-platformtheme_5.15.13+dfsg-1ubuntu1_amd64.deb",
+          "download_bytes": 124894,
+          "disk_bytes": 466223,
+          "sha256": "012dc2f4a452014257e6d51c451fc23128ffa4327f47e1597dd7e2c678f2f1cb"
+        },
+        {
+          "package": "qtspeech5-speechd-plugin_5.15.13-1_amd64.deb",
+          "download_bytes": 15634,
+          "disk_bytes": 47105,
+          "sha256": "cacb4c3911ecf7f95e8665b5f05e56ee730393cb3e0257ca3f8dba7838c61e6e"
+        },
+        {
+          "package": "qttranslations5-l10n_5.15.13-1_all.deb",
+          "download_bytes": 1964478,
+          "disk_bytes": 15425552,
+          "sha256": "d3f0cf32f644e3e03bc98d62a80cfe749ce5b26827a2285e30fdea29c05d66ae"
+        },
+        {
+          "package": "qtwayland5_5.15.13-1_amd64.deb",
+          "download_bytes": 222744,
+          "disk_bytes": 1519888,
+          "sha256": "43b114f81630a14b9906b1843c627512be6e3be434fa205e06b6cf6d0d9d1ecc"
+        },
+        {
+          "package": "signon-plugin-oauth2_0.25-2build3_amd64.deb",
+          "download_bytes": 69648,
+          "disk_bytes": 215173,
+          "sha256": "d2a24fcd0765f7145544add59d124e9e7ee7122cf5aa61e04a634787b026f6b3"
+        },
+        {
+          "package": "sonnet-plugins_5.115.0-0ubuntu5_amd64.deb",
+          "download_bytes": 54674,
+          "disk_bytes": 213286,
+          "sha256": "40a98a881b5fd908814d75297af770e5d4e86a4ce6e9f261cd5f424eb706a6f9"
+        },
+        {
+          "package": "i965-va-driver_2.4.1+dfsg1-1ubuntu0.1_amd64.deb",
+          "download_bytes": 332164,
+          "disk_bytes": 1792723,
+          "sha256": "f9498d1c98b5fb1c16a6869c3087aaffa5a3a1b9a06f0d5a666e7b56e08bd816"
+        },
+        {
+          "package": "va-driver-all_2.20.0-2ubuntu0.1_amd64.deb",
+          "download_bytes": 4946,
+          "disk_bytes": 7167,
+          "sha256": "d535195ba44f7eafd0657dadcd3838bb7f11dad5f28d9ea63067c78f83b92600"
+        },
+        {
+          "package": "vdpau-driver-all_1.5-2build1_amd64.deb",
+          "download_bytes": 4414,
+          "disk_bytes": 5142,
+          "sha256": "b30eaa0fa915b36f8a31c50a0c01854cd3e80a7324018c260e8e1a22cffd4ec8"
+        },
+        {
+          "package": "kaccounts-providers_4%3a23.08.5-0ubuntu3_amd64.deb",
+          "download_bytes": 75838,
+          "disk_bytes": 314612,
+          "sha256": "75ba70a31381afbda6f708d3a5f1ae42450c5d945c5c0ac23e7f199024cc6041"
+        }
+      ]
+    }
+  ],
+  "baseline": {
+    "tool": "enquadre",
+    "download_bytes": 8259898,
+    "disk_bytes": 19028554,
+    "sha256": "9f5a3244c204a0c3a0fb28a8dd3e3c41076453bee61d1268e51e15b2f0a68b6d",
+    "version": "0.1.7",
+    "source": "https://github.com/Microck/enquadre/releases/download/v0.1.7/enquadre-0.1.7-linux-amd64.tar.gz"
+  }
+}

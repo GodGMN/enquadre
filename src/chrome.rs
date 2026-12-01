@@ -88,11 +88,15 @@ pub const BUTTON_H: f32 = 32.;
 const GAP: f32 = 2.;
 const FONT: f32 = 14.;
 
-static FONTS: LazyLock<std::sync::Arc<usvg::fontdb::Database>> = LazyLock::new(|| {
+static FONTS: LazyLock<Arc<usvg::fontdb::Database>> = LazyLock::new(|| {
     let mut db = usvg::fontdb::Database::new();
-    db.load_font_data(include_bytes!("../assets/fonts/Inter-Medium.ttf").to_vec());
-    db.load_font_data(include_bytes!("../assets/fonts/JetBrainsMono-Medium.ttf").to_vec());
-    std::sync::Arc::new(db)
+    for font in [
+        include_bytes!("../assets/fonts/Inter-Medium.ttf").as_slice(),
+        include_bytes!("../assets/fonts/JetBrainsMono-Medium.ttf").as_slice(),
+    ] {
+        db.load_font_source(usvg::fontdb::Source::Binary(Arc::new(font)));
+    }
+    Arc::new(db)
 });
 
 /// A rasterized piece: premultiplied RGBA, `width` x `height` physical pixels. `inset` is the
