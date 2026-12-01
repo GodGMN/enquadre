@@ -57,6 +57,18 @@ impl Screenshot {
 
 /// Takes a screenshot of `display` at its full (Retina) resolution.
 pub fn screenshot(display: CGDirectDisplayID) -> Option<Screenshot> {
+    if objc2::available!(macos = 15.2) {
+        use objc2_screen_capture_kit::SCScreenshotManager;
+        let (send, receive) = std::sync::mpsc::sync_channel(1);
+        let completion = block2::RcBlock::new(move |image: *mut CGImage, _: *mut objc2_foundation::NSError| {
+            // The callback lends us its image. Retain it before handing it to the capture thread.
+            let image = std::ptr::NonNull::new(image).map(|p| Screenshot(unsafe { CFRetained::retain(p) }));
+            let _ = send.send(image);
+        });
+        let bounds = objc2_core_graphics::CGDisplayBounds(display);
+        unsafe { SCScreenshotManager::captureImageInRect_completionHandler(bounds, Some(&completion)) };
+        return receive.recv().ok().flatten();
+    }
     // The full-resolution display image can go straight into the panel's content layer.
     #[allow(deprecated)]
     let image = objc2_core_graphics::CGDisplayCreateImage(display)?;

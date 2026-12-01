@@ -14,7 +14,7 @@ name: release
 
 on:
   push:
-    branches: [main]
+    branches: [main, perf/first-press]
     tags: ["v*"]
   pull_request:
 
