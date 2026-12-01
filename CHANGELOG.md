@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### 0.1.9
+
+- On Windows, the capture screen freezes faster and the editor opens faster with less memory.
+- Smaller installs on every platform: about 4.2 MB installed on Windows, 3.9 MB on macOS and 12.4 MB on Linux.
+
 ### 0.1.8
 
 - Smaller downloads. The macOS disk image is about 2.4 MB, down from 4.4 MB, and takes about 6 MB once installed. The Linux archive is now `.tar.xz`, about 4.4 MB instead of 8.3 MB.
