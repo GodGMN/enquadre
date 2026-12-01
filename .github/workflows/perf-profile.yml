@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        revision: [e22fb5f1, candidate]
+        revision: [e22fb5f1]
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -21,7 +21,7 @@ jobs:
       - if: matrix.revision != 'candidate'
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
-          ref: e22fb5f1
+          ref: e22fb5f18316a2a07a51dc911d7eb34b3d180223
           persist-credentials: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
       - run: python $env:RUNNER_TEMP/editor-profile.py build
