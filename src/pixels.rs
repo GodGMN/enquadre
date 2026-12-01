@@ -229,36 +229,43 @@ pub fn paste(owner: HWND) -> Option<RgbaImage> {
             bytes
         };
         CloseClipboard();
-        let dib = bytes?;
-        // Prefix a BMP file header so the image crate can decode the DIB.
-        let field = |at: usize, len: usize| {
-            dib.get(at..at + len)
-                .map(|b| b.iter().rev().fold(0u32, |v, &x| v << 8 | u32::from(x)))
-        };
-        let header = field(0, 4)?;
-        let bits = field(14, 2)?;
-        let compression = field(16, 4)?;
-        let used = field(32, 4)?;
-        let masks = if header == 40 && compression == 3 { 12 } else { 0 };
-        let palette = match (used, bits) {
-            (0, 1..=8) => 4 << bits,
-            (n, _) => n * 4,
-        };
-        let offset = 14 + header + masks + palette;
-        let mut file = Vec::with_capacity(14 + dib.len());
-        file.extend_from_slice(b"BM");
-        file.extend_from_slice(&(14 + dib.len() as u32).to_le_bytes());
-        file.extend_from_slice(&[0; 4]);
-        file.extend_from_slice(&offset.to_le_bytes());
-        file.extend_from_slice(&dib);
-        let mut image = image::load_from_memory_with_format(&file, image::ImageFormat::Bmp)
-            .ok()?
-            .to_rgba8();
-        // 32-bit clipboard bitmaps usually leave alpha at zero; treat them as opaque.
-        if image.pixels().all(|p| p.0[3] == 0) {
-            image.pixels_mut().for_each(|p| p.0[3] = 255);
-        }
-        Some(image)
+        decode_dib(bytes.as_deref()?).ok()
+    }
+}
+
+fn decode_dib(bytes: &[u8]) -> image::ImageResult<RgbaImage> {
+    use image::ImageDecoder;
+    let mut decoder = image::codecs::bmp::BmpDecoder::new_without_file_header(std::io::Cursor::new(bytes))?;
+    // Apply the same allocation limit as ImageReader::decode before allocating the output.
+    let mut limits = image::Limits::default();
+    limits.reserve(decoder.total_bytes())?;
+    decoder.set_limits(limits)?;
+    let mut image = image::DynamicImage::from_decoder(decoder)?.into_rgba8();
+    // 32-bit clipboard bitmaps usually leave alpha at zero; treat them as opaque.
+    if image.pixels().all(|p| p.0[3] == 0) {
+        image.pixels_mut().for_each(|p| p.0[3] = 255);
+    }
+    Ok(image)
+}
+
+#[cfg(test)]
+#[test]
+fn clipboard_bitmaps_use_their_palette_or_channel_masks() {
+    for (bits, compression, palette, masks_or_colors, row) in [
+        (1u16, 0u32, 2u32, vec![0x00ff0000u32, 0x0000ff00], [0x40, 0, 0, 0]),
+        (16, 3, 0, vec![0xf800, 0x07e0, 0x001f], [0, 0xf8, 0xe0, 0x07]),
+    ] {
+        let mut dib = vec![0; 40];
+        dib[..4].copy_from_slice(&40u32.to_le_bytes());
+        dib[4..8].copy_from_slice(&2i32.to_le_bytes());
+        dib[8..12].copy_from_slice(&1i32.to_le_bytes());
+        dib[12..14].copy_from_slice(&1u16.to_le_bytes());
+        dib[14..16].copy_from_slice(&bits.to_le_bytes());
+        dib[16..20].copy_from_slice(&compression.to_le_bytes());
+        dib[32..36].copy_from_slice(&palette.to_le_bytes());
+        for entry in masks_or_colors { dib.extend_from_slice(&entry.to_le_bytes()); }
+        dib.extend_from_slice(&row);
+        assert_eq!(decode_dib(&dib).unwrap().as_raw(), &[255, 0, 0, 255, 0, 255, 0, 255]);
     }
 }
 
