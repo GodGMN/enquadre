@@ -1762,11 +1762,13 @@ dependencies = [
  "pollster 0.4.0",
  "raw-window-handle",
  "resvg",
+ "roxmltree",
  "serde_json",
  "sha2 0.10.9",
  "smithay-client-toolkit",
  "tempfile",
  "tray-icon",
+ "usvg",
  "wayland-client",
  "wayland-protocols 0.32.13",
  "windows 0.61.3",
@@ -2082,9 +2084,7 @@ version = "0.23.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "457e789b3d1202543297a350643cf459f836cade38934e7a4cf6a39e7cde2905"
 dependencies = [
- "fontconfig-parser",
  "log",
- "memmap2",
  "slotmap",
  "tinyvec",
  "ttf-parser 0.25.1",
@@ -2609,8 +2609,6 @@ dependencies = [
 [[package]]
 name = "gpui"
 version = "0.2.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "979b45cfa6ec723b6f42330915a1b3769b930d02b2d505f9697f8ca602bee707"
 dependencies = [
  "anyhow",
  "as-raw-xcb-connection",

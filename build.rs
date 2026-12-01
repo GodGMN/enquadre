@@ -1,7 +1,10 @@
+#[path = "build/outline.rs"]
+mod outline;
 // Embeds the app icon (assets/logo/enquadre.ico) in Enquadre.exe on Windows hosts, so Explorer,
 // the taskbar and Alt+Tab show the Crop mark. Linux preview builds skip it.
 fn main() {
     let output = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+    outline::generate(&output);
     let base = "assets/fonts/Inter-Medium.ttf";
     println!("cargo:rerun-if-changed={base}");
     let medium = std::fs::read(base).expect("read bundled Inter Medium");

@@ -10,13 +10,16 @@ readme = "README.md"
 keywords = ["screenshot", "screen-capture", "annotation", "ocr", "gpui"]
 categories = ["multimedia::images", "gui"]
 # Only what a source build needs; docs-site, packaging and CI stay out of the crate.
-include = ["/src", "/assets", "/build.rs", "/.cargo", "/README.md", "/LICENSE"]
+include = ["/src", "/assets", "/build.rs", "/build", "/.cargo", "/README.md", "/LICENSE"]
 
 [[bin]]
 name = "Enquadre"
 path = "src/main.rs"
 
 [build-dependencies]
+ab_glyph = "0.2"
+usvg = { version = "0.45", default-features = false, features = ["text"] }
+roxmltree = "0.20"
 bsdiff = "0.2.1"
 miniz_oxide = "0.9"
 
@@ -29,13 +32,15 @@ tempfile = "3"
 ab_glyph = "0.2"
 async-channel = "2"
 gpui = { version = "0.2.2", default-features = false }
-resvg = { version = "0.45", default-features = false, features = ["text"] }
+resvg = { version = "0.45", default-features = false }
 raw-window-handle = "0.6"
 image = { version = "0.25.9", default-features = false, features = ["png", "jpeg", "webp", "bmp"] }
 
 # Share image's decoder code between files and buffered image bytes.
 [patch.crates-io]
 image = { path = "vendor/image" }
+# The editor only uses SVG paths; allocate its graphics resources when the scene needs them.
+gpui = { path = "vendor/gpui" }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
