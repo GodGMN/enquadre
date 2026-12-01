@@ -11,7 +11,7 @@ use image::{Rgba, RgbaImage, imageops};
 use std::{cell::RefCell, sync::LazyLock};
 
 static TEXT_FONT: LazyLock<FontRef<'static>> = LazyLock::new(|| {
-    FontRef::try_from_slice(crate::fonts::SEMIBOLD.bytes())
+    FontRef::try_from_slice(include_bytes!("../assets/fonts/Inter-SemiBold.ttf"))
         .expect("bundled font parses")
 });
 
