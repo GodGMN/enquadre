@@ -1045,10 +1045,7 @@ impl Window {
                     measure("frame duration", || {
                         handle
                             .update(&mut cx, |_, window, cx| {
-                                let arena_clear_needed = window.draw(cx);
-                                window.present();
-                                // drop the arena elements after present to reduce latency
-                                arena_clear_needed.clear();
+                                window.draw_and_present(cx);
                             })
                             .log_err();
                     })
@@ -2001,6 +1998,13 @@ impl Window {
             self.mark_view_dirty(entity);
         }
         self.invalidator.replace_views(views);
+    }
+
+    /// Draw and submit the scene before exposing a newly populated window.
+    pub fn draw_and_present(&mut self, cx: &mut App) {
+        let arena = self.draw(cx);
+        self.present();
+        arena.clear();
     }
 
     #[profiling::function]
