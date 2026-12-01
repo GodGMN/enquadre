@@ -200,9 +200,7 @@ const ICONS: &[(&str, &[u8])] = bundled!["icons":
     "tick.svg", "transparency.svg", "undo.svg",
 ];
 
-const FONTS: &[(&str, &[u8])] = bundled!["fonts":
-    "Inter-Regular.ttf", "Inter-Medium.ttf", "Inter-SemiBold.ttf", "JetBrainsMono-Medium.ttf",
-];
+
 
 /// Serves the bundled SVG icons to `svg().path(..)`.
 pub struct Assets;
@@ -227,7 +225,12 @@ pub fn application() -> gpui::Application {
 
 /// Registers the bundled fonts. Call once before opening an editor window.
 pub fn init(cx: &mut App) {
-    let fonts = FONTS.iter().map(|(_, bytes)| Cow::Borrowed(*bytes)).collect();
+    let fonts = vec![
+        Cow::Owned(crate::fonts::regular()),
+        Cow::Borrowed(crate::fonts::MEDIUM),
+        Cow::Owned(crate::fonts::semibold()),
+        Cow::Borrowed(crate::fonts::MONO),
+    ];
     cx.text_system()
         .add_fonts(fonts)
         .expect("bundled fonts are valid");

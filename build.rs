@@ -1,6 +1,20 @@
 // Embeds the app icon (assets/logo/enquadre.ico) in Enquadre.exe on Windows hosts, so Explorer,
 // the taskbar and Alt+Tab show the Crop mark. Linux preview builds skip it.
 fn main() {
+    let output = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+    let base = "assets/fonts/Inter-Medium.ttf";
+    println!("cargo:rerun-if-changed={base}");
+    let medium = std::fs::read(base).expect("read bundled Inter Medium");
+    for weight in ["Inter-Regular", "Inter-SemiBold"] {
+        let path = format!("assets/fonts/{weight}.ttf");
+        println!("cargo:rerun-if-changed={path}");
+        let face = std::fs::read(path).expect("read bundled Inter weight");
+        let mut delta = Vec::new();
+        bsdiff::diff(&medium, &face, &mut delta).expect("compute bundled font delta");
+        let compressed = miniz_oxide::deflate::compress_to_vec(&delta, 9);
+        std::fs::write(output.join(format!("{weight}.delta")), compressed).expect("write font delta");
+    }
+
     println!("cargo:rerun-if-changed=assets/logo/enquadre.ico");
     println!("cargo:rerun-if-changed=assets/logo/tray.ico");
     println!("cargo:rerun-if-changed=assets/enquadre.manifest");

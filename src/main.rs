@@ -4,6 +4,7 @@ mod after;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod chrome;
 mod edit;
+mod fonts;
 mod editor_ui;
 #[cfg(target_os = "macos")]
 mod mac_overlay;

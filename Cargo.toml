@@ -16,7 +16,13 @@ include = ["/src", "/assets", "/build.rs", "/.cargo", "/README.md", "/LICENSE"]
 name = "Enquadre"
 path = "src/main.rs"
 
+[build-dependencies]
+bsdiff = "0.2.1"
+miniz_oxide = "0.9"
+
 [dependencies]
+bsdiff = "0.2.1"
+miniz_oxide = "0.9"
 serde_json = "1"
 sha2 = "0.10"
 tempfile = "3"
