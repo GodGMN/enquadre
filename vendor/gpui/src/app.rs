@@ -948,8 +948,6 @@ impl App {
         self.update(|cx| {
             let id = cx.windows.insert(None);
             let handle = WindowHandle::new(id);
-            #[cfg(target_os = "windows")]
-            let show = options.show;
             match Window::new(handle.into(), options, cx) {
                 Ok(mut window) => {
                     cx.window_update_stack.push(id);
@@ -963,11 +961,6 @@ impl App {
                     // on windows we quite frequently lose the race and return a window that has never rendered, which leads to a crash
                     // where DispatchTree::root_node_id asserts on empty nodes
                     let clear = window.draw(cx);
-                    // Windows can expose the HWND before its first compositor frame request.
-                    #[cfg(target_os = "windows")]
-                    if show {
-                        window.present();
-                    }
                     clear.clear();
 
                     cx.window_handles.insert(id, window.handle);

@@ -2004,7 +2004,7 @@ impl Window {
     }
 
     #[profiling::function]
-    pub(crate) fn present(&self) {
+    fn present(&self) {
         self.platform_window.draw(&self.rendered_frame.scene);
         self.needs_present.set(false);
         profiling::finish_frame!();
