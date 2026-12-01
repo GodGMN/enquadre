@@ -288,8 +288,6 @@ pub struct Hooks {
     /// Stores the editor's preferences (an opaque line from `Prefs`), so the next editor opens
     /// with the same tool, colors and sizes.
     pub store_prefs: Rc<dyn Fn(String)>,
-    /// Preferences stored by an earlier editor.
-    pub prefs: Option<String>,
 }
 
 struct OcrPrompt {
@@ -403,8 +401,8 @@ impl EditorView {
     pub fn new(image: RgbaImage, name: SharedString, hooks: Hooks, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle();
         focus.focus(window);
-        let prefs = hooks.prefs.clone().unwrap_or_default();
         let saved = crate::settings::load();
+        let prefs = saved.editor.unwrap_or_default();
         // Closing the window from its frame while the star reminder shows answers it, like No
         // thanks. Escape and the header's close button go through `close` instead.
         let this = cx.weak_entity();

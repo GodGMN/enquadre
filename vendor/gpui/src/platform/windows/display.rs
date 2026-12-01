@@ -143,18 +143,15 @@ impl WindowsDisplay {
         Some(WindowsDisplay::new_with_handle(monitor))
     }
 
-    /// Resolve logical window bounds on the destination monitor before creating the HWND.
-    pub fn window_bounds(&self, requested: Bounds<Pixels>) -> Bounds<DevicePixels> {
-        let center = requested.center();
-        let point = POINT {
+    /// Check if the center point of given bounds is inside this monitor
+    pub fn check_given_bounds(&self, bounds: Bounds<Pixels>) -> bool {
+        let center = bounds.center();
+        let center = POINT {
             x: (center.x.0 * self.scale_factor) as i32,
             y: (center.y.0 * self.scale_factor) as i32,
         };
-        if unsafe { MonitorFromPoint(point, MONITOR_DEFAULTTONULL) } == self.handle {
-            requested.to_device_pixels(self.scale_factor)
-        } else {
-            self.default_bounds().to_device_pixels(self.scale_factor)
-        }
+        let monitor = unsafe { MonitorFromPoint(center, MONITOR_DEFAULTTONULL) };
+        monitor == self.handle
     }
 
     pub fn displays() -> Vec<Rc<dyn PlatformDisplay>> {

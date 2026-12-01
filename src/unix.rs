@@ -1806,7 +1806,6 @@ fn hooks() -> editor_ui::Hooks {
         store_prefs: Rc::new(|line| {
             let _ = settings::update(|saved| saved.editor = Some(line));
         }),
-        prefs: settings::load().editor,
     }
 }
 
