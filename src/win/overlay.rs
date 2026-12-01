@@ -603,6 +603,9 @@ pub(super) fn pointer(hwnd: HWND, phase: u32, p: Point) {
     }
     if let Some((response, before)) = event {
         respond(hwnd, response, before);
+        if phase == WM_LBUTTONDOWN {
+            prestart_editor();
+        }
     }
 }
 
@@ -629,7 +632,6 @@ pub(super) fn respond(hwnd: HWND, response: Response, before: Point) {
                 }
             });
             repaint(hwnd);
-            prestart_editor();
         }
         Response::Done(action) => selection_action(hwnd, action),
         Response::Quick => quick_action(hwnd),
@@ -666,6 +668,9 @@ pub(super) fn overlay_key(hwnd: HWND, key: u32) {
     });
     if let Some((response, before)) = event {
         respond(hwnd, response, before);
+        if key == Key::Repeat && response == Response::Redraw {
+            prestart_editor();
+        }
     }
 }
 

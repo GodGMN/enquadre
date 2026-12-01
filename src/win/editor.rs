@@ -40,9 +40,7 @@ pub(super) fn spawn_editor(arg: &std::ffi::OsStr) -> Option<std::process::Child>
 pub(super) fn prestart_editor() {
     let needed = APP.with(|app| {
         let app = app.borrow();
-        app.editor.is_none() && app.overlay.as_ref().is_some_and(|overlay| {
-            !overlay.sel.instant && (overlay.sel.dragging || overlay.sel.selected)
-        })
+        app.editor.is_none() && app.overlay.as_ref().is_some_and(|overlay| !overlay.sel.instant)
     });
     if needed {
         let child = spawn_editor("--editor".as_ref());
