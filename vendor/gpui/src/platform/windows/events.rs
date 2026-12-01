@@ -1179,7 +1179,9 @@ impl WindowsWindowInner {
 
     fn handle_window_visibility_changed(&self, handle: HWND, wparam: WPARAM) -> Option<isize> {
         if wparam.0 == 1 {
-            self.draw_window(handle, false);
+            // WM_SHOWWINDOW runs before ShowWindow has made the window visible.
+            // Let WM_PAINT draw the invalid region after Windows applies the show.
+            unsafe { InvalidateRect(Some(handle), None, false).ok().log_err() };
         }
         None
     }
