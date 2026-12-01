@@ -2,7 +2,7 @@ param([ValidateSet('forward','reverse')][string]$Order)
 $ErrorActionPreference='Stop'
 $root=(Get-Location).Path
 $out=New-Item -ItemType Directory hosted-results
-$builds=[ordered]@{baseline=46592923560;taskbar=46602030883;fonts=46602124659}
+$builds=[ordered]@{baseline=46592923560;prepared=46603548949}
 foreach ($label in $builds.Keys) {
   $run=$builds[$label]
   gh run watch $run --exit-status --interval 20
@@ -44,7 +44,7 @@ try {
   if($Order -eq 'reverse') { [array]::Reverse($labels) }
   python bench/perf-study/first-image.py @labels
   if($LASTEXITCODE) {throw 'Real screenshot-pixel check failed'}
-  $orderLabels= @('baseline','taskbar','fonts','ksnip')
+  $orderLabels= @($builds.Keys) + 'ksnip'
   if ($Order -eq 'reverse') {[array]::Reverse($orderLabels)}
   foreach ($label in $orderLabels) {
     $tool=if ($label -eq 'ksnip') {'ksnip'} else {'enquadre'}

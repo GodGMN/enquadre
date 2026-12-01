@@ -36,6 +36,7 @@ def sample(label, trial, sequence):
         dc = user.GetDC(None)
         try:
             time.sleep(.8)
+            waiting_bytes = study.private_resident(proc)
             start = time.perf_counter()
             proc.stdin.write(handoff)
             proc.stdin.close()
@@ -51,7 +52,7 @@ def sample(label, trial, sequence):
                     if user.GetWindowRect(window, ctypes.byref(rect)):
                         x, y = (rect.left + rect.right)//2, (rect.top + rect.bottom)//2
                         if gdi.GetPixel(dc, x-10, y) == color and gdi.GetPixel(dc, x+10, y) == color:
-                            return dict(label=label, trial=trial, window_ms=(appeared-start)*1000,
+                            return dict(label=label, trial=trial, waiting_bytes=waiting_bytes, window_ms=(appeared-start)*1000,
                                         content_ms=(time.perf_counter()-start)*1000)
                 time.sleep(.001)
             raise RuntimeError(f'{label} did not display the two expected screenshot pixels')
