@@ -30,10 +30,12 @@ Set-Content (Join-Path $settings 'settings.txt') 'onboarded on'
 # Lightshot as installed: the launcher its startup entry runs (it starts the versioned exe).
 # Its shortcut is Print Screen on a fresh install; -LightshotKeys names another binding (a tool's
 # shortcut does not change its timing).
+# Timed editors all start on left-button release. For the 1920x1080 fixture,
+# (1120,676) is inside Enquadre's Edit button under the selected region.
 $suite = @(
-  @{ Name = 'enquadre';  Exe = "$Tools\enquadre\Enquadre.exe"; Procs = @('Enquadre'); Keys = 'ctrl+snapshot'; Env = @{ ENQUADRE_SETTINGS_DIR = $settings }; Then = 'tab,tab,tab,space' },
+  @{ Name = 'enquadre';  Exe = "$Tools\enquadre\Enquadre.exe"; Procs = @('Enquadre'); Keys = 'ctrl+snapshot'; Env = @{ ENQUADRE_SETTINGS_DIR = $settings }; Then = 'click@1120/676' },
   # On Windows on Arm: the native Arm64 build (the row above runs the x64 release under emulation).
-  @{ Name = 'enquadre Arm64'; Exe = "$Tools\enquadre-arm64\Enquadre.exe"; Procs = @('Enquadre'); Keys = 'ctrl+snapshot'; Env = @{ ENQUADRE_SETTINGS_DIR = $settings }; Then = 'tab,tab,tab,space' },
+  @{ Name = 'enquadre Arm64'; Exe = "$Tools\enquadre-arm64\Enquadre.exe"; Procs = @('Enquadre'); Keys = 'ctrl+snapshot'; Env = @{ ENQUADRE_SETTINGS_DIR = $settings }; Then = 'click@1120/676' },
   @{ Name = 'ShareX';    Exe = "$Tools\ShareX\ShareX.exe"; Args = '-silent'; Procs = @('ShareX'); Keys = 'ctrl+snapshot'; Then = 'release' },
   # ShareX 21, the last release before 22 moved its interface to Avalonia; many people still run it.
   @{ Name = 'ShareX 21'; Exe = "$Tools\ShareX21\ShareX.exe"; Args = '-silent'; Procs = @('ShareX'); Keys = 'ctrl+snapshot'; Then = 'release' },
@@ -128,11 +130,11 @@ function OpenEditorAfterCapture($t) {
       '[Editor]', 'SuppressSaveDialogAtClose=True') | Set-Content (Join-Path $dir 'greenshot.ini')
   }
 }
-# The size of a tool's folder on disk, in MB (enquadre is one file; the others are folders).
-function DiskMB($t) {
+# The size of a tool's folder on disk, in bytes (enquadre is one file; the others are folders).
+function DiskBytes($t) {
   if (-not $t.Exe) { return $null }
   $dir = if ($t.Dir) { $t.Dir } elseif ($t.Name -like 'enquadre*') { $t.Exe } elseif ($t.Name -eq 'Flameshot') { Split-Path (Split-Path $t.Exe) } else { Split-Path $t.Exe }
-  [math]::Round((Get-ChildItem $dir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB, 1)
+  [long](Get-ChildItem $dir -Recurse -File | Measure-Object Length -Sum).Sum
 }
 # Sends WM_CLOSE to the visible windows of these processes whose title matches the pattern.
 Add-Type @'
@@ -180,13 +182,19 @@ foreach ($t in $suite) {
     if ($t.Warmup) { if ($Pattern) { & $Latency pattern $t.Keys 2 1500 | Out-Null } else { & $Latency $t.Keys 2 1500 | Out-Null } }
     Start-Sleep -Seconds $Idle
   }
+  $diskBytes = DiskBytes $t
+  $diskMB = if ($null -ne $diskBytes) { [math]::Round($diskBytes / 1MB, 1) }
   if ($Editor) {
+    if ($t.Then -notin 'release','overlay' -and $t.Then -notmatch '^click@\d+/\d+$') {
+      throw "Editor timing requires a left-button release for $($t.Name)"
+    }
     $names = ($t.Procs | ForEach-Object { "$_.exe" }) -join ','
     $lines = @(& $Latency editor $t.Keys $Runs $names $t.Then @(if ($t.OnClose) { $t.OnClose }) | ForEach-Object { $_ | ConvertFrom-Json })
     $opens = @($lines | Where-Object { $null -ne $_.editor_mb })
     $results += [pscustomobject]@{
-      tool = $t.Name; version = $(if ($t.Version) { $t.Version } else { Version $t.Exe }); disk_mb = (DiskMB $t)
+      tool = $t.Name; version = $(if ($t.Version) { $t.Version } else { Version $t.Exe }); disk_mb = $diskMB; disk_bytes = $diskBytes
       idle_mb = ($lines | Where-Object { $null -ne $_.idle_mb } | Select-Object -First 1).idle_mb
+      editor_clock = $(if ($t.Then -ne 'overlay') { 'left-button-up' })
       first_ms = ($opens | Select-Object -First 1).ms
       median_ms = (Median ($opens | Select-Object -Skip 1 | Where-Object ms | ForEach-Object { [double]$_.ms }))
       editor_mb = (Median ($opens | ForEach-Object { [double]$_.editor_mb }))
@@ -205,7 +213,7 @@ foreach ($t in $suite) {
     # Presses 2-21 (the first can include a cold start), without the misses.
     $frozen = @($presses | Select-Object -Skip 1 | Where-Object { $null -ne $_.frozen } | ForEach-Object { [double]$_.frozen })
     $results += [pscustomobject]@{
-      tool = $t.Name; version = $(if ($t.Version) { $t.Version } else { Version $t.Exe }); keys = $t.Keys; disk_mb = (DiskMB $t)
+      tool = $t.Name; version = $(if ($t.Version) { $t.Version } else { Version $t.Exe }); keys = $t.Keys; disk_mb = $diskMB; disk_bytes = $diskBytes
       idle_private_mb = (Median $memory); memory_samples = $memory
       first_frozen_ms = $presses[0].frozen
       frozen_median_ms = (Median $frozen)
@@ -225,7 +233,7 @@ foreach ($t in $suite) {
   $presses = @(& $Latency $t.Keys $Runs 1500 (($t.Procs | ForEach-Object { "$_.exe" }) -join ',') | ForEach-Object { $_ | ConvertFrom-Json })
   $times = @($presses | Where-Object { $_.ms } | ForEach-Object { [double]$_.ms })
   $results += [pscustomobject]@{
-    tool = $t.Name; version = $(if ($t.Version) { $t.Version } else { Version $t.Exe }); keys = $t.Keys; disk_mb = (DiskMB $t)
+    tool = $t.Name; version = $(if ($t.Version) { $t.Version } else { Version $t.Exe }); keys = $t.Keys; disk_mb = $diskMB; disk_bytes = $diskBytes
     idle_private_mb = (Median $memory); memory_samples = $memory
     first_ms = ($presses | Select-Object -First 1).ms
     median_ms = (Median ($times | Select-Object -Skip 1))
