@@ -2,7 +2,7 @@
 $ErrorActionPreference='Stop'
 $root=(Get-Location).Path
 $out=New-Item -ItemType Directory hosted-results
-New-Item -ItemType Directory stock,candidate,firstframe,harness | Out-Null
+New-Item -ItemType Directory stock,candidate,placement,harness | Out-Null
 Add-Type -AssemblyName System.Windows.Forms
 $original=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 try {
@@ -24,10 +24,10 @@ try {
   if ($LASTEXITCODE) {throw "Verified candidate build failed"}
   gh run download 46582578313 -n release-windows-x64 --dir candidate
   if ($LASTEXITCODE) {throw 'Candidate download failed'}
-  gh run watch 46592923560 --exit-status --interval 20
-  if ($LASTEXITCODE) {throw 'First swap chain build failed'}
-  gh run download 46592923560 -n release-windows-x64 --dir firstframe
-  if ($LASTEXITCODE) {throw 'First swap chain download failed'}
+  gh run watch 46593792359 --exit-status --interval 20
+  if ($LASTEXITCODE) {throw 'Window placement build failed'}
+  gh run download 46593792359 -n release-windows-x64 --dir placement
+  if ($LASTEXITCODE) {throw 'Window placement download failed'}
   @'
 Add-Type -AssemblyName System.Windows.Forms
 $f=New-Object Windows.Forms.Form
@@ -37,7 +37,7 @@ $f.BackColor=[Drawing.Color]::FromArgb(41,104,151)
 [Windows.Forms.Application]::Run($f)
 '@ | Set-Content "$root/backdrop.ps1"
   $cover=Start-Process powershell.exe -ArgumentList "-NoProfile -STA -File `"$root/backdrop.ps1`"" -PassThru
-  foreach ($label in 'stock','candidate','firstframe') {
+  foreach ($label in 'stock','candidate','placement') {
     $tools="$root/$label/tools"
     New-Item -ItemType Directory "$tools/enquadre","$tools/flameshot" | Out-Null
     Expand-Archive (Get-ChildItem "$label/*portable.zip") "$tools/enquadre"

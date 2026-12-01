@@ -32,11 +32,11 @@ instrument('src/editor_ui.rs',[
     ('let frame = self.image_frame();','let frame = self.image_frame();\n        crate::profile_mark("image_ready");'),
     ('eprintln!("Could not paint the editor image: {error}");\n                }','eprintln!("Could not paint the editor image: {error}");\n                }\n                crate::profile_mark("paint_submitted");')])
 instrument('src/win/editor.rs',[
-    ('// Moving to the capture monitor first', '''crate::profile_mark("place_start");
+    ('// A hidden window or one on a different monitor', '''crate::profile_mark("place_start");
         let mut frame = RECT::default();
         DwmGetWindowAttribute(native, DWMWA_EXTENDED_FRAME_BOUNDS as u32, (&mut frame as *mut RECT).cast(), size_of::<RECT>() as u32);
         crate::profile_mark(&format!("frame-{}-{}-{}-{}_wanted-{}-{}-{}-{}_visible-{}",frame.left,frame.top,frame.right,frame.bottom,bounds.left,bounds.top,bounds.right,bounds.bottom,IsWindowVisible(native)));
-        // Moving to the capture monitor first'''),
+        // A hidden window or one on a different monitor'''),
     ('let mut target = bounds;','crate::profile_mark("moved");\n        let mut target = bounds;'),
     ('SetWindowPos(native, null_mut(), target.left, target.top,','crate::profile_mark("frame_measured");\n        SetWindowPos(native, null_mut(), target.left, target.top,'),
     ('let dark = 1i32;', 'crate::profile_mark("sized");\n        let dark = 1i32;'),

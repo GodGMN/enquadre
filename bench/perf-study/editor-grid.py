@@ -22,10 +22,10 @@ user = ctypes.windll.user32
 user.ClientToScreen.argtypes = [HWND, ctypes.POINTER(POINT)]
 user.GetClientRect.argtypes = [HWND, ctypes.POINTER(RECT)]
 
-def grid(executable):
+def grid(executable, anchor=(450,320), image_size=(48,48), check_grid=True):
     name = b'Synthetic'
-    handoff = struct.pack('<iiqI', 450, 320, 0, len(name)) + name
-    handoff += struct.pack('<II', 48, 48) + bytes([139, 43, 210, 255]) * (48 * 48)
+    handoff = struct.pack('<iiqI', *anchor, 0, len(name)) + name
+    handoff += struct.pack('<II', *image_size) + bytes([139, 43, 210, 255]) * (image_size[0] * image_size[1])
     with tempfile.TemporaryDirectory() as settings:
         child = subprocess.Popen([executable, '--editor'], stdin=subprocess.PIPE,
                                  env={**os.environ, 'ENQUADRE_SETTINGS_DIR':settings})
@@ -43,6 +43,8 @@ def grid(executable):
                 HWND(window), 9, ctypes.byref(frame), ctypes.sizeof(frame)) == 0
             samples = [dict(initial_frame=[frame.left, frame.top, frame.right, frame.bottom],
                             dpi=user.GetDpiForWindow(HWND(window)))]
+            if not check_grid:
+                return samples
             for width, height in [(860, 620), (901, 661)]:
                 assert user.SetWindowPos(window, HWND(-1), 20, 20, width, height, 0)
                 user.SetForegroundWindow(HWND(window))
@@ -73,5 +75,9 @@ def grid(executable):
 
 if __name__ == '__main__':
     a,b = [grid(p) for p in sys.argv[1:]]
+    w,h = user.GetSystemMetrics(0),user.GetSystemMetrics(1)
+    for anchor,dimensions in [((0,0),(576,324)), ((w-1,h-1),(1600,900))]:
+        for sample,executable in zip((a,b),sys.argv[1:]):
+            sample.append(grid(executable,anchor,dimensions,False)[0])
     Path('grid-pixels.json').write_text(json.dumps({'baseline':a,'candidate':b},indent=2))
     assert a==b, 'Stage dot pixels changed'
