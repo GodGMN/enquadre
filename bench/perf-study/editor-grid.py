@@ -35,7 +35,12 @@ def grid(executable):
                 if child.poll() is not None or time.monotonic() >= until:
                     raise RuntimeError('No editor on synthetic display')
                 time.sleep(.025)
-            samples = []
+            time.sleep(.5)
+            frame = RECT()
+            assert ctypes.windll.dwmapi.DwmGetWindowAttribute(
+                HWND(window), 9, ctypes.byref(frame), ctypes.sizeof(frame)) == 0
+            samples = [dict(initial_frame=[frame.left, frame.top, frame.right, frame.bottom],
+                            dpi=user.GetDpiForWindow(HWND(window)))]
             for width, height in [(860, 620), (901, 661)]:
                 assert user.SetWindowPos(window, 0, 20, 20, width, height, 0)
                 time.sleep(1)

@@ -2,7 +2,7 @@ name: Exercise editor imports and exports
 on:
   push:
     branches: [perf/windows]
-    paths: ['bench/perf-study/candidate-comparison.py', 'bench/perf-study/editor-roundtrip.py', '.github/workflows/perf-editor-roundtrip.yml']
+    paths: ['bench/perf-study/editor-grid.py', 'bench/perf-study/hidden-editor.py', 'bench/perf-study/candidate-comparison.py', 'bench/perf-study/editor-roundtrip.py', '.github/workflows/perf-editor-roundtrip.yml']
 permissions:
   actions: read
   contents: read
@@ -44,6 +44,7 @@ jobs:
       - name: Compare stage pixels at two window sizes
         run: python bench/perf-study/editor-grid.py 46584712592/app/Enquadre.exe 46585712064/app/Enquadre.exe
       - name: Compare release binaries on the same hosted display
+        if: success() || failure()
         run: python bench/perf-study/candidate-comparison.py stock 46584712592 46585712064
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
