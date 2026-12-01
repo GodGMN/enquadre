@@ -142,7 +142,7 @@ fn main() {
             Some("--preview") => {
                 let input = args.next().expect("usage: Enquadre --preview <input.png> [output.png]");
                 let output = args.next().unwrap_or_else(|| "enquadre-out.png".into());
-                let image = image::open(&input).expect("readable image").to_rgba8();
+                let image = image::open(&input).expect("readable image").into_rgba8();
                 return editor_ui::preview(image, protocol::file_name(std::path::Path::new(&input)), output.into());
             }
             _ => unix::Launch::File(arg.into()),

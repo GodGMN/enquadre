@@ -126,7 +126,7 @@ pub fn run(launch: Launch) {
             Ok(image) => {
                 let (sender, receiver) = async_channel::bounded(1);
                 let _ = sender.try_send(Handoff {
-                    image: image.to_rgba8(),
+                    image: image.into_rgba8(),
                     name: crate::protocol::file_name(&path),
                     anchor: cursor(),
                     previous: 0,
@@ -1799,7 +1799,7 @@ fn hooks() -> editor_ui::Hooks {
         paste: Rc::new(|cx| {
             let item = cx.read_from_clipboard()?;
             item.entries().iter().find_map(|entry| match entry {
-                gpui::ClipboardEntry::Image(image) => image::load_from_memory(&image.bytes).ok().map(|i| i.to_rgba8()),
+                gpui::ClipboardEntry::Image(image) => image::load_from_memory(&image.bytes).ok().map(image::DynamicImage::into_rgba8),
                 _ => None,
             })
         }),
@@ -1910,7 +1910,7 @@ fn run_editor(handoff: async_channel::Receiver<Handoff>, ask: bool) {
                     _ => None,
                 };
                 let _ = cx.update(|cx| match image {
-                    Some((image, name)) => open_editor_window(image.to_rgba8(), name, cursor(), cx),
+                    Some((image, name)) => open_editor_window(image.into_rgba8(), name, cursor(), cx),
                     None => cx.quit(),
                 });
             })

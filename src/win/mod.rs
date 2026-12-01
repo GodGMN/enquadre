@@ -728,7 +728,7 @@ pub fn run(launch: Launch) {
         }
         Launch::File(path) => {
             let image = match image::open(&path) {
-                Ok(image) => image.to_rgba8(),
+                Ok(image) => image.into_rgba8(),
                 Err(error) => {
                     alert(null_mut(), &format!("Could not open {}. {error}", path.display()));
                     return;

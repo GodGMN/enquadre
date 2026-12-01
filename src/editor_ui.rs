@@ -2714,7 +2714,7 @@ impl Render for EditorView {
                 if let Some(image) = paths.paths().iter().find_map(|path| image::open(path).ok()) {
                     this.input();
                     let at = this.to_work(bounds, window.mouse_position());
-                    this.add_layer(image.to_rgba8(), at, window, cx);
+                    this.add_layer(image.into_rgba8(), at, window, cx);
                 }
             }))
             .on_mouse_down(
