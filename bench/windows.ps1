@@ -136,6 +136,10 @@ function DiskBytes($t) {
   $dir = if ($t.Dir) { $t.Dir } elseif ($t.Name -like 'enquadre*') { $t.Exe } elseif ($t.Name -eq 'Flameshot') { Split-Path (Split-Path $t.Exe) } else { Split-Path $t.Exe }
   [long](Get-ChildItem $dir -Recurse -File | Measure-Object Length -Sum).Sum
 }
+function DiskMB($t) {
+  $bytes = DiskBytes $t
+  if ($null -ne $bytes) { [math]::Round($bytes / 1MB, 1) }
+}
 # Sends WM_CLOSE to the visible windows of these processes whose title matches the pattern.
 Add-Type @'
 using System; using System.Runtime.InteropServices; using System.Text;
@@ -182,8 +186,6 @@ foreach ($t in $suite) {
     if ($t.Warmup) { if ($Pattern) { & $Latency pattern $t.Keys 2 1500 | Out-Null } else { & $Latency $t.Keys 2 1500 | Out-Null } }
     Start-Sleep -Seconds $Idle
   }
-  $diskBytes = DiskBytes $t
-  $diskMB = if ($null -ne $diskBytes) { [math]::Round($diskBytes / 1MB, 1) }
   if ($Editor) {
     if ($t.Then -notin 'release','overlay' -and $t.Then -notmatch '^click@\d+/\d+$') {
       throw "Editor timing requires a left-button release for $($t.Name)"
@@ -191,8 +193,10 @@ foreach ($t in $suite) {
     $names = ($t.Procs | ForEach-Object { "$_.exe" }) -join ','
     $lines = @(& $Latency editor $t.Keys $Runs $names $t.Then @(if ($t.OnClose) { $t.OnClose }) | ForEach-Object { $_ | ConvertFrom-Json })
     $opens = @($lines | Where-Object { $null -ne $_.editor_mb })
+    $diskBytes = DiskBytes $t
     $results += [pscustomobject]@{
-      tool = $t.Name; version = $(if ($t.Version) { $t.Version } else { Version $t.Exe }); disk_mb = $diskMB; disk_bytes = $diskBytes
+      tool = $t.Name; version = $(if ($t.Version) { $t.Version } else { Version $t.Exe }); disk_bytes = $diskBytes
+      disk_mb = $(if ($null -ne $diskBytes) { [math]::Round($diskBytes / 1MB, 1) })
       idle_mb = ($lines | Where-Object { $null -ne $_.idle_mb } | Select-Object -First 1).idle_mb
       editor_clock = $(if ($t.Then -ne 'overlay') { 'left-button-up' })
       first_ms = ($opens | Select-Object -First 1).ms
@@ -213,7 +217,7 @@ foreach ($t in $suite) {
     # Presses 2-21 (the first can include a cold start), without the misses.
     $frozen = @($presses | Select-Object -Skip 1 | Where-Object { $null -ne $_.frozen } | ForEach-Object { [double]$_.frozen })
     $results += [pscustomobject]@{
-      tool = $t.Name; version = $(if ($t.Version) { $t.Version } else { Version $t.Exe }); keys = $t.Keys; disk_mb = $diskMB; disk_bytes = $diskBytes
+      tool = $t.Name; version = $(if ($t.Version) { $t.Version } else { Version $t.Exe }); keys = $t.Keys; disk_mb = (DiskMB $t)
       idle_private_mb = (Median $memory); memory_samples = $memory
       first_frozen_ms = $presses[0].frozen
       frozen_median_ms = (Median $frozen)
@@ -233,7 +237,7 @@ foreach ($t in $suite) {
   $presses = @(& $Latency $t.Keys $Runs 1500 (($t.Procs | ForEach-Object { "$_.exe" }) -join ',') | ForEach-Object { $_ | ConvertFrom-Json })
   $times = @($presses | Where-Object { $_.ms } | ForEach-Object { [double]$_.ms })
   $results += [pscustomobject]@{
-    tool = $t.Name; version = $(if ($t.Version) { $t.Version } else { Version $t.Exe }); keys = $t.Keys; disk_mb = $diskMB; disk_bytes = $diskBytes
+    tool = $t.Name; version = $(if ($t.Version) { $t.Version } else { Version $t.Exe }); keys = $t.Keys; disk_mb = (DiskMB $t)
     idle_private_mb = (Median $memory); memory_samples = $memory
     first_ms = ($presses | Select-Object -First 1).ms
     median_ms = (Median ($times | Select-Object -Skip 1))
