@@ -38,6 +38,7 @@ pub(crate) struct FontInfo {
 
 pub(crate) struct DirectXRenderer {
     hwnd: HWND,
+    requested_size: (u32, u32),
     atlas: Arc<DirectXAtlas>,
     devices: ManuallyDrop<DirectXRendererDevices>,
     resources: ManuallyDrop<DirectXResources>,
@@ -60,7 +61,6 @@ pub(crate) struct DirectXRendererDevices {
 struct DirectXResources {
     // Direct3D rendering objects
     swap_chain: IDXGISwapChain1,
-    render_target: ManuallyDrop<ID3D11Texture2D>,
     render_target_view: [Option<ID3D11RenderTargetView>; 1],
 
     path_targets: Option<PathTargets>,
@@ -187,6 +187,7 @@ impl DirectXRenderer {
 
         Ok(DirectXRenderer {
             hwnd,
+            requested_size: (1, 1),
             atlas,
             devices,
             resources,
@@ -280,8 +281,8 @@ impl DirectXRenderer {
             .context("Recreating DirectX devices")?;
         let resources = DirectXResources::new(
             &devices,
-            self.resources.width,
-            self.resources.height,
+            self.requested_size.0,
+            self.requested_size.1,
             self.hwnd,
             disable_direct_composition,
         )?;
@@ -314,6 +315,7 @@ impl DirectXRenderer {
     }
 
     pub(crate) fn draw(&mut self, scene: &Scene) -> Result<()> {
+        self.resize_buffers()?;
         self.pre_draw()?;
         for batch in scene.batches() {
             match batch {
@@ -356,19 +358,22 @@ impl DirectXRenderer {
         self.present()
     }
 
-    pub(crate) fn resize(&mut self, new_size: Size<DevicePixels>) -> Result<()> {
-        let width = new_size.width.0.max(1) as u32;
-        let height = new_size.height.0.max(1) as u32;
-        if self.resources.width == width && self.resources.height == height {
+    pub(crate) fn resize(&mut self, size: Size<DevicePixels>) {
+        // Several WM_SIZE messages can arrive before a frame needs a back buffer.
+        self.requested_size = (size.width.0.max(1) as u32, size.height.0.max(1) as u32);
+    }
+
+    fn resize_buffers(&mut self) -> Result<()> {
+        let (width, height) = self.requested_size;
+        if self.resources.width == width
+            && self.resources.height == height
+            && self.resources.render_target_view[0].is_some()
+        {
             return Ok(());
         }
-        self.resources.width = width;
-        self.resources.height = height;
-
-        // Clear the render target before resizing
+        // Release all back-buffer references before ResizeBuffers.
         unsafe { self.devices.device_context.OMSetRenderTargets(None, None) };
-        unsafe { ManuallyDrop::drop(&mut self.resources.render_target) };
-        drop(self.resources.render_target_view[0].take().unwrap());
+        self.resources.render_target_view[0] = None;
 
         // Resizing the swap chain requires a call to the underlying DXGI adapter, which can return the device removed error.
         // The app might have moved to a monitor that's attached to a different graphics device.
@@ -389,12 +394,8 @@ impl DirectXRenderer {
 
         self.resources
             .recreate_resources(&self.devices, width, height)?;
-        unsafe {
-            self.devices
-                .device_context
-                .OMSetRenderTargets(Some(&self.resources.render_target_view), None);
-        }
-
+        self.resources.width = width;
+        self.resources.height = height;
         Ok(())
     }
 
@@ -716,17 +717,12 @@ impl DirectXResources {
             )?
         };
 
-        let (
-            render_target,
-            render_target_view,
-            viewport,
-        ) = create_resources(devices, &swap_chain, width, height)?;
+        let (render_target_view, viewport) = create_resources(devices, &swap_chain, width, height)?;
         set_rasterizer_state(&devices.device, &devices.device_context)?;
 
         Ok(ManuallyDrop::new(Self {
             swap_chain,
             path_targets: None,
-            render_target,
             render_target_view,
             viewport,
             width,
@@ -741,12 +737,8 @@ impl DirectXResources {
         width: u32,
         height: u32,
     ) -> Result<()> {
-        let (
-            render_target,
-            render_target_view,
-            viewport,
-        ) = create_resources(devices, &self.swap_chain, width, height)?;
-        self.render_target = render_target;
+        let (render_target_view, viewport) =
+            create_resources(devices, &self.swap_chain, width, height)?;
         self.render_target_view = render_target_view;
         self.path_targets = None;
         self.viewport = viewport;
@@ -1021,14 +1013,6 @@ impl Drop for DirectXRenderer {
     }
 }
 
-impl Drop for DirectXResources {
-    fn drop(&mut self) {
-        unsafe {
-            ManuallyDrop::drop(&mut self.render_target);
-        }
-    }
-}
-
 #[inline]
 fn get_comp_device(dxgi_device: &IDXGIDevice) -> Result<IDCompositionDevice> {
     Ok(unsafe { DCompositionCreateDevice(dxgi_device)? })
@@ -1097,19 +1081,12 @@ fn create_resources(
     swap_chain: &IDXGISwapChain1,
     width: u32,
     height: u32,
-) -> Result<(
-    ManuallyDrop<ID3D11Texture2D>,
-    [Option<ID3D11RenderTargetView>; 1],
-    [D3D11_VIEWPORT; 1],
-)> {
-    let (render_target, render_target_view) =
-        create_render_target_and_its_view(swap_chain, &devices.device)?;
+) -> Result<([Option<ID3D11RenderTargetView>; 1], [D3D11_VIEWPORT; 1])> {
+    let buffer: ID3D11Texture2D = unsafe { swap_chain.GetBuffer(0) }?;
+    let mut view = None;
+    unsafe { devices.device.CreateRenderTargetView(&buffer, None, Some(&mut view))? };
     let viewport = set_viewport(&devices.device_context, width as f32, height as f32);
-    Ok((
-        render_target,
-        render_target_view,
-        viewport,
-    ))
+    Ok(([view], viewport))
 }
 
 impl PathTargets {
@@ -1125,23 +1102,6 @@ impl PathTargets {
             path_intermediate_msaa_view,
         })
     }
-}
-
-#[inline]
-fn create_render_target_and_its_view(
-    swap_chain: &IDXGISwapChain1,
-    device: &ID3D11Device,
-) -> Result<(
-    ManuallyDrop<ID3D11Texture2D>,
-    [Option<ID3D11RenderTargetView>; 1],
-)> {
-    let render_target: ID3D11Texture2D = unsafe { swap_chain.GetBuffer(0) }?;
-    let mut render_target_view = None;
-    unsafe { device.CreateRenderTargetView(&render_target, None, Some(&mut render_target_view))? };
-    Ok((
-        ManuallyDrop::new(render_target),
-        [Some(render_target_view.unwrap())],
-    ))
 }
 
 #[inline]

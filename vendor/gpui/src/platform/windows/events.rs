@@ -204,7 +204,7 @@ impl WindowsWindowInner {
         let mut lock = self.state.borrow_mut();
         lock.logical_size = new_logical_size;
         if should_resize_renderer {
-            lock.renderer.resize(device_size).log_err();
+            lock.renderer.resize(device_size);
         }
         if let Some(mut callback) = lock.callbacks.resize.take() {
             drop(lock);
