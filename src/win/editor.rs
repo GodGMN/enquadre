@@ -35,11 +35,16 @@ pub(super) fn spawn_editor(arg: &std::ffi::OsStr) -> Option<std::process::Child>
     Some(child)
 }
 
-/// Starts the editor in the background as a capture begins, so GPUI has initialized by the
-/// time Edit is clicked. When the capture ends any other way, `close` drops it: its stdin
-/// closes without an image and it exits.
+/// Prepare the editor while the user selects a region. A capture cancelled before
+/// selection, or one configured for quick copy or save, needs no editor process.
 pub(super) fn prestart_editor() {
-    if APP.with(|app| app.borrow().editor.is_none()) {
+    let needed = APP.with(|app| {
+        let app = app.borrow();
+        app.editor.is_none() && app.overlay.as_ref().is_some_and(|overlay| {
+            !overlay.sel.instant && (overlay.sel.dragging || overlay.sel.selected)
+        })
+    });
+    if needed {
         let child = spawn_editor("--editor".as_ref());
         APP.with(|app| app.borrow_mut().editor = child);
     }

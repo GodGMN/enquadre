@@ -289,7 +289,6 @@ pub(super) fn capture(quick: settings::QuickActions) {
     }
     cloak(0);
     crate::trace("window-shown");
-    prestart_editor();
 }
 
 /// Visible top-level windows front to back, then the monitors, as overlay-relative rects. Taken
@@ -630,6 +629,7 @@ pub(super) fn respond(hwnd: HWND, response: Response, before: Point) {
                 }
             });
             repaint(hwnd);
+            prestart_editor();
         }
         Response::Done(action) => selection_action(hwnd, action),
         Response::Quick => quick_action(hwnd),
