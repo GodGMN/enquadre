@@ -6,7 +6,7 @@ fn outline(text: &str, name: &str, size: usize, fonts: &usvg::Options<'_>) -> St
     let xml = usvg::Tree::from_str(&input, fonts).unwrap().to_string(&Default::default());
     let doc = roxmltree::Document::parse(&xml).unwrap();
     assert!(!doc.descendants().any(|n| n.has_attribute("transform")));
-    let mut paths = doc.descendants().filter(|n| n.has_tag_name("path"));
+    let paths = doc.descendants().filter(|n| n.has_tag_name("path"));
     paths.map(|n| n.attribute("d").unwrap()).collect::<Vec<_>>().join(" ")
 }
 
@@ -16,7 +16,7 @@ pub fn generate(out: &Path) {
     for name in ["Inter-Medium.ttf", "JetBrainsMono-Medium.ttf"] {
         let path = dir.join(name);
         println!("cargo:rerun-if-changed={}", path.display());
-        db.load_font_file(path).unwrap();
+        db.load_font_data(std::fs::read(path).unwrap());
     }
     let fonts = usvg::Options { fontdb: Arc::new(db), ..Default::default() };
     let bytes = std::fs::read(dir.join("Inter-Medium.ttf")).unwrap();
