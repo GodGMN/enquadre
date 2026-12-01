@@ -16,7 +16,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
-          ref: 00ad441d
+          ref: 00ad441d63f46241b7c946924f284d75504e363a
           path: original
           persist-credentials: false
       - run: cargo build --locked --release --manifest-path original/bench/latency/Cargo.toml
