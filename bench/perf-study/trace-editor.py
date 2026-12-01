@@ -31,6 +31,27 @@ instrument('src/editor_ui.rs',[
     ('.expect("bundled fonts are valid");', '.expect("bundled fonts are valid");\n        crate::profile_mark("gui_ready");'),
     ('let frame = self.image_frame();','let frame = self.image_frame();\n        crate::profile_mark("image_ready");'),
     ('eprintln!("Could not paint the editor image: {error}");\n                }','eprintln!("Could not paint the editor image: {error}");\n                }\n                crate::profile_mark("paint_submitted");')])
+instrument('src/win/editor.rs',[
+    ('// Moving to the capture monitor first', '''crate::profile_mark("place_start");
+        let mut frame = RECT::default();
+        DwmGetWindowAttribute(native, DWMWA_EXTENDED_FRAME_BOUNDS as u32, (&mut frame as *mut RECT).cast(), size_of::<RECT>() as u32);
+        crate::profile_mark(&format!("frame-{}-{}-{}-{}_wanted-{}-{}-{}-{}_visible-{}",frame.left,frame.top,frame.right,frame.bottom,bounds.left,bounds.top,bounds.right,bounds.bottom,IsWindowVisible(native)));
+        // Moving to the capture monitor first'''),
+    ('let mut target = bounds;','crate::profile_mark("moved");\n        let mut target = bounds;'),
+    ('SetWindowPos(native, null_mut(), target.left, target.top,','crate::profile_mark("frame_measured");\n        SetWindowPos(native, null_mut(), target.left, target.top,'),
+    ('let dark = 1i32;', 'crate::profile_mark("sized");\n        let dark = 1i32;'),
+    ('        activate(native);','        crate::profile_mark("dark_mode_set");\n        activate(native);')])
+gpu='vendor/gpui/src/platform/windows/directx_renderer.rs'
+gpu_mark=mark.replace('format!("{}.log",std::process::id())','format!("gpu-{}.log",std::process::id())')
+instrument(gpu,[
+    ('pub(crate) const DISABLE_DIRECT_COMPOSITION:',gpu_mark+'\npub(crate) const DISABLE_DIRECT_COMPOSITION:'),
+    ('let resources = DirectXResources::new(&devices, 1, 1, hwnd, disable_direct_composition)', 'profile_mark("renderer_start");\n        let resources = DirectXResources::new(&devices, 1, 1, hwnd, disable_direct_composition)'),
+    ('let globals = DirectXGlobalElements::new(&devices.device)\n','profile_mark("swapchain_ready");\n        let globals = DirectXGlobalElements::new(&devices.device)\n'),
+    ('let pipelines = DirectXRenderPipelines::new(&devices.device)\n','profile_mark("globals_ready");\n        let pipelines = DirectXRenderPipelines::new(&devices.device)\n'),
+    ('        Ok(DirectXRenderer {','        profile_mark("composition_ready");\n        Ok(DirectXRenderer {'),
+    ('self.resources.width = width;', 'profile_mark(&format!("resize-{}x{}-to-{}x{}",self.resources.width,self.resources.height,width,height));\n        self.resources.width = width;'),
+    ('fn present(&mut self) -> Result<()> {', 'fn present(&mut self) -> Result<()> {\n        profile_mark("present_enter");'),
+    ('result.ok().context("Presenting swap chain failed")','profile_mark("present_exit");\n        result.ok().context("Presenting swap chain failed")')])
 harness = Path('bench/latency/src/main.rs')
 field = r'\"answered\":{answered}'
 instrument(harness, [(field, field+r',\"asked_qpc\":{asked},\"window_qpc\":{observed},\"qpc_frequency\":{frequency}'), ('let Some((_, window)) = shown else {','let Some((observed, window)) = shown else {')])
