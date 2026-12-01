@@ -1,4 +1,7 @@
-use std::borrow::Cow;
+use std::{borrow::Cow, sync::OnceLock};
+
+// The editor's font system and the annotation rasterizer borrow the same bytes.
+static SEMIBOLD: OnceLock<Vec<u8>> = OnceLock::new();
 
 fn inflate(bytes: &[u8]) -> Vec<u8> {
     miniz_oxide::inflate::decompress_to_vec(bytes).expect("valid bundled font data")
@@ -27,8 +30,8 @@ fn semibold_from(medium: &[u8]) -> Vec<u8> {
 }
 
 /// The text tool uses the same face when it draws annotations into exported images.
-pub(crate) fn semibold() -> Vec<u8> {
-    semibold_from(&medium())
+pub(crate) fn semibold() -> &'static [u8] {
+    SEMIBOLD.get_or_init(|| semibold_from(&medium()))
 }
 
 /// Only an editor process needs the four full font files. Shape the fixed capture text at build time.
@@ -39,7 +42,7 @@ pub(crate) fn editor_faces() -> Vec<Cow<'static, [u8]>> {
         include_bytes!(concat!(env!("OUT_DIR"), "/Inter-Regular.delta")),
         include_bytes!("../assets/fonts/Inter-Regular.ttf").len(),
     );
-    let semibold = semibold_from(&medium);
+    let semibold = SEMIBOLD.get_or_init(|| semibold_from(&medium));
     let mono = inflate(include_bytes!(concat!(
         env!("OUT_DIR"),
         "/JetBrainsMono-Medium.deflate"
@@ -47,7 +50,7 @@ pub(crate) fn editor_faces() -> Vec<Cow<'static, [u8]>> {
     vec![
         Cow::Owned(regular),
         Cow::Owned(medium),
-        Cow::Owned(semibold),
+        Cow::Borrowed(semibold),
         Cow::Owned(mono),
     ]
 }

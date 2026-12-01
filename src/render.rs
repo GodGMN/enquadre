@@ -6,12 +6,12 @@
 
 use crate::edit::{Background, Document, Kind, Layer, Layout, Orient, Pt, Rect, RedactStyle, Shape, pt};
 use std::borrow::Cow;
-use ab_glyph::{Font, FontVec, PxScale, ScaleFont};
+use ab_glyph::{Font, FontRef, PxScale, ScaleFont};
 use image::{Rgba, RgbaImage, imageops};
 use std::{cell::RefCell, sync::LazyLock};
 
-static TEXT_FONT: LazyLock<FontVec> = LazyLock::new(|| {
-    FontVec::try_from_vec(crate::fonts::semibold())
+static TEXT_FONT: LazyLock<FontRef<'static>> = LazyLock::new(|| {
+    FontRef::try_from_slice(crate::fonts::semibold())
         .expect("bundled font parses")
 });
 
@@ -332,7 +332,7 @@ pub fn text_size(text: &str, font_size: f32) -> (f32, f32) {
     (width, lines * font_size * LINE_HEIGHT)
 }
 
-fn line_width(font: &ab_glyph::PxScaleFont<&FontVec>, line: &str) -> f32 {
+fn line_width(font: &ab_glyph::PxScaleFont<&FontRef<'_>>, line: &str) -> f32 {
     let mut width = 0.;
     let mut previous = None;
     for ch in line.chars() {
