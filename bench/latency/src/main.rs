@@ -42,6 +42,9 @@ use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, FindWindowW, SendMe
 use windows::core::w;
 use windows::core::{BOOL, Interface};
 
+/// Lets the private desktop guard distinguish harness input from other input.
+const HARNESS_INPUT: usize = 0x45514231;
+
 fn key(name: &str) -> VIRTUAL_KEY {
     match name {
         "ctrl" => VK_LCONTROL,
@@ -67,7 +70,7 @@ fn press(keys: &[VIRTUAL_KEY]) {
         }
         // The scan code a real keyboard sends too, for tools that read it rather than the virtual key.
         let scan = unsafe { MapVirtualKeyW(vk.0 as u32, MAPVK_VK_TO_VSC) } as u16;
-        INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, wScan: scan, dwFlags: flags, ..Default::default() } } }
+        INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { dwExtraInfo: HARNESS_INPUT, wVk: vk, wScan: scan, dwFlags: flags, ..Default::default() } } }
     };
     // Held for a finger's length, not released in the same instant: a tool that polls key state
     // instead of waiting for key messages would never see a zero-length press.
@@ -230,7 +233,7 @@ fn focus(window: HWND) -> bool {
     use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
     unsafe {
         // Windows lets a process take the foreground after it receives input; a tap of Alt counts.
-        let alt = |up: bool| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VK_MENU, dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) }, ..Default::default() } } };
+        let alt = |up: bool| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { dwExtraInfo: HARNESS_INPUT, wVk: VK_MENU, dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) }, ..Default::default() } } };
         SendInput(&[alt(false), alt(true)], size_of::<INPUT>() as i32);
         let _ = SetForegroundWindow(window);
         std::thread::sleep(Duration::from_millis(50));
@@ -404,7 +407,7 @@ fn mouse(x: i32, y: i32, width: u32, height: u32, button: Option<bool>) {
         Some(false) => flags |= MOUSEEVENTF_LEFTUP,
         None => {}
     }
-    let mi = MOUSEINPUT { dx: x * 65535 / (width as i32 - 1), dy: y * 65535 / (height as i32 - 1), dwFlags: flags, ..Default::default() };
+    let mi = MOUSEINPUT { dwExtraInfo: HARNESS_INPUT, dx: x * 65535 / (width as i32 - 1), dy: y * 65535 / (height as i32 - 1), dwFlags: flags, ..Default::default() };
     let input = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi } };
     unsafe { SendInput(&[input], size_of::<INPUT>() as i32) };
 }
@@ -450,7 +453,7 @@ fn editor(args: &[String]) -> windows::core::Result<()> {
     let ms = |from: i64, to: i64| (to - from) as f64 * 1000.0 / frequency as f64;
     println!("{{\"idle_mb\":{:.1}}}", private_mb(&names));
     for run in 0..runs {
-        unsafe { SetCursorPos(width as i32 / 2, height as i32 / 2)? };
+        mouse(width as i32 / 2, height as i32 / 2, width, height, None);
         wait_quiet(&dup, frequency, threshold);
         let before_large = large_windows(width, height);
         let pids = processes(&names);
@@ -894,7 +897,7 @@ fn pattern(args: &[String]) -> windows::core::Result<()> {
         }
     });
     // The pointer rests low on the screen, away from the probes and any magnifier near them.
-    unsafe { SetCursorPos(width as i32 / 2, height as i32 * 85 / 100)? };
+    mouse(width as i32 / 2, height as i32 * 85 / 100, width, height, None);
     std::thread::sleep(Duration::from_millis(1000));
     // Live: in the last 150 ms the square changed at least twice and the still area holds the
     // pattern's gray (128), so the pattern is on top and nothing is left over it.
@@ -1095,7 +1098,7 @@ fn main() -> windows::core::Result<()> {
     let mut frequency = 0;
     unsafe { QueryPerformanceFrequency(&mut frequency)? };
     // The pointer rests mid-screen, as a person's would; tools that snap to windows see the desktop.
-    unsafe { SetCursorPos(width as i32 / 2, height as i32 / 2)? };
+    mouse(width as i32 / 2, height as i32 / 2, width, height, None);
     let threshold = width as u64 * height as u64 / 4;
     let trace = std::env::var_os("FRAME_TRACE").is_some();
 

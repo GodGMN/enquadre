@@ -10,7 +10,7 @@ class EditorFloor : NativeWindow {
     readonly Form capture = new Form();
     readonly Form editor = new Form();
 
-    EditorFloor(bool release) {
+    EditorFloor(string action) {
         capture.FormBorderStyle = FormBorderStyle.None;
         capture.StartPosition = FormStartPosition.Manual;
         capture.Bounds = Screen.PrimaryScreen.Bounds;
@@ -22,7 +22,13 @@ class EditorFloor : NativeWindow {
         editor.Text = "Editor floor";
         editor.BackColor = Color.White;
         editor.FormClosing += (s,e) => { e.Cancel = true; editor.Hide(); };
-        if (release) capture.MouseUp += (s,e) => { if (e.Button == MouseButtons.Left) ShowEditor(); };
+        int releases = 0;
+        if (action != "keyboard") capture.MouseUp += (s,e) => {
+            if (e.Button == MouseButtons.Left && ++releases == (action == "click" ? 2 : 1)) {
+                releases = 0;
+                ShowEditor();
+            }
+        };
         else capture.KeyDown += (s,e) => { if (e.KeyCode == Keys.Space) ShowEditor(); };
         CreateHandle(new CreateParams());
         if (!RegisterHotKey(Handle, 1, 2, 0x7a)) throw new InvalidOperationException("Ctrl+F11 in use");
@@ -35,7 +41,7 @@ class EditorFloor : NativeWindow {
     }
     [STAThread] static void Main(string[] args) {
         Application.EnableVisualStyles();
-        var app = new EditorFloor(args[0] == "release");
+        var app = new EditorFloor(args[0]);
         Application.Run();
         GC.KeepAlive(app);
     }

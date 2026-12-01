@@ -14,7 +14,7 @@ jobs:
         with:
           persist-credentials: false
       - run: cargo build --locked --release --manifest-path bench/latency/Cargo.toml
-      - name: Time the fixture under the unchanged editor harness
+      - name: Time the fixture with both mouse-release actions and the historical keyboard control
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
@@ -23,11 +23,12 @@ jobs:
           & $csc /nologo /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:editor-floor.exe $source
           if ($LASTEXITCODE) {throw 'fixture build failed'}
           New-Item -ItemType Directory editor-floor | Out-Null
-          foreach ($action in 'release','keyboard') {
+          Copy-Item ./bench/latency/target/release/enquadre-bench-latency.exe editor-floor/
+          foreach ($action in 'release','click','keyboard') {
             $process=Start-Process ./editor-floor.exe $action -PassThru
             try {
               Start-Sleep 2
-              $step=if($action -eq 'release'){'release'}else{'tab,tab,tab,space'}
+              $step=if($action -eq 'release'){'release'}elseif($action -eq 'click'){'click@100/100'}else{'tab,tab,tab,space'}
               $lines=@(& ./bench/latency/target/release/enquadre-bench-latency.exe editor ctrl+f11 5 editor-floor.exe $step)
               $code=$LASTEXITCODE
               $lines | Set-Content "editor-floor/$action.jsonl"
