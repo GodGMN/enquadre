@@ -39,4 +39,20 @@ cargo(['build','--profile','dist','--locked','--target',target,'--bins'])
 for name in ['Enquadre','EnquadreEditor']:
     exe = bin_dir/(name+'.exe');shutil.copyfile(exe,out/exe.name);sizes[name]=exe.stat().st_size
 sizes['split_executables_total'] = sizes['Enquadre']+sizes['EnquadreEditor']
+# Make the link roots explicit so the UI link cannot retain the resident tray entry.
+p = Path('src/win/mod.rs')
+s = p.read_text(encoding='utf-8')
+a = s.index('pub fn run(launch: Launch) {')
+b = s.index('    match launch {', a)
+resident = s[a:b].replace('pub fn run(launch: Launch)', 'pub fn run_resident()') + '    run_tray();\n}\n\n'
+s = s[:a] + resident + s[a:]
+s = s.replace('Launch::Tray => run_tray(),', 'Launch::Tray => unreachable!(),')
+p.write_text(s, encoding='utf-8')
+p = Path('src/main.rs')
+s = p.read_text(encoding='utf-8').replace('win::run(win::Launch::Tray);', 'win::run_resident();')
+p.write_text(s, encoding='utf-8')
+for name in ['Enquadre','EnquadreEditor']:
+    cargo(['rustc','--profile','dist','--locked','--target',target,'--bin',name,'--','-C',f'link-arg=/MAP:{out/name}.map'])
+    exe = bin_dir/(name+'.exe');shutil.copyfile(exe,out/('role-'+name+'.exe'));sizes['role_'+name]=exe.stat().st_size
+sizes['split_role_total'] = sizes['role_Enquadre'] + sizes['role_EnquadreEditor']
 (out/'sizes.json').write_text(json.dumps(sizes,indent=2));print(sizes)
