@@ -409,6 +409,7 @@ mod windows {
                 "/Vn",
                 var_name,
                 "/O3",
+                "/Qstrip_reflect",
                 shader_path,
             ])
             .output();
