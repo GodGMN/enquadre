@@ -14,10 +14,9 @@ use windows::Win32::{
             D3D11_FEATURE_D3D10_X_HARDWARE_OPTIONS, D3D11_FEATURE_DATA_D3D10_X_HARDWARE_OPTIONS,
             D3D11_SDK_VERSION, D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext,
         },
-        DirectComposition::{DCompositionCreateDevice, IDCompositionDevice},
         Dxgi::{
             CreateDXGIFactory2, DXGI_CREATE_FACTORY_DEBUG, DXGI_CREATE_FACTORY_FLAGS,
-            IDXGIAdapter1, IDXGIDevice, IDXGIFactory6,
+            IDXGIAdapter1, IDXGIFactory6,
         },
     },
 };
@@ -49,27 +48,19 @@ pub(crate) struct DirectXDevices {
     pub(crate) dxgi_factory: IDXGIFactory6,
     pub(crate) device: ID3D11Device,
     pub(crate) device_context: ID3D11DeviceContext,
-    pub(crate) composition_device: Option<IDCompositionDevice>,
     pub(crate) draw_programs: Arc<DrawPrograms>,
 }
 
 impl DirectXDevices {
-    pub(crate) fn new(use_composition: bool) -> Result<Self> {
+    pub(crate) fn new() -> Result<Self> {
         let debug_layer_available = check_debug_layer_available();
         let dxgi_factory =
             get_dxgi_factory(debug_layer_available).context("Creating DXGI factory")?;
         let (adapter, device, device_context) = open_adapter(&dxgi_factory, debug_layer_available)
             .context("Opening a Direct3D adapter")?;
-        let composition_device = if use_composition {
-            let dxgi_device: IDXGIDevice = device.cast()?;
-            Some(unsafe { DCompositionCreateDevice(&dxgi_device) }?)
-        } else {
-            None
-        };
         let draw_programs = Arc::new(DrawPrograms::new(&device)?);
         Ok(Self {
             draw_programs,
-            composition_device,
             adapter,
             dxgi_factory,
             device,
