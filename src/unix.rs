@@ -1739,16 +1739,27 @@ mod platform {
         let id = NSUUID::UUID().UUIDString();
         let request = UNNotificationRequest::requestWithIdentifier_content_trigger(&id, &content, None);
         let center = UNUserNotificationCenter::currentNotificationCenter();
+        let (sent, delivered) = std::sync::mpsc::channel();
         // Provisional delivery goes to Notification Center quietly until the user chooses banners.
         center.requestAuthorizationWithOptions_completionHandler(
             UNAuthorizationOptions::Alert | UNAuthorizationOptions::Provisional,
             &RcBlock::new(move |granted: Bool, _: *mut NSError| {
-                if granted.as_bool() {
-                    UNUserNotificationCenter::currentNotificationCenter()
-                        .addNotificationRequest_withCompletionHandler(&request, None);
+                if !granted.as_bool() {
+                    let _ = sent.send(());
+                    return;
                 }
+                let sent = sent.clone();
+                UNUserNotificationCenter::currentNotificationCenter().addNotificationRequest_withCompletionHandler(
+                    &request,
+                    Some(&RcBlock::new(move |_: *mut NSError| { let _ = sent.send(()); })),
+                );
             }),
         );
+        // A standalone capture exits when its worker returns. Give the notification daemon a
+        // chance to accept the request before that happens, without blocking AppKit's main loop.
+        if MainThreadMarker::new().is_none() {
+            let _ = delivered.recv_timeout(std::time::Duration::from_secs(2));
+        }
     }
 
     /// Visible windows of other processes, front to back, as (x, y, width, height) in points
