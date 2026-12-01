@@ -1,0 +1,70 @@
+name: Verify Linux arm64 candidate
+on:
+  push:
+    branches: [verify/windows-size]
+permissions:
+  contents: read
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    # 24.04 (glibc 2.39) matches OpenVector's Linux packages and has a flatpak and appstream
+    # recent enough for the 25.08 runtime.
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      VERSION: 0.1.8
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          ref: 1d855552c332975606f2ca437b5b92bdbffcd6d5
+      - run: rustup toolchain install stable --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: System libraries and packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-x11-dev libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev \
+            libwayland-dev libdbus-1-dev libpipewire-0.3-dev libgbm-dev libegl-dev libfontconfig-dev \
+            libfreetype-dev libvulkan-dev libxdo-dev libssl-dev clang \
+            desktop-file-utils appstream flatpak
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user --noninteractive flathub org.freedesktop.Platform//25.08
+      - name: Patch xattr 0.2.3
+        # GPUI pulls xattr 0.2.3, which reads libc::ENOATTR; current libc no longer defines it
+        # on Linux, where it always equaled ENODATA. scripts/linux-preview.sh does the same.
+        run: |
+          cargo fetch --locked
+          src=$(ls -d ~/.cargo/registry/src/*/xattr-0.2.3 | head -1)
+          cp -r "$src" "$RUNNER_TEMP/xattr-0.2.3"
+          sed -i 's/::libc::ENOATTR;/::libc::ENODATA;/' "$RUNNER_TEMP/xattr-0.2.3/src/sys/mod.rs"
+          echo "XATTR=--config patch.crates-io.xattr.path=\"$RUNNER_TEMP/xattr-0.2.3\"" >> "$GITHUB_ENV"
+      - run: cargo test --profile dist $XATTR
+      - run: cargo build --profile dist $XATTR
+      - run: packaging/linux/package.sh "$VERSION" ${{ matrix.arch }}
+      - name: Compare release and candidate portable sizes
+        run: |
+          name="enquadre-$VERSION-linux-arm64.tar.xz"
+          curl -fsSL "https://github.com/Microck/enquadre/releases/download/v$VERSION/$name" -o "$RUNNER_TEMP/$name"
+          curl -fsSL "https://github.com/Microck/enquadre/releases/download/v$VERSION/SHA256SUMS.txt" -o "$RUNNER_TEMP/SHA256SUMS.txt"
+          (cd "$RUNNER_TEMP" && grep "  $name$" SHA256SUMS.txt | sha256sum --check)
+          python3 - "$RUNNER_TEMP/$name" "dist/linux/$name" <<'PYTHON'
+          from pathlib import Path
+          import json, sys, tarfile
+          def sizes(path):
+              with tarfile.open(path) as archive:
+                  return dict(download_bytes=path.stat().st_size, disk_bytes=sum(f.size for f in archive if f.isfile()))
+          numbers = dict(stock=sizes(Path(sys.argv[1])), candidate=sizes(Path(sys.argv[2])))
+          Path('dist/linux/sizes.json').write_text(json.dumps(numbers, indent=2)); print(numbers)
+          PYTHON
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-linux-${{ matrix.arch }}
+          path: |
+            dist/linux/*.tar.xz
+            dist/linux/sizes.json
+          if-no-files-found: error
