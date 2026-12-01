@@ -2,7 +2,7 @@ name: Windows performance build
 on:
   push:
     branches: [perf/windows]
-    paths-ignore: ['bench/decoder-study/**', '.github/workflows/perf-decoder.yml', 'bench/codec-study/**', '.github/workflows/perf-codecs.yml', 'bench/size-study/**', '.github/workflows/perf-size.yml', 'bench/gpui-study/**', '.github/workflows/perf-gpu.yml', 'bench/perf-study/**', '.github/workflows/perf-profile.yml', '.github/workflows/perf-packages.yml', '.github/workflows/perf-windows.yml']
+    paths-ignore: ['bench/svg-study/**', '.github/workflows/perf-svg.yml', 'bench/decoder-study/**', '.github/workflows/perf-decoder.yml', 'bench/codec-study/**', '.github/workflows/perf-codecs.yml', 'bench/size-study/**', '.github/workflows/perf-size.yml', 'bench/gpui-study/**', '.github/workflows/perf-gpu.yml', 'bench/perf-study/**', '.github/workflows/perf-profile.yml', '.github/workflows/perf-packages.yml', '.github/workflows/perf-windows.yml']
 permissions:
   contents: read
 jobs:
