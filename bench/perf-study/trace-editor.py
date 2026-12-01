@@ -49,7 +49,7 @@ instrument(gpu,[
     ('let globals = DirectXGlobalElements::new(&devices.device)\n','profile_mark("swapchain_ready");\n        let globals = DirectXGlobalElements::new(&devices.device)\n'),
     ('let pipelines = DirectXRenderPipelines::new(&devices.device)\n','profile_mark("globals_ready");\n        let pipelines = DirectXRenderPipelines::new(&devices.device)\n'),
     ('        Ok(DirectXRenderer {','        profile_mark("composition_ready");\n        Ok(DirectXRenderer {'),
-    ('self.resources.width = width;', 'profile_mark(&format!("resize-{}x{}-to-{}x{}",self.resources.width,self.resources.height,width,height));\n        self.resources.width = width;'),
+    ('self.resources.width = width;', 'profile_mark(&format!("resized-{}x{}-to-{}x{}",self.resources.width,self.resources.height,width,height));\n        self.resources.width = width;'),
     ('fn present(&mut self) -> Result<()> {', 'fn present(&mut self) -> Result<()> {\n        profile_mark("present_enter");'),
     ('result.ok().context("Presenting swap chain failed")','profile_mark("present_exit");\n        result.ok().context("Presenting swap chain failed")')])
 harness = Path('bench/latency/src/main.rs')
