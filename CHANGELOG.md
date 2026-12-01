@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### 0.1.10
+
+- On macOS, enquadre no longer asks for permission to control other apps when it shows a notification. Notifications now go through Notification Center.
+- On macOS, enquadre no longer touches screen capture at launch, so the Screen Recording prompt appears only when you take your first screenshot.
+
 ### 0.1.9
 
 - On Windows, the capture screen freezes faster and the editor opens faster with less memory.

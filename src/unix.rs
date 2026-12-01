@@ -200,7 +200,7 @@ unsafe fn inherit_report_fd(command: &mut Command, fd: RawFd) {
 static REPORT_WRITER: OnceLock<Mutex<File>> = OnceLock::new();
 
 /// Adopts the inherited report pipe at startup and marks it `FD_CLOEXEC` so helper commands
-/// (`notify-send`, `osascript`, `date`, after-capture shells) never inherit or corrupt it.
+/// (`notify-send`, `date`, after-capture shells) never inherit or corrupt it.
 fn init_report_writer() {
     let Some(raw) = std::env::var_os(REPORT_FD_ENV) else {
         return;
@@ -727,10 +727,7 @@ fn after_capture(
 pub(crate) fn notify(message: &str) {
     eprintln!("{message}");
     #[cfg(target_os = "macos")]
-    let _ = Command::new("osascript")
-        .arg("-e")
-        .arg(format!("display notification {:?} with title \"Enquadre\"", message))
-        .spawn();
+    platform::notify(message);
     #[cfg(target_os = "linux")]
     let _ = Command::new("notify-send").args(["--app-name=Enquadre", "--expire-time=3000", "Enquadre", message]).spawn();
 }
@@ -1723,6 +1720,47 @@ mod platform {
 mod platform {
     use objc2_app_kit::{NSEvent, NSScreen};
     use objc2::MainThreadMarker;
+
+    pub fn notify(message: &str) {
+        use block2::RcBlock;
+        use objc2::runtime::Bool;
+        use objc2_foundation::{NSBundle, NSError, NSString, NSUUID, ns_string};
+        use objc2_user_notifications::{
+            UNAuthorizationOptions, UNMutableNotificationContent, UNNotificationRequest, UNUserNotificationCenter,
+        };
+
+        // UserNotifications requires an app bundle. A standalone executable reports to stderr.
+        if NSBundle::mainBundle().bundleIdentifier().is_none() {
+            return;
+        }
+        let content = UNMutableNotificationContent::new();
+        content.setTitle(ns_string!("Enquadre"));
+        content.setBody(&NSString::from_str(message));
+        let id = NSUUID::UUID().UUIDString();
+        let request = UNNotificationRequest::requestWithIdentifier_content_trigger(&id, &content, None);
+        let center = UNUserNotificationCenter::currentNotificationCenter();
+        let (sent, delivered) = std::sync::mpsc::channel();
+        // Provisional delivery goes to Notification Center quietly until the user chooses banners.
+        center.requestAuthorizationWithOptions_completionHandler(
+            UNAuthorizationOptions::Alert | UNAuthorizationOptions::Provisional,
+            &RcBlock::new(move |granted: Bool, _: *mut NSError| {
+                if !granted.as_bool() {
+                    let _ = sent.send(());
+                    return;
+                }
+                let sent = sent.clone();
+                UNUserNotificationCenter::currentNotificationCenter().addNotificationRequest_withCompletionHandler(
+                    &request,
+                    Some(&RcBlock::new(move |_: *mut NSError| { let _ = sent.send(()); })),
+                );
+            }),
+        );
+        // A standalone capture exits when its worker returns. Give the notification daemon a
+        // chance to accept the request before that happens, without blocking AppKit's main loop.
+        if MainThreadMarker::new().is_none() {
+            let _ = delivered.recv_timeout(std::time::Duration::from_secs(2));
+        }
+    }
 
     /// Visible windows of other processes, front to back, as (x, y, width, height) in points
     /// with a top-left origin. One window-list call: `xcap`'s windows look the whole list up

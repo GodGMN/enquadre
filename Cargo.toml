@@ -1,6 +1,6 @@
 [package]
 name = "enquadre"
-version = "0.1.9"
+version = "0.1.10"
 edition = "2024"
 description = "Lightweight screenshot tool for Windows, macOS and Linux: select, annotate, copy"
 license = "MIT"
@@ -81,6 +81,8 @@ x11rb = { version = "0.13", features = ["image", "randr", "xfixes"] }
 xkeysym = "0.2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2-user-notifications = { version = "0.3", default-features = false, features = ["std", "block2", "UNNotificationContent", "UNNotificationRequest", "UNNotificationTrigger", "UNUserNotificationCenter"] }
 xcap = "0.9"
 gpui = { version = "0.2.2", default-features = false, features = ["font-kit"] }
 dispatch2 = "0.3"
