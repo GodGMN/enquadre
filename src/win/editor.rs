@@ -182,16 +182,6 @@ fn place_editor(native: HWND, bounds: RECT) {
 /// it closes, or right away if no image comes.
 pub(super) fn run_editor(handoff: async_channel::Receiver<Handoff>) {
     editor_ui::run(|cx| {
-        // Resolve the editor's text styles while the capture is open. DirectWrite
-        // otherwise creates four font faces while painting the first editor frame.
-        for (family, weight) in [
-            (editor_ui::UI_FONT, gpui::FontWeight::NORMAL),
-            (editor_ui::UI_FONT, gpui::FontWeight::MEDIUM),
-            (editor_ui::UI_FONT, gpui::FontWeight::SEMIBOLD),
-            (editor_ui::MONO_FONT, gpui::FontWeight::NORMAL),
-        ] {
-            cx.text_system().resolve_font(&gpui::Font { weight, ..gpui::font(family) });
-        }
         let prepared = prepare_editor(cx);
         let (sender, receiver) = async_channel::unbounded();
         APP.with(|app| app.borrow_mut().editor_commands = Some(sender));
@@ -223,7 +213,7 @@ pub(super) fn run_editor(handoff: async_channel::Receiver<Handoff>) {
                 window.update(cx, |_, window, cx| populate_editor(image, name, window, cx))
                     .map_err(|error| error.to_string())?;
                 unsafe {
-                    // WM_SHOWWINDOW requests the freshly installed document from GPUI.
+                    // Native paint reads the document installed above.
                     ShowWindow(native, SW_SHOW);
                     activate(native);
                 }

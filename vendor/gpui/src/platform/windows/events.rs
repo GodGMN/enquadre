@@ -141,7 +141,6 @@ impl WindowsWindowInner {
             if !monitor.is_invalid() && lock.display.handle != monitor {
                 // we will get the same monitor if we only have one
                 lock.display = WindowsDisplay::new_with_handle(monitor);
-                self.system_settings.borrow_mut().cached_taskbar_position = None;
             }
         }
         if let Some(mut callback) = lock.callbacks.moved.take() {
@@ -696,17 +695,6 @@ impl WindowsWindowInner {
         }
     }
 
-    fn maximized_taskbar_position(&self) -> Option<AutoHideTaskbarPosition> {
-        if let Some(position) = self.system_settings.borrow().cached_taskbar_position {
-            return position;
-        }
-        // SHAppBarMessage can dispatch window messages. Release the window borrow first.
-        let display = self.state.borrow().display;
-        let position = AutoHideTaskbarPosition::new(display).log_err().flatten();
-        self.system_settings.borrow_mut().cached_taskbar_position = Some(position);
-        position
-    }
-
     /// SEE: https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-nccalcsize
     fn handle_calc_client_size(
         &self,
@@ -732,7 +720,10 @@ impl WindowsWindowInner {
         // Fix auto hide taskbar not showing. This solution is based on the approach
         // used by Chrome. However, it may result in one row of pixels being obscured
         // in our client area. But as Chrome says, "there seems to be no better solution."
-        if is_maximized && let Some(taskbar_position) = self.maximized_taskbar_position() {
+        if is_maximized
+            && let Some(ref taskbar_position) =
+                self.system_settings.borrow().auto_hide_taskbar_position
+        {
             // For the auto-hide taskbar, adjust in by 1 pixel on taskbar edge,
             // so the window isn't treated as a "fullscreen app", which would cause
             // the taskbar to disappear.
@@ -1120,11 +1111,12 @@ impl WindowsWindowInner {
     ) -> Option<isize> {
         if wparam.0 != 0 {
             let mut lock = self.state.borrow_mut();
+            let display = lock.display;
             lock.click_state.system_update(wparam.0);
             lock.border_offset.update(handle).log_err();
             // system settings may emit a window message which wants to take the refcell lock, so drop it
             drop(lock);
-            self.system_settings.borrow_mut().update(wparam.0);
+            self.system_settings.borrow_mut().update(display, wparam.0);
         } else {
             self.handle_system_theme_changed(handle, lparam)?;
         };
@@ -1187,7 +1179,9 @@ impl WindowsWindowInner {
 
     fn handle_window_visibility_changed(&self, handle: HWND, wparam: WPARAM) -> Option<isize> {
         if wparam.0 == 1 {
-            self.draw_window(handle, false);
+            // WM_SHOWWINDOW runs before ShowWindow has made the window visible.
+            // Let WM_PAINT draw the invalid region after Windows applies the show.
+            unsafe { InvalidateRect(Some(handle), None, false).ok().log_err() };
         }
         None
     }
