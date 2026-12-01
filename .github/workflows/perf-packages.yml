@@ -2,7 +2,7 @@ name: Measure macOS and Linux packages
 on:
   push:
     branches: [perf/windows]
-    paths: ['.github/workflows/perf-packages.yml']
+    paths: ['.github/workflows/perf-packages.yml', 'Cargo.toml']
 permissions:
   contents: read
 jobs:

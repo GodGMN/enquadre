@@ -95,9 +95,5 @@ panic = "abort"
 lto = "fat"
 # One codegen unit per crate shrinks the compressed downloads a little more.
 codegen-units = 1
-# Dependencies account for most of the executable.
+# Size-optimize the application and its dependencies.
 opt-level = "z"
-
-[profile.dist.package.enquadre]
-# Keep the capture and editor code faster while fitting the installer size target.
-opt-level = "s"
