@@ -18,7 +18,8 @@ use super::WindowsDisplay;
 #[derive(Default, Debug, Clone, Copy)]
 pub(crate) struct WindowsSystemSettings {
     pub(crate) mouse_wheel_settings: MouseWheelSettings,
-    pub(crate) auto_hide_taskbar_position: Option<AutoHideTaskbarPosition>,
+    // An empty inner value means this monitor has no auto-hide taskbar.
+    pub(crate) cached_taskbar_position: Option<Option<AutoHideTaskbarPosition>>,
 }
 
 #[derive(Default, Debug, Clone, Copy)]
@@ -30,33 +31,20 @@ pub(crate) struct MouseWheelSettings {
 }
 
 impl WindowsSystemSettings {
-    pub(crate) fn new(display: WindowsDisplay) -> Self {
+    pub(crate) fn new() -> Self {
         let mut settings = Self::default();
-        settings.init(display);
+        settings.mouse_wheel_settings.update();
         settings
     }
 
-    fn init(&mut self, display: WindowsDisplay) {
-        self.mouse_wheel_settings.update();
-        self.auto_hide_taskbar_position = AutoHideTaskbarPosition::new(display).log_err().flatten();
-    }
-
-    pub(crate) fn update(&mut self, display: WindowsDisplay, wparam: usize) {
+    pub(crate) fn update(&mut self, wparam: usize) {
         match wparam {
             // SPI_SETWORKAREA
-            47 => self.update_taskbar_position(display),
+            47 => self.cached_taskbar_position = None,
             // SPI_GETWHEELSCROLLLINES, SPI_GETWHEELSCROLLCHARS
-            104 | 108 => self.update_mouse_wheel_settings(),
+            104 | 108 => self.mouse_wheel_settings.update(),
             _ => {}
         }
-    }
-
-    fn update_mouse_wheel_settings(&mut self) {
-        self.mouse_wheel_settings.update();
-    }
-
-    fn update_taskbar_position(&mut self, display: WindowsDisplay) {
-        self.auto_hide_taskbar_position = AutoHideTaskbarPosition::new(display).log_err().flatten();
     }
 }
 
@@ -109,7 +97,7 @@ pub(crate) enum AutoHideTaskbarPosition {
 }
 
 impl AutoHideTaskbarPosition {
-    fn new(display: WindowsDisplay) -> anyhow::Result<Option<Self>> {
+    pub(super) fn new(display: WindowsDisplay) -> anyhow::Result<Option<Self>> {
         if !check_auto_hide_taskbar_enable() {
             // If auto hide taskbar is not enable, we do nothing in this case.
             return Ok(None);
