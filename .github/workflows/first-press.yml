@@ -51,3 +51,54 @@ jobs:
         with:
           name: first-press-${{ matrix.target }}
           path: comparison/
+
+  windows-size:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      VERSION: 0.1.9
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --target x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test --profile dist --locked
+      - run: cargo build --profile dist --locked --target x86_64-pc-windows-msvc
+      - name: Installer and portable zip
+        shell: pwsh
+        run: |
+          $prefix = "enquadre-$env:VERSION-windows-x64"
+          $exe = (Resolve-Path target/x86_64-pc-windows-msvc/dist/Enquadre.exe).Path
+          New-Item -ItemType Directory dist, portable | Out-Null
+          Copy-Item $exe portable/
+          Copy-Item LICENSE portable/LICENSE.txt
+          Compress-Archive portable/* "dist/$prefix-portable.zip"
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) { choco install nsis -y --no-progress }
+          $env:PATH += ";${env:ProgramFiles(x86)}\NSIS"
+          makensis -V3 "-DVERSION=$env:VERSION" "-DARCH=x64" "-DEXE=$exe" "-DLICENSE=$((Resolve-Path LICENSE).Path)" `
+            "-DICON=$((Resolve-Path assets/logo/enquadre.ico).Path)" "-DOUTPUT=$PWD\dist\$prefix-Setup.exe" `
+            packaging/windows/installer.nsi
+      - name: Measure installed bytes
+        shell: pwsh
+        run: |
+          $prefix = "enquadre-$env:VERSION-windows-x64"
+          $setup = Get-Item "dist/$prefix-Setup.exe"
+          $destination = Join-Path $env:RUNNER_TEMP first-press-install
+          $install = Start-Process $setup.FullName -ArgumentList "/S /D=$destination" -Wait -PassThru
+          if ($install.ExitCode) { throw "Install failed ($($install.ExitCode))" }
+          $files = Get-ChildItem $destination -File -Recurse
+          $sizes = [ordered]@{
+            download_bytes = $setup.Length
+            installed_bytes = ($files | Measure-Object Length -Sum).Sum
+            files = @($files | Select-Object Name, Length)
+          }
+          $sizes | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 dist/installed.json
+          Get-Content dist/installed.json
+          if ($sizes.installed_bytes -ne 4197902) { throw "Size differs from the 0.1.9 install" }
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: first-press-windows-x64
+          path: dist/
+          if-no-files-found: error

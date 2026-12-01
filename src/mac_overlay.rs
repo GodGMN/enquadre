@@ -27,7 +27,7 @@ use objc2_app_kit::{
 use objc2_core_foundation::{CFData, CFRetained, CGFloat, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{
     CGBitmapContextCreate, CGBitmapInfo, CGColor, CGColorRenderingIntent, CGColorSpace, CGContext, CGDataProvider,
-    CGDirectDisplayID, CGImage, CGImageAlphaInfo, CGWindowImageOption, CGWindowListOption,
+    CGDirectDisplayID, CGImage, CGImageAlphaInfo,
 };
 use objc2_foundation::NSObject;
 use objc2_quartz_core::{CALayer, CATransaction, kCAFilterNearest};
@@ -486,17 +486,6 @@ pub fn prewarm(mtm: MainThreadMarker) {
         surface.prepare(&screen);
         CATransaction::flush();
     }
-    // Initialize Core Graphics capture with only the tray's own blank window.
-    let window = surface.panel.windowNumber() as u32;
-    std::thread::spawn(move || {
-        #[allow(deprecated)]
-        let _ = objc2_core_graphics::CGWindowListCreateImage(
-            CGRect::new(CGPoint::ZERO, CGSize::new(1., 1.)),
-            CGWindowListOption::OptionIncludingWindow,
-            window,
-            CGWindowImageOption::Default,
-        );
-    });
     SPARE.set(Some(surface));
     let scale = NSScreen::mainScreen(mtm).map_or(2., |s| s.backingScaleFactor()) as f32;
     std::thread::spawn(move || {
