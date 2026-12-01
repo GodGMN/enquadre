@@ -2,7 +2,7 @@ name: Profile Windows editor startup
 on:
   push:
     branches: [perf/windows]
-    paths: ['bench/perf-study/**', '.github/workflows/perf-profile.yml']
+    paths: ['bench/perf-study/profile.py', '.github/workflows/perf-profile.yml']
 permissions:
   contents: read
 jobs:
