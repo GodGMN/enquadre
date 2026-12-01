@@ -93,7 +93,11 @@ jobs:
           echo "XATTR=--config patch.crates-io.xattr.path=\"$RUNNER_TEMP/xattr-0.2.3\"" >> "$GITHUB_ENV"
       - run: cargo test --profile dist $XATTR
       - run: cargo build --profile dist $XATTR
-      - run: packaging/linux/package.sh "$VERSION" ${{ matrix.arch }}
+      - name: Build the release Linux packages
+        run: |
+          # Request a fresh GitHub asset redirect on hosted runners. The release script checks both tool digests.
+          sed -i 's|--show-error "$1"|--show-error "$1?run=$GITHUB_RUN_ID"|' packaging/linux/package.sh
+          packaging/linux/package.sh "$VERSION" ${{ matrix.arch }}
       - name: Compare release and candidate portable sizes
         run: |
           name="enquadre-$VERSION-linux-amd64.tar.xz"
