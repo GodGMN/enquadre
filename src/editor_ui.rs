@@ -2633,9 +2633,10 @@ impl Render for EditorView {
         let (bounds, zoom) = self.layout(viewport, scale);
 
         // 24px dot grid centered on the stage, like edit.here's radial-gradient background.
+        // The dots never overlap. One layer gives the whole grid one draw-order entry.
         let dots = canvas(
             |_, _, _| {},
-            |stage: Bounds<Pixels>, _, window, _| {
+            |stage: Bounds<Pixels>, _, window, _| window.paint_layer(stage.dilate(px(1.)), |window| {
                 let step = 24.;
                 let center = stage.center();
                 let left = f32::from(stage.origin.x);
@@ -2655,7 +2656,7 @@ impl Render for EditorView {
                     }
                     y += step;
                 }
-            },
+            }),
         )
         .absolute()
         .top(px(HEADER))

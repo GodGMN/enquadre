@@ -4,7 +4,17 @@ use std::{borrow::Cow, sync::OnceLock};
 static SEMIBOLD: OnceLock<Vec<u8>> = OnceLock::new();
 
 fn inflate(bytes: &[u8]) -> Vec<u8> {
-    miniz_oxide::inflate::decompress_to_vec(bytes).expect("valid bundled font data")
+    let (length, deflate) = bytes.split_at(4);
+    let mut font = vec![0; u32::from_le_bytes(length.try_into().unwrap()) as usize];
+    let written = miniz_oxide::inflate::decompress_slice_iter_to_slice(
+        &mut font,
+        std::iter::once(deflate),
+        false,
+        false,
+    )
+    .expect("valid bundled font data");
+    debug_assert_eq!(written, font.len());
+    font
 }
 
 fn medium() -> Vec<u8> {

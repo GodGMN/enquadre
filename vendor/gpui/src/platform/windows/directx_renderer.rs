@@ -1,7 +1,4 @@
-use std::{
-    mem::ManuallyDrop,
-    sync::{Arc, OnceLock},
-};
+use std::sync::{Arc, OnceLock};
 
 use ::util::ResultExt;
 use anyhow::{Context, Result};
@@ -40,10 +37,11 @@ pub(crate) struct DirectXRenderer {
     hwnd: HWND,
     requested_size: (u32, u32),
     atlas: Arc<DirectXAtlas>,
-    devices: ManuallyDrop<DirectXRendererDevices>,
-    resources: ManuallyDrop<DirectXResources>,
+    devices: DirectXRendererDevices,
+    resources: DirectXResources,
     globals: DirectXGlobalElements,
     pipelines: DirectXRenderPipelines,
+    use_composition: bool,
     direct_composition: Option<DirectComposition>,
     font_info: &'static FontInfo,
 }
@@ -55,12 +53,12 @@ pub(crate) struct DirectXRendererDevices {
     pub(crate) dxgi_factory: IDXGIFactory6,
     pub(crate) device: ID3D11Device,
     pub(crate) device_context: ID3D11DeviceContext,
-    dxgi_device: Option<IDXGIDevice>,
 }
 
+#[derive(Default)]
 struct DirectXResources {
     // Direct3D rendering objects
-    swap_chain: IDXGISwapChain1,
+    swap_chain: Option<IDXGISwapChain1>,
     render_target_view: [Option<ID3D11RenderTargetView>; 1],
 
     path_targets: Option<PathTargets>,
@@ -79,6 +77,46 @@ struct PathTargets {
     path_intermediate_msaa_texture: ID3D11Texture2D,
     path_intermediate_msaa_view: [Option<ID3D11RenderTargetView>; 1],
 
+}
+
+#[derive(Clone)]
+struct ShaderPair {
+    vertex: ID3D11VertexShader,
+    fragment: ID3D11PixelShader,
+}
+
+impl ShaderPair {
+    fn new(device: &ID3D11Device, module: ShaderModule) -> Result<Self> {
+        let vertex = RawShaderBytes::new(module, ShaderTarget::Vertex)?;
+        let fragment = RawShaderBytes::new(module, ShaderTarget::Fragment)?;
+        Ok(Self {
+            vertex: create_vertex_shader(device, vertex.as_bytes())?,
+            fragment: create_fragment_shader(device, fragment.as_bytes())?,
+        })
+    }
+}
+
+/// These programs and the blend state belong to the device. Window instance buffers stay private.
+pub(crate) struct DrawPrograms {
+    shadow: ShaderPair,
+    quad: ShaderPair,
+    underline: ShaderPair,
+    mono: ShaderPair,
+    poly: ShaderPair,
+    blend: ID3D11BlendState,
+}
+
+impl DrawPrograms {
+    pub(crate) fn new(device: &ID3D11Device) -> Result<Self> {
+        Ok(Self {
+            shadow: ShaderPair::new(device, ShaderModule::Shadow)?,
+            quad: ShaderPair::new(device, ShaderModule::Quad)?,
+            underline: ShaderPair::new(device, ShaderModule::Underline)?,
+            mono: ShaderPair::new(device, ShaderModule::MonochromeSprite)?,
+            poly: ShaderPair::new(device, ShaderModule::PolychromeSprite)?,
+            blend: create_blend_state(device)?,
+        })
+    }
 }
 
 struct DirectXRenderPipelines {
@@ -100,14 +138,14 @@ impl PathPipelines {
         let rasterize = PipelineState::new(
             device,
             "path_rasterization_pipeline",
-            ShaderModule::PathRasterization,
+            ShaderPair::new(device, ShaderModule::PathRasterization)?,
             32,
             create_blend_state_for_path_rasterization(device)?,
         )?;
         let composite = PipelineState::new(
             device,
             "path_sprite_pipeline",
-            ShaderModule::PathSprite,
+            ShaderPair::new(device, ShaderModule::PathSprite)?,
             4,
             create_blend_state_for_path_sprite(device)?,
         )?;
@@ -127,62 +165,34 @@ struct DirectComposition {
 }
 
 impl DirectXRendererDevices {
-    pub(crate) fn new(
-        directx_devices: &DirectXDevices,
-        disable_direct_composition: bool,
-    ) -> Result<ManuallyDrop<Self>> {
-        let DirectXDevices {
-            adapter,
-            dxgi_factory,
-            device,
-            device_context,
-        } = directx_devices;
-        let dxgi_device = if disable_direct_composition {
-            None
-        } else {
-            Some(device.cast().context("Creating DXGI device")?)
-        };
-
-        Ok(ManuallyDrop::new(Self {
-            adapter: adapter.clone(),
-            dxgi_factory: dxgi_factory.clone(),
-            device: device.clone(),
-            device_context: device_context.clone(),
-            dxgi_device,
-        }))
+    pub(crate) fn new(devices: &DirectXDevices) -> Self {
+        Self {
+            adapter: devices.adapter.clone(),
+            dxgi_factory: devices.dxgi_factory.clone(),
+            device: devices.device.clone(),
+            device_context: devices.device_context.clone(),
+        }
     }
 }
 
 impl DirectXRenderer {
-    pub(crate) fn new(
-        hwnd: HWND,
-        directx_devices: &DirectXDevices,
-        disable_direct_composition: bool,
-    ) -> Result<Self> {
+    pub(crate) fn new(hwnd: HWND, directx_devices: &DirectXDevices, disable_direct_composition: bool) -> Result<Self> {
         if disable_direct_composition {
             log::info!("Direct Composition is disabled.");
         }
 
-        let devices = DirectXRendererDevices::new(directx_devices, disable_direct_composition)
-            .context("Creating DirectX devices")?;
+        let devices = DirectXRendererDevices::new(directx_devices);
         let atlas = Arc::new(DirectXAtlas::new(&devices.device, &devices.device_context));
 
-        let resources = DirectXResources::new(&devices, 1, 1, hwnd, disable_direct_composition)
-            .context("Creating DirectX resources")?;
         let globals = DirectXGlobalElements::new(&devices.device)
             .context("Creating DirectX global elements")?;
-        let pipelines = DirectXRenderPipelines::new(&devices.device)
+        let pipelines = DirectXRenderPipelines::new(&devices.device, &directx_devices.draw_programs)
             .context("Creating DirectX render pipelines")?;
 
         let direct_composition = if disable_direct_composition {
             None
         } else {
-            let composition = DirectComposition::new(devices.dxgi_device.as_ref().unwrap(), hwnd)
-                .context("Creating DirectComposition")?;
-            composition
-                .set_swap_chain(&resources.swap_chain)
-                .context("Setting swap chain for DirectComposition")?;
-            Some(composition)
+            Some(DirectComposition::new(&devices.device, hwnd)?)
         };
 
         Ok(DirectXRenderer {
@@ -190,9 +200,10 @@ impl DirectXRenderer {
             requested_size: (1, 1),
             atlas,
             devices,
-            resources,
+            resources: DirectXResources::default(),
             globals,
             pipelines,
+            use_composition: !disable_direct_composition,
             direct_composition,
             font_info: Self::get_font_info(),
         })
@@ -233,7 +244,7 @@ impl DirectXRenderer {
 
     #[inline]
     fn present(&mut self) -> Result<()> {
-        let result = unsafe { self.resources.swap_chain.Present(0, DXGI_PRESENT(0)) };
+        let result = unsafe { self.resources.swap_chain.as_ref().unwrap().Present(0, DXGI_PRESENT(0)) };
         result.ok().context("Presenting swap chain failed")
     }
 
@@ -255,62 +266,30 @@ impl DirectXRenderer {
     }
 
     fn handle_device_lost_impl(&mut self, directx_devices: &DirectXDevices) -> Result<()> {
-        let disable_direct_composition = self.direct_composition.is_none();
-
+        self.direct_composition = None;
+        self.resources = DirectXResources::default();
         unsafe {
-            #[cfg(debug_assertions)]
-            report_live_objects(&self.devices.device)
-                .context("Failed to report live objects after device lost")
-                .log_err();
-
-            ManuallyDrop::drop(&mut self.resources);
             self.devices.device_context.OMSetRenderTargets(None, None);
             self.devices.device_context.ClearState();
             self.devices.device_context.Flush();
-
-            #[cfg(debug_assertions)]
-            report_live_objects(&self.devices.device)
-                .context("Failed to report live objects after device lost")
-                .log_err();
-
-            drop(self.direct_composition.take());
-            ManuallyDrop::drop(&mut self.devices);
         }
-
-        let devices = DirectXRendererDevices::new(directx_devices, disable_direct_composition)
-            .context("Recreating DirectX devices")?;
-        let resources = DirectXResources::new(
-            &devices,
-            self.requested_size.0,
-            self.requested_size.1,
-            self.hwnd,
-            disable_direct_composition,
-        )?;
+        let devices = DirectXRendererDevices::new(directx_devices);
         let globals = DirectXGlobalElements::new(&devices.device)?;
-        let pipelines = DirectXRenderPipelines::new(&devices.device)?;
+        let pipelines = DirectXRenderPipelines::new(&devices.device, &directx_devices.draw_programs)?;
 
-        let direct_composition = if disable_direct_composition {
-            None
+        let direct_composition = if self.use_composition {
+            Some(DirectComposition::new(&devices.device, self.hwnd)?)
         } else {
-            let composition =
-                DirectComposition::new(devices.dxgi_device.as_ref().unwrap(), self.hwnd)?;
-            composition.set_swap_chain(&resources.swap_chain)?;
-            Some(composition)
+            None
         };
 
         self.atlas
             .handle_device_lost(&devices.device, &devices.device_context);
         self.devices = devices;
-        self.resources = resources;
         self.globals = globals;
         self.pipelines = pipelines;
         self.direct_composition = direct_composition;
 
-        unsafe {
-            self.devices
-                .device_context
-                .OMSetRenderTargets(Some(&self.resources.render_target_view), None);
-        }
         Ok(())
     }
 
@@ -365,6 +344,14 @@ impl DirectXRenderer {
 
     fn resize_buffers(&mut self) -> Result<()> {
         let (width, height) = self.requested_size;
+        // A newly created window can send several sizes before it paints. Allocate its
+        // swap chain once the first scene has a viewport, including after device loss.
+        let Some(swap_chain) = self.resources.swap_chain.as_ref() else {
+            self.resources = DirectXResources::new(
+                &self.devices, width, height, self.hwnd, self.direct_composition.as_ref(),
+            )?;
+            return Ok(());
+        };
         if self.resources.width == width
             && self.resources.height == height
             && self.resources.render_target_view[0].is_some()
@@ -380,8 +367,7 @@ impl DirectXRenderer {
         // When a graphics device is removed or reset, the desktop resolution often changes, resulting in a window size change.
         // But here we just return the error, because we are handling device lost scenarios elsewhere.
         unsafe {
-            self.resources
-                .swap_chain
+            swap_chain
                 .ResizeBuffers(
                     BUFFER_COUNT as u32,
                     width,
@@ -392,8 +378,10 @@ impl DirectXRenderer {
                 .context("Failed to resize swap chain")?;
         }
 
-        self.resources
-            .recreate_resources(&self.devices, width, height)?;
+        let (render_target_view, viewport) = create_resources(&self.devices, swap_chain, width, height)?;
+        self.resources.render_target_view = render_target_view;
+        self.resources.viewport = viewport;
+        self.resources.path_targets = None;
         self.resources.width = width;
         self.resources.height = height;
         Ok(())
@@ -699,89 +687,70 @@ impl DirectXRenderer {
 }
 
 impl DirectXResources {
-    pub fn new(
+    fn new(
         devices: &DirectXRendererDevices,
         width: u32,
         height: u32,
         hwnd: HWND,
-        disable_direct_composition: bool,
-    ) -> Result<ManuallyDrop<Self>> {
-        let swap_chain = if disable_direct_composition {
-            create_swap_chain(&devices.dxgi_factory, &devices.device, hwnd, width, height)?
+        composition: Option<&DirectComposition>,
+    ) -> Result<Self> {
+        let swap_chain = if composition.is_some() {
+            create_swap_chain_for_composition(&devices.dxgi_factory, &devices.device, width, height)?
         } else {
-            create_swap_chain_for_composition(
-                &devices.dxgi_factory,
-                &devices.device,
-                width,
-                height,
-            )?
+            create_swap_chain(&devices.dxgi_factory, &devices.device, hwnd, width, height)?
         };
-
         let (render_target_view, viewport) = create_resources(devices, &swap_chain, width, height)?;
         set_rasterizer_state(&devices.device, &devices.device_context)?;
-
-        Ok(ManuallyDrop::new(Self {
-            swap_chain,
+        if let Some(composition) = composition {
+            composition.set_swap_chain(&swap_chain)?;
+        }
+        Ok(Self {
+            swap_chain: Some(swap_chain),
             path_targets: None,
             render_target_view,
             viewport,
             width,
             height,
-        }))
-    }
-
-    #[inline]
-    fn recreate_resources(
-        &mut self,
-        devices: &DirectXRendererDevices,
-        width: u32,
-        height: u32,
-    ) -> Result<()> {
-        let (render_target_view, viewport) =
-            create_resources(devices, &self.swap_chain, width, height)?;
-        self.render_target_view = render_target_view;
-        self.path_targets = None;
-        self.viewport = viewport;
-        Ok(())
+        })
     }
 }
 
 impl DirectXRenderPipelines {
-    pub fn new(device: &ID3D11Device) -> Result<Self> {
+    fn new(device: &ID3D11Device, programs: &DrawPrograms) -> Result<Self> {
         let shadow_pipeline = PipelineState::new(
             device,
             "shadow_pipeline",
-            ShaderModule::Shadow,
+            programs.shadow.clone(),
             4,
-            create_blend_state(device)?,
+            programs.blend.clone(),
         )?;
         let quad_pipeline = PipelineState::new(
             device,
             "quad_pipeline",
-            ShaderModule::Quad,
+            programs.quad.clone(),
             64,
-            create_blend_state(device)?,
+            programs.blend.clone(),
         )?;
         let underline_pipeline = PipelineState::new(
             device,
             "underline_pipeline",
-            ShaderModule::Underline,
+            programs.underline.clone(),
             4,
-            create_blend_state(device)?,
+            programs.blend.clone(),
         )?;
         let mono_sprites = PipelineState::new(
             device,
             "monochrome_sprite_pipeline",
-            ShaderModule::MonochromeSprite,
+            programs.mono.clone(),
             512,
-            create_blend_state(device)?,
+            programs.blend.clone(),
         )?;
         let poly_sprites = PipelineState::new(
             device,
             "polychrome_sprite_pipeline",
-            ShaderModule::PolychromeSprite,
+            programs.poly.clone(),
             16,
-            create_blend_state(device)?,
+            programs.blend.clone(),
         )?;
 
         Ok(Self {
@@ -796,11 +765,11 @@ impl DirectXRenderPipelines {
 }
 
 impl DirectComposition {
-    pub fn new(dxgi_device: &IDXGIDevice, hwnd: HWND) -> Result<Self> {
-        let comp_device = get_comp_device(dxgi_device)?;
+    fn new(device: &ID3D11Device, hwnd: HWND) -> Result<Self> {
+        let dxgi_device: IDXGIDevice = device.cast()?;
+        let comp_device: IDCompositionDevice = unsafe { DCompositionCreateDevice(&dxgi_device) }?;
         let comp_target = unsafe { comp_device.CreateTargetForHwnd(hwnd, true) }?;
         let comp_visual = unsafe { comp_device.CreateVisual() }?;
-
         Ok(Self {
             comp_device,
             comp_target,
@@ -869,8 +838,7 @@ struct GlobalParams {
 
 struct PipelineState<T> {
     label: &'static str,
-    vertex: ID3D11VertexShader,
-    fragment: ID3D11PixelShader,
+    program: ShaderPair,
     buffer: ID3D11Buffer,
     buffer_size: usize,
     view: [Option<ID3D11ShaderResourceView>; 1],
@@ -882,25 +850,16 @@ impl<T> PipelineState<T> {
     fn new(
         device: &ID3D11Device,
         label: &'static str,
-        shader_module: ShaderModule,
+        program: ShaderPair,
         buffer_size: usize,
         blend_state: ID3D11BlendState,
     ) -> Result<Self> {
-        let vertex = {
-            let raw_shader = RawShaderBytes::new(shader_module, ShaderTarget::Vertex)?;
-            create_vertex_shader(device, raw_shader.as_bytes())?
-        };
-        let fragment = {
-            let raw_shader = RawShaderBytes::new(shader_module, ShaderTarget::Fragment)?;
-            create_fragment_shader(device, raw_shader.as_bytes())?
-        };
         let buffer = create_buffer(device, std::mem::size_of::<T>(), buffer_size)?;
         let view = create_buffer_view(device, &buffer)?;
 
         Ok(PipelineState {
             label,
-            vertex,
-            fragment,
+            program,
             buffer,
             buffer_size,
             view,
@@ -946,8 +905,8 @@ impl<T> PipelineState<T> {
             &self.view,
             topology,
             viewport,
-            &self.vertex,
-            &self.fragment,
+            &self.program.vertex,
+            &self.program.fragment,
             global_params,
             &self.blend_state,
         );
@@ -971,8 +930,8 @@ impl<T> PipelineState<T> {
             &self.view,
             D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP,
             viewport,
-            &self.vertex,
-            &self.fragment,
+            &self.program.vertex,
+            &self.program.fragment,
             global_params,
             &self.blend_state,
         );
@@ -1002,20 +961,11 @@ struct PathSprite {
     bounds: Bounds<ScaledPixels>,
 }
 
+#[cfg(debug_assertions)]
 impl Drop for DirectXRenderer {
     fn drop(&mut self) {
-        #[cfg(debug_assertions)]
         report_live_objects(&self.devices.device).ok();
-        unsafe {
-            ManuallyDrop::drop(&mut self.devices);
-            ManuallyDrop::drop(&mut self.resources);
-        }
     }
-}
-
-#[inline]
-fn get_comp_device(dxgi_device: &IDXGIDevice) -> Result<IDCompositionDevice> {
-    Ok(unsafe { DCompositionCreateDevice(dxgi_device)? })
 }
 
 fn create_swap_chain_for_composition(
