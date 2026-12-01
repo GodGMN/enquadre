@@ -81,6 +81,46 @@ struct PathTargets {
 
 }
 
+#[derive(Clone)]
+struct ShaderPair {
+    vertex: ID3D11VertexShader,
+    fragment: ID3D11PixelShader,
+}
+
+impl ShaderPair {
+    fn new(device: &ID3D11Device, module: ShaderModule) -> Result<Self> {
+        let vertex = RawShaderBytes::new(module, ShaderTarget::Vertex)?;
+        let fragment = RawShaderBytes::new(module, ShaderTarget::Fragment)?;
+        Ok(Self {
+            vertex: create_vertex_shader(device, vertex.as_bytes())?,
+            fragment: create_fragment_shader(device, fragment.as_bytes())?,
+        })
+    }
+}
+
+/// These programs and the blend state belong to the device. Window instance buffers stay private.
+pub(crate) struct DrawPrograms {
+    shadow: ShaderPair,
+    quad: ShaderPair,
+    underline: ShaderPair,
+    mono: ShaderPair,
+    poly: ShaderPair,
+    blend: ID3D11BlendState,
+}
+
+impl DrawPrograms {
+    pub(crate) fn new(device: &ID3D11Device) -> Result<Self> {
+        Ok(Self {
+            shadow: ShaderPair::new(device, ShaderModule::Shadow)?,
+            quad: ShaderPair::new(device, ShaderModule::Quad)?,
+            underline: ShaderPair::new(device, ShaderModule::Underline)?,
+            mono: ShaderPair::new(device, ShaderModule::MonochromeSprite)?,
+            poly: ShaderPair::new(device, ShaderModule::PolychromeSprite)?,
+            blend: create_blend_state(device)?,
+        })
+    }
+}
+
 struct DirectXRenderPipelines {
     shadow_pipeline: PipelineState<Shadow>,
     quad_pipeline: PipelineState<Quad>,
@@ -100,14 +140,14 @@ impl PathPipelines {
         let rasterize = PipelineState::new(
             device,
             "path_rasterization_pipeline",
-            ShaderModule::PathRasterization,
+            ShaderPair::new(device, ShaderModule::PathRasterization)?,
             32,
             create_blend_state_for_path_rasterization(device)?,
         )?;
         let composite = PipelineState::new(
             device,
             "path_sprite_pipeline",
-            ShaderModule::PathSprite,
+            ShaderPair::new(device, ShaderModule::PathSprite)?,
             4,
             create_blend_state_for_path_sprite(device)?,
         )?;
@@ -136,6 +176,7 @@ impl DirectXRendererDevices {
             dxgi_factory,
             device,
             device_context,
+            ..
         } = directx_devices;
         let dxgi_device = if disable_direct_composition {
             None
@@ -171,7 +212,7 @@ impl DirectXRenderer {
             .context("Creating DirectX resources")?;
         let globals = DirectXGlobalElements::new(&devices.device)
             .context("Creating DirectX global elements")?;
-        let pipelines = DirectXRenderPipelines::new(&devices.device)
+        let pipelines = DirectXRenderPipelines::new(&devices.device, &directx_devices.draw_programs)
             .context("Creating DirectX render pipelines")?;
 
         let direct_composition = if disable_direct_composition {
@@ -287,7 +328,7 @@ impl DirectXRenderer {
             disable_direct_composition,
         )?;
         let globals = DirectXGlobalElements::new(&devices.device)?;
-        let pipelines = DirectXRenderPipelines::new(&devices.device)?;
+        let pipelines = DirectXRenderPipelines::new(&devices.device, &directx_devices.draw_programs)?;
 
         let direct_composition = if disable_direct_composition {
             None
@@ -747,41 +788,41 @@ impl DirectXResources {
 }
 
 impl DirectXRenderPipelines {
-    pub fn new(device: &ID3D11Device) -> Result<Self> {
+    fn new(device: &ID3D11Device, programs: &DrawPrograms) -> Result<Self> {
         let shadow_pipeline = PipelineState::new(
             device,
             "shadow_pipeline",
-            ShaderModule::Shadow,
+            programs.shadow.clone(),
             4,
-            create_blend_state(device)?,
+            programs.blend.clone(),
         )?;
         let quad_pipeline = PipelineState::new(
             device,
             "quad_pipeline",
-            ShaderModule::Quad,
+            programs.quad.clone(),
             64,
-            create_blend_state(device)?,
+            programs.blend.clone(),
         )?;
         let underline_pipeline = PipelineState::new(
             device,
             "underline_pipeline",
-            ShaderModule::Underline,
+            programs.underline.clone(),
             4,
-            create_blend_state(device)?,
+            programs.blend.clone(),
         )?;
         let mono_sprites = PipelineState::new(
             device,
             "monochrome_sprite_pipeline",
-            ShaderModule::MonochromeSprite,
+            programs.mono.clone(),
             512,
-            create_blend_state(device)?,
+            programs.blend.clone(),
         )?;
         let poly_sprites = PipelineState::new(
             device,
             "polychrome_sprite_pipeline",
-            ShaderModule::PolychromeSprite,
+            programs.poly.clone(),
             16,
-            create_blend_state(device)?,
+            programs.blend.clone(),
         )?;
 
         Ok(Self {
@@ -869,8 +910,7 @@ struct GlobalParams {
 
 struct PipelineState<T> {
     label: &'static str,
-    vertex: ID3D11VertexShader,
-    fragment: ID3D11PixelShader,
+    program: ShaderPair,
     buffer: ID3D11Buffer,
     buffer_size: usize,
     view: [Option<ID3D11ShaderResourceView>; 1],
@@ -882,25 +922,16 @@ impl<T> PipelineState<T> {
     fn new(
         device: &ID3D11Device,
         label: &'static str,
-        shader_module: ShaderModule,
+        program: ShaderPair,
         buffer_size: usize,
         blend_state: ID3D11BlendState,
     ) -> Result<Self> {
-        let vertex = {
-            let raw_shader = RawShaderBytes::new(shader_module, ShaderTarget::Vertex)?;
-            create_vertex_shader(device, raw_shader.as_bytes())?
-        };
-        let fragment = {
-            let raw_shader = RawShaderBytes::new(shader_module, ShaderTarget::Fragment)?;
-            create_fragment_shader(device, raw_shader.as_bytes())?
-        };
         let buffer = create_buffer(device, std::mem::size_of::<T>(), buffer_size)?;
         let view = create_buffer_view(device, &buffer)?;
 
         Ok(PipelineState {
             label,
-            vertex,
-            fragment,
+            program,
             buffer,
             buffer_size,
             view,
@@ -946,8 +977,8 @@ impl<T> PipelineState<T> {
             &self.view,
             topology,
             viewport,
-            &self.vertex,
-            &self.fragment,
+            &self.program.vertex,
+            &self.program.fragment,
             global_params,
             &self.blend_state,
         );
@@ -971,8 +1002,8 @@ impl<T> PipelineState<T> {
             &self.view,
             D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP,
             viewport,
-            &self.vertex,
-            &self.fragment,
+            &self.program.vertex,
+            &self.program.fragment,
             global_params,
             &self.blend_state,
         );

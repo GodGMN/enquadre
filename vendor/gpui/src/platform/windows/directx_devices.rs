@@ -1,3 +1,5 @@
+use super::directx_renderer::DrawPrograms;
+use std::sync::Arc;
 use anyhow::{Context, Result};
 use util::ResultExt;
 use windows::Win32::{
@@ -46,6 +48,7 @@ pub(crate) struct DirectXDevices {
     pub(crate) dxgi_factory: IDXGIFactory6,
     pub(crate) device: ID3D11Device,
     pub(crate) device_context: ID3D11DeviceContext,
+    pub(crate) draw_programs: Arc<DrawPrograms>,
 }
 
 impl DirectXDevices {
@@ -80,7 +83,9 @@ impl DirectXDevices {
             (device, context.unwrap())
         };
 
+        let draw_programs = Arc::new(DrawPrograms::new(&device)?);
         Ok(Self {
+            draw_programs,
             adapter,
             dxgi_factory,
             device,
