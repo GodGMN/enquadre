@@ -144,6 +144,7 @@ pub(super) fn open_editor(image: RgbaImage, name: String, anchor: POINT, cx: &mu
             store_prefs: std::rc::Rc::new(|line| {
                 let _ = settings::update(|saved| saved.editor = Some(line));
             }),
+            prefs: settings::load().editor,
         };
         cx.new(|cx| editor_ui::EditorView::new(image, name.into(), hooks, window, cx))
     })
@@ -191,16 +192,6 @@ pub(super) fn show_editor(native: HWND, bounds: RECT) {
 /// it closes, or right away if no image comes.
 pub(super) fn run_editor(handoff: async_channel::Receiver<Handoff>) {
     editor_ui::run(|cx| {
-        // Resolve the editor's text styles while the capture is open. DirectWrite
-        // otherwise creates four font faces while painting the first editor frame.
-        for (family, weight) in [
-            (editor_ui::UI_FONT, gpui::FontWeight::NORMAL),
-            (editor_ui::UI_FONT, gpui::FontWeight::MEDIUM),
-            (editor_ui::UI_FONT, gpui::FontWeight::SEMIBOLD),
-            (editor_ui::MONO_FONT, gpui::FontWeight::NORMAL),
-        ] {
-            cx.text_system().resolve_font(&gpui::Font { weight, ..gpui::font(family) });
-        }
         let (sender, receiver) = async_channel::unbounded();
         APP.with(|app| app.borrow_mut().editor_commands = Some(sender));
         cx.on_window_closed(|cx| {
