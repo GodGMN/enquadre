@@ -1,0 +1,50 @@
+name: Measure installed Windows folders
+on:
+  push:
+    branches: [perf/windows]
+    paths: ['.github/workflows/perf-installed.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  installed:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Install and count the stock and candidate files
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $measurements=@()
+          foreach ($case in 'stock','46592923560','46747230423') {
+            New-Item -ItemType Directory $case | Out-Null
+            if ($case -eq 'stock') {
+              gh release download v0.1.8 -R Microck/enquadre -p '*windows-x64-Setup.exe' -p SHA256SUMS.txt --dir $case
+              if ($LASTEXITCODE) {throw 'Could not download stock'}
+              $setup=Get-ChildItem "$case/*Setup.exe"
+              if ((Get-Content "$case/SHA256SUMS.txt" | Select-String $setup.Name).Line.Split(' ')[0] -ne (Get-FileHash $setup).Hash) {throw 'Stock hash mismatch'}
+            } else {
+              gh run watch $case -R Microck/enquadre --exit-status --interval 20
+              if ($LASTEXITCODE) {throw "Candidate build failed: $case"}
+              gh run download $case -R Microck/enquadre -n release-windows-x64 --dir $case
+              if ($LASTEXITCODE) {throw 'Could not download candidate'}
+              $setup=Get-ChildItem "$case/*Setup.exe"
+            }
+            $folder="$env:RUNNER_TEMP\enquadre-$case"
+            if (Test-Path $folder) {throw 'Unexpected existing installation'}
+            $process=Start-Process $setup.FullName -ArgumentList "/S /D=$folder" -PassThru -Wait
+            if ($process.ExitCode) {throw "Installation failed ($($process.ExitCode))"}
+            $files=@(Get-ChildItem -LiteralPath $folder -Recurse -File)
+            if ($files.Count -ne 3) {throw "Unexpected file count $($files.Count)"}
+            $measurements+=@{case=$case;setup_bytes=$setup.Length;installed_bytes=[long]($files|Measure-Object Length -Sum).Sum;files=@($files|Select-Object Name,Length)}
+            $measurements | ConvertTo-Json -Depth 4 | Set-Content installed.json
+            $process=Start-Process "$folder\Uninstall.exe" -ArgumentList '/S' -Wait -PassThru
+            if($process.ExitCode){throw 'Uninstall failed'}
+          }
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: installed-bytes
+          path: installed.json

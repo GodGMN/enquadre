@@ -1,0 +1,22 @@
+name: Measure Windows split and linker sizes
+on:
+  push:
+    branches: [perf/windows]
+    paths: ['bench/size-study/**', '.github/workflows/perf-size.yml']
+permissions:
+  contents: read
+jobs:
+  sizes:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - run: python bench/size-study/link.py
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: size-study
+          path: size-study/*

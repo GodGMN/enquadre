@@ -1,0 +1,31 @@
+name: Check the interactive idle probe
+on:
+  push:
+    branches: [perf/windows]
+    paths: ['bench/perf-study/idle-probe.c', 'bench/perf-study/check-idle-probe.ps1', '.github/workflows/perf-idle-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Compile the GUI-subsystem probe
+        shell: pwsh
+        run: |
+          $cc=(Get-Command gcc -ErrorAction SilentlyContinue).Source
+          if (!$cc) {$cc='C:/msys64/mingw64/bin/gcc.exe'}
+          & $cc -municode -mwindows -O2 -Wall -Wextra -Werror -s bench/perf-study/idle-probe.c -o idle-probe.exe -lshell32
+      - name: Read last input before and after each scheduled task
+        shell: pwsh
+        run: ./bench/perf-study/check-idle-probe.ps1
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: passive-idle-probe
+          path: |
+            idle-probe.exe
+            idle-probe-run.json

@@ -1,0 +1,65 @@
+name: Exercise editor imports and exports
+on:
+  push:
+    branches: [perf/windows]
+    paths: ['bench/perf-study/editor-grid.py', 'bench/perf-study/hidden-editor.py', 'bench/perf-study/candidate-comparison.py', 'bench/perf-study/editor-roundtrip.py', '.github/workflows/perf-editor-roundtrip.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  editor:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - run: python -m pip install --quiet Pillow==11.3.0
+      - name: Fetch and exercise the stock and exact candidate portable binaries
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          foreach ($case in @('stock','46592923560','46747230423')) {
+            New-Item -ItemType Directory $case | Out-Null
+            if ($case -eq 'stock') {
+              gh release download v0.1.8 -p '*windows-x64-portable.zip' -p 'SHA256SUMS.txt' --dir $case
+              $zip=Get-ChildItem "$case/*portable.zip"
+              if ((Get-Content "$case/SHA256SUMS.txt" | Select-String $zip.Name).Line.Split(' ')[0] -ne (Get-FileHash $zip).Hash){throw 'release checksum mismatch'}
+            } else {
+              gh run watch $case --exit-status --interval 20
+              if($LASTEXITCODE){throw "Candidate build failed: $case"}
+              gh run download $case -n release-windows-x64 --dir $case
+              $zip=Get-ChildItem "$case/*portable.zip"
+            }
+            Expand-Archive $zip "$case/app"
+            python -X utf8 bench/perf-study/editor-roundtrip.py "$case/app/Enquadre.exe"
+            $code=$LASTEXITCODE
+            if(Test-Path editor-roundtrip.json){Move-Item editor-roundtrip.json "$case/roundtrip.json"}
+            if($code){throw "Editor round trip failed for $case"}
+          }
+      - name: Compare stage pixels at two window sizes
+        run: python bench/perf-study/editor-grid.py 46592923560/app/Enquadre.exe 46747230423/app/Enquadre.exe
+      - name: Exercise the existing windowed swap chain without DirectComposition
+        shell: pwsh
+        env:
+          GPUI_DISABLE_DIRECT_COMPOSITION: '1'
+        run: |
+          python -X utf8 bench/perf-study/editor-roundtrip.py 46747230423/app/Enquadre.exe
+          if ($LASTEXITCODE) {throw 'Hwnd swap-chain round trip failed'}
+          Move-Item editor-roundtrip.json 46747230423/windowed-roundtrip.json
+      - name: Cancel a prepared capture without exposing or focusing its window
+        run: python bench/perf-study/hidden-editor.py 46747230423/app/Enquadre.exe
+      - name: Compare release binaries on the same hosted display
+        if: success() || failure()
+        run: python bench/perf-study/candidate-comparison.py stock 46592923560 46747230423
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: editor-roundtrip
+          path: |
+            */*roundtrip.json
+            candidate-windows.json
+            grid-pixels.json
+            hidden-editor.json

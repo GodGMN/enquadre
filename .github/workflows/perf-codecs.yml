@@ -1,0 +1,28 @@
+name: Exercise image formats in released Windows editor
+on:
+  push:
+    branches: [perf/windows]
+    paths: ['bench/codec-study/**', '.github/workflows/perf-codecs.yml']
+permissions:
+  contents: read
+jobs:
+  codecs:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: |
+          $name = 'enquadre-0.1.8-windows-x64-portable.zip'
+          $url = 'https://github.com/Microck/enquadre/releases/download/v0.1.8'
+          curl.exe -fsSL "$url/$name" -o $name
+          if ((Get-FileHash $name).Hash -ne 'C2D0EF6F3C86974CD7BF015C3D8061A5B599246B5BE761DE8DEB5BD157B71ECD') { throw 'Official portable hash mismatch' }
+          Expand-Archive $name published
+          python bench/codec-study/open.py published/Enquadre.exe
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: codec-results
+          path: codec-results.json

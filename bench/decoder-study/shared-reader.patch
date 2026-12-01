@@ -1,0 +1,119 @@
+--- a/src/io/image_reader_type.rs
++++ b/src/io/image_reader_type.rs
+@@ -15,6 +15,59 @@
+ enum Format {
+     BuiltIn(ImageFormat),
+     Extension(OsString),
++}
++
++trait DecoderInput: BufRead + Seek {}
++impl<R: BufRead + Seek> DecoderInput for R {}
++
++// Files and in-memory inputs share the codec implementations. Keep the caller's buffering.
++fn builtin_decoder<'a>(
++    format: ImageFormat,
++    reader: Box<dyn DecoderInput + 'a>,
++    limits_for_png: Limits,
++) -> ImageResult<Box<dyn ImageDecoder + 'a>> {
++    #[allow(unused)]
++    use crate::codecs::*;
++
++    #[allow(unreachable_patterns)]
++    // Default is unreachable if all features are supported.
++    Ok(match format {
++        #[cfg(feature = "avif-native")]
++        ImageFormat::Avif => Box::new(avif::AvifDecoder::new(reader)?),
++        #[cfg(feature = "png")]
++        ImageFormat::Png => Box::new(png::PngDecoder::with_limits(reader, limits_for_png)?),
++        #[cfg(feature = "gif")]
++        ImageFormat::Gif => Box::new(gif::GifDecoder::new(reader)?),
++        #[cfg(feature = "jpeg")]
++        ImageFormat::Jpeg => Box::new(jpeg::JpegDecoder::new(reader)?),
++        #[cfg(feature = "webp")]
++        ImageFormat::WebP => Box::new(webp::WebPDecoder::new(reader)?),
++        #[cfg(feature = "tiff")]
++        ImageFormat::Tiff => Box::new(tiff::TiffDecoder::new(reader)?),
++        #[cfg(feature = "tga")]
++        ImageFormat::Tga => Box::new(tga::TgaDecoder::new(reader)?),
++        #[cfg(feature = "dds")]
++        ImageFormat::Dds => Box::new(dds::DdsDecoder::new(reader)?),
++        #[cfg(feature = "bmp")]
++        ImageFormat::Bmp => Box::new(bmp::BmpDecoder::new(reader)?),
++        #[cfg(feature = "ico")]
++        ImageFormat::Ico => Box::new(ico::IcoDecoder::new(reader)?),
++        #[cfg(feature = "hdr")]
++        ImageFormat::Hdr => Box::new(hdr::HdrDecoder::new(reader)?),
++        #[cfg(feature = "exr")]
++        ImageFormat::OpenExr => Box::new(openexr::OpenExrDecoder::new(reader)?),
++        #[cfg(feature = "pnm")]
++        ImageFormat::Pnm => Box::new(pnm::PnmDecoder::new(reader)?),
++        #[cfg(feature = "ff")]
++        ImageFormat::Farbfeld => Box::new(farbfeld::FarbfeldDecoder::new(reader)?),
++        #[cfg(feature = "qoi")]
++        ImageFormat::Qoi => Box::new(qoi::QoiDecoder::new(reader)?),
++        format => {
++            return Err(ImageError::Unsupported(
++                ImageFormatHint::Exact(format).into(),
++            ));
++        }
++    })
+ }
+ 
+ /// A multi-format image reader.
+@@ -153,9 +206,6 @@
+         reader: R,
+         limits_for_png: Limits,
+     ) -> ImageResult<Box<dyn ImageDecoder + 'a>> {
+-        #[allow(unused)]
+-        use crate::codecs::*;
+-
+         let format = match format {
+             Format::BuiltIn(format) => format,
+             Format::Extension(ext) => {
+@@ -174,45 +224,7 @@
+             }
+         };
+ 
+-        #[allow(unreachable_patterns)]
+-        // Default is unreachable if all features are supported.
+-        Ok(match format {
+-            #[cfg(feature = "avif-native")]
+-            ImageFormat::Avif => Box::new(avif::AvifDecoder::new(reader)?),
+-            #[cfg(feature = "png")]
+-            ImageFormat::Png => Box::new(png::PngDecoder::with_limits(reader, limits_for_png)?),
+-            #[cfg(feature = "gif")]
+-            ImageFormat::Gif => Box::new(gif::GifDecoder::new(reader)?),
+-            #[cfg(feature = "jpeg")]
+-            ImageFormat::Jpeg => Box::new(jpeg::JpegDecoder::new(reader)?),
+-            #[cfg(feature = "webp")]
+-            ImageFormat::WebP => Box::new(webp::WebPDecoder::new(reader)?),
+-            #[cfg(feature = "tiff")]
+-            ImageFormat::Tiff => Box::new(tiff::TiffDecoder::new(reader)?),
+-            #[cfg(feature = "tga")]
+-            ImageFormat::Tga => Box::new(tga::TgaDecoder::new(reader)?),
+-            #[cfg(feature = "dds")]
+-            ImageFormat::Dds => Box::new(dds::DdsDecoder::new(reader)?),
+-            #[cfg(feature = "bmp")]
+-            ImageFormat::Bmp => Box::new(bmp::BmpDecoder::new(reader)?),
+-            #[cfg(feature = "ico")]
+-            ImageFormat::Ico => Box::new(ico::IcoDecoder::new(reader)?),
+-            #[cfg(feature = "hdr")]
+-            ImageFormat::Hdr => Box::new(hdr::HdrDecoder::new(reader)?),
+-            #[cfg(feature = "exr")]
+-            ImageFormat::OpenExr => Box::new(openexr::OpenExrDecoder::new(reader)?),
+-            #[cfg(feature = "pnm")]
+-            ImageFormat::Pnm => Box::new(pnm::PnmDecoder::new(reader)?),
+-            #[cfg(feature = "ff")]
+-            ImageFormat::Farbfeld => Box::new(farbfeld::FarbfeldDecoder::new(reader)?),
+-            #[cfg(feature = "qoi")]
+-            ImageFormat::Qoi => Box::new(qoi::QoiDecoder::new(reader)?),
+-            format => {
+-                return Err(ImageError::Unsupported(
+-                    ImageFormatHint::Exact(format).into(),
+-                ));
+-            }
+-        })
++        builtin_decoder(format, Box::new(reader), limits_for_png)
+     }
+ 
+     /// Convert the reader into a decoder.

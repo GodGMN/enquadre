@@ -1,0 +1,35 @@
+name: Profile Windows editor startup
+on:
+  push:
+    branches: [perf/windows]
+    paths: ['bench/perf-study/profile.py', '.github/workflows/perf-profile.yml']
+permissions:
+  contents: read
+jobs:
+  profile:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: [e22fb5f1]
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - run: Copy-Item bench/perf-study/profile.py $env:RUNNER_TEMP/editor-profile.py
+      - if: matrix.revision != 'candidate'
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: e22fb5f18316a2a07a51dc911d7eb34b3d180223
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - run: python $env:RUNNER_TEMP/editor-profile.py build
+      - run: python $env:RUNNER_TEMP/editor-profile.py run
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: profile-${{ matrix.revision }}
+          path: |
+            profile-results/
+            editor.map

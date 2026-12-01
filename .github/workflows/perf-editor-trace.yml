@@ -1,0 +1,54 @@
+name: Trace a selection into its first visible editor frame
+on:
+  push:
+    branches: [perf/windows]
+    paths: ['bench/perf-study/trace-editor.py', '.github/workflows/perf-editor-trace.yml']
+permissions:
+  contents: read
+jobs:
+  trace:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - name: Build the instrumented copies of the product and harness
+        shell: pwsh
+        run: |
+          python bench/perf-study/trace-editor.py
+          if($LASTEXITCODE){throw 'Trace source did not match'}
+          cargo build --locked --profile dist --target x86_64-pc-windows-msvc
+          if($LASTEXITCODE){throw 'Trace application build failed'}
+          cargo build --locked --release --manifest-path bench/latency/Cargo.toml
+      - name: Measure eleven left-button releases
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $root=(Get-Location).Path
+          $env:ENQUADRE_PROFILE_DIR=New-Item -ItemType Directory "$root/trace-results"
+          New-Item -ItemType Directory "$root/tools/enquadre","$root/tools/flameshot" | Out-Null
+          Copy-Item target/x86_64-pc-windows-msvc/dist/Enquadre.exe tools/enquadre/
+          Add-Type -AssemblyName System.Windows.Forms
+          if ([Windows.Forms.Screen]::PrimaryScreen.Bounds.Width -ne 1920) {Set-DisplayResolution -Width 1920 -Height 1080 -Force | Out-Null; Start-Sleep 2}
+          if ([Windows.Forms.Screen]::PrimaryScreen.Bounds.Width -ne 1920 -or [Windows.Forms.Screen]::PrimaryScreen.Bounds.Height -ne 1080) {throw 'Expected 1920x1080'}
+          @'
+          Add-Type -AssemblyName System.Windows.Forms
+          $f=New-Object Windows.Forms.Form
+          $f.FormBorderStyle='None'
+          $f.WindowState='Maximized'
+          $f.BackColor=[Drawing.Color]::FromArgb(41,104,151)
+          [Windows.Forms.Application]::Run($f)
+          '@ | Set-Content "$root/backdrop.ps1"
+          $cover=Start-Process powershell.exe -ArgumentList "-NoProfile -STA -File `"$root/backdrop.ps1`"" -PassThru
+          try {
+            & ./bench/windows.ps1 -Tools "$root/tools" -Latency "$root/bench/latency/target/release/enquadre-bench-latency.exe" -Out "$env:ENQUADRE_PROFILE_DIR/editor.json" -Only enquadre -Editor -Runs 11
+          } finally {if ($cover -and !$cover.HasExited) {Stop-Process -Id $cover.Id}}
+          $row=(Get-Content "$env:ENQUADRE_PROFILE_DIR/editor.json" -Raw | ConvertFrom-Json).results[0]
+          if ($row.misses -or @($row.runs | Where-Object {$_.asked_qpc -gt 0 -and $_.closed}).Count -ne 11) {throw 'Incomplete trace'}
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: editor-timeline
+          path: trace-results/
