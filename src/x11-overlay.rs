@@ -442,8 +442,8 @@ fn freeze(
         Color { red: 0, green: 0, blue: 0, alpha: 0x5959 },
         &[Rectangle { x: 0, y: 0, width: w, height: h }],
     )?;
-    c.copy_area(dim, frame, gc, 0, 0, 0, 0, w, h)?;
-    c.change_window_attributes(win, &ChangeWindowAttributesAux::new().background_pixmap(frame))?;
+    // Display the dimmed snapshot directly while the selector prepares its first frame.
+    c.change_window_attributes(win, &ChangeWindowAttributesAux::new().background_pixmap(dim))?;
     c.clear_area(false, win, 0, 0, w, h)?;
     let keyboard = || -> Result<GrabStatus, Error> {
         Ok(c.grab_keyboard(false, win, CURRENT_TIME, GrabMode::ASYNC, GrabMode::ASYNC)?.reply()?.status)
@@ -478,7 +478,9 @@ fn select(buffers: &Frame<'_>, mut overlay: Overlay) -> Result<Outcome, Error> {
     let pos = c.query_pointer(buffers.window)?.reply()?;
     overlay.sel.pointer_move((pos.win_x.into(), pos.win_y.into()), None);
     crate::trace("x11-selector-ready");
-    let mut response = Response::Redraw;
+    buffers.draw(&overlay)?;
+    c.change_window_attributes(buffers.window, &ChangeWindowAttributesAux::new().background_pixmap(buffers.frame))?;
+    let mut response = Response::Ignored;
     let mut pending = None;
     loop {
         match response {
