@@ -1140,7 +1140,7 @@ float4 over(float4 below, float4 above) {
 GradientColor prepare_fill_color(uint tag, uint color_space, Hsla solid,
                                      Hsla color0, Hsla color1) {
   GradientColor out;
-  if (tag == 0 || tag == 2) {
+  if (tag == 0 || tag == 2 || tag == 3) {
     out.solid = hsla_to_rgba(solid);
   } else if (tag == 1) {
     out.color0 = hsla_to_rgba(color0);
@@ -1216,6 +1216,20 @@ float4 fill_color(Background background,
         }
       }
       break;
+    }
+    case 3: {
+        float spacing = background.gradient_angle_or_pattern_height;
+        float radius = background.pattern_radius;
+        float2 extent = float2(bounds.size.width, bounds.size.height);
+        float2 local = position - float2(bounds.origin.x, bounds.origin.y);
+        float2 delta = local - extent * 0.5;
+        float2 offset = delta - spacing * floor(delta / spacing + 0.5);
+        float2 center = local - offset;
+        color = solid_color;
+        color.a *= (any(center < 0.0) || any(center >= extent) ||
+                    any(offset < -radius) || any(offset >= radius))
+            ? 0.0 : saturate(0.5 + radius - length(offset));
+        break;
     }
     case 2: {
         float gradient_angle_or_pattern_height = background.gradient_angle_or_pattern_height;

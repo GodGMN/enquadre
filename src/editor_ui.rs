@@ -2632,37 +2632,13 @@ impl Render for EditorView {
         let scale = window.scale_factor();
         let (bounds, zoom) = self.layout(viewport, scale);
 
-        // 24px dot grid centered on the stage, like edit.here's radial-gradient background.
-        // The dots never overlap. One layer gives the whole grid one draw-order entry.
-        let dots = canvas(
-            |_, _, _| {},
-            |stage: Bounds<Pixels>, _, window, _| window.paint_layer(stage.dilate(px(1.)), |window| {
-                let step = 24.;
-                let center = stage.center();
-                let left = f32::from(stage.origin.x);
-                let top = f32::from(stage.origin.y);
-                let x0 = f32::from(center.x) - ((f32::from(center.x) - left) / step).floor() * step;
-                let y0 = f32::from(center.y) - ((f32::from(center.y) - top) / step).floor() * step;
-                let (right, bottom) = (left + f32::from(stage.size.width), top + f32::from(stage.size.height));
-                let mut y = y0;
-                while y < bottom {
-                    let mut x = x0;
-                    while x < right {
-                        window.paint_quad(
-                            fill(Bounds::new(point(px(x - 1.), px(y - 1.)), size(px(2.), px(2.))), rgba(DOT))
-                                .corner_radii(px(1.)),
-                        );
-                        x += step;
-                    }
-                    y += step;
-                }
-            }),
-        )
-        .absolute()
-        .top(px(HEADER))
-        .left_0()
-        .w_full()
-        .bottom_0();
+        let dots = div()
+            .bg(gpui::pattern_dots(rgba(DOT).into(), scale, 24. * scale))
+            .absolute()
+            .top(px(HEADER))
+            .left_0()
+            .w_full()
+            .bottom_0();
 
         let cursor_cross = !matches!(self.tool, Tool::Select | Tool::Frame);
         let picture = div()

@@ -106,7 +106,7 @@ struct LinearColorStop {
 struct Background {
     // 0u is Solid
     // 1u is LinearGradient
-    // 2u is PatternSlash
+    // 2u is PatternSlash, 3u is PatternDots
     tag: u32,
     // 0u is sRGB linear color
     // 1u is Oklab color
@@ -114,7 +114,7 @@ struct Background {
     solid: Hsla,
     gradient_angle_or_pattern_height: f32,
     colors: array<LinearColorStop, 2>,
-    pad: u32,
+    pattern_radius: f32,
 }
 
 struct AtlasTextureId {
@@ -377,7 +377,7 @@ fn prepare_gradient_color(tag: u32, color_space: u32,
     solid: Hsla, colors: array<LinearColorStop, 2>) -> GradientColor {
     var result = GradientColor();
 
-    if (tag == 0u || tag == 2u) {
+    if (tag == 0u || tag == 2u || tag == 3u) {
         result.solid = hsla_to_rgba(solid);
     } else if (tag == 1u) {
         // The hsla_to_rgba is returns a linear sRGB color
@@ -448,6 +448,22 @@ fn gradient_color(background: Background, position: vec2<f32>, bounds: Bounds,
                     let oklab_color = mix(color0, color1, t);
                     background_color = oklab_to_linear_srgb(oklab_color);
                 }
+            }
+        }
+        case 3u: {
+            let spacing = background.gradient_angle_or_pattern_height;
+            let radius = background.pattern_radius;
+            let extent = bounds.size;
+            let local = position - bounds.origin;
+            let delta = local - extent * 0.5;
+            let offset = delta - spacing * floor(delta / spacing + vec2<f32>(0.5));
+            let center = local - offset;
+            background_color = solid_color;
+            if (any(center < vec2<f32>(0.0)) || any(center >= extent) ||
+                any(offset < vec2<f32>(-radius)) || any(offset >= vec2<f32>(radius))) {
+                background_color.a = 0.0;
+            } else {
+                background_color.a *= clamp(0.5 + radius - length(offset), 0.0, 1.0);
             }
         }
         case 2u: {
