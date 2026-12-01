@@ -115,7 +115,7 @@ Prose and subheadlines below use natural, complete sentences and avoid staccato 
 ### Closing download section and footer
 
 - **Closing H2:** Download enquadre
-- **Closing lead:** Enquadre is free, offline, and open source under the MIT license, with native builds for Windows, macOS, and Linux.
+- **Closing lead:** Enquadre is free, offline, and open source under AGPLv3, with native builds for Windows, macOS, and Linux.
 - **Primary CTA:** Download latest release
 - **Footer tagline:** Enquadre captures screenshots offline on Windows, macOS, and Linux without the bloat.
 

@@ -2,7 +2,7 @@
   "version": "@VERSION@",
   "description": "Lightweight screenshot tool: select, annotate, copy",
   "homepage": "https://enquadre.micr.dev",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "architecture": {
     "64bit": {
       "url": "https://github.com/Microck/enquadre/releases/download/v@VERSION@/enquadre-@VERSION@-windows-x64-portable.zip",

@@ -100,4 +100,6 @@ the editor layout follows [edit.here](https://github.com/opencoredev/edit.here),
 
 ## license
 
-[mit](LICENSE)
+copyright (c) 2026 Microck.
+
+enquadre is licensed under the [GNU Affero General Public License, version 3 only](LICENSE). third-party components keep their own licenses.

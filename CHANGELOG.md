@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Enquadre is now licensed under AGPLv3.
+
 ### 0.1.10
 
 - On macOS, enquadre no longer asks for permission to control other apps when it shows a notification. Notifications now go through Notification Center.
