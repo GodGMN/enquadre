@@ -4,6 +4,7 @@ use ::util::ResultExt;
 use anyhow::{Context, Result};
 use collections::HashMap;
 use itertools::Itertools;
+use once_cell::sync::OnceCell;
 use parking_lot::{RwLock, RwLockUpgradableReadGuard};
 use windows::{
     Win32::{
@@ -59,7 +60,7 @@ struct GPUState {
 struct DirectWriteState {
     components: DirectWriteComponent,
     system_ui_font_name: SharedString,
-    system_font_collection: IDWriteFontCollection1,
+    system_font_collection: OnceCell<IDWriteFontCollection1>,
     custom_font_collection: IDWriteFontCollection1,
     fonts: Vec<FontInfo>,
     font_selections: HashMap<Font, FontId>,
@@ -189,13 +190,6 @@ impl GPUState {
 impl DirectWriteTextSystem {
     pub(crate) fn new(directx_devices: &DirectXDevices) -> Result<Self> {
         let components = DirectWriteComponent::new(directx_devices)?;
-        let system_font_collection = unsafe {
-            let mut result = std::mem::zeroed();
-            components
-                .factory
-                .GetSystemFontCollection(false, &mut result, true)?;
-            result.unwrap()
-        };
         let custom_font_set = unsafe { components.builder.CreateFontSet()? };
         let custom_font_collection = unsafe {
             components
@@ -207,7 +201,7 @@ impl DirectWriteTextSystem {
         Ok(Self(RwLock::new(DirectWriteState {
             components,
             system_ui_font_name,
-            system_font_collection,
+            system_font_collection: OnceCell::new(),
             custom_font_collection,
             fonts: Vec::new(),
             font_selections: HashMap::default(),
@@ -318,7 +312,7 @@ impl DirectWriteState {
         }
         unsafe {
             let builder = self.components.factory.CreateFontFallbackBuilder()?;
-            let font_set = &self.system_font_collection.GetFontSet()?;
+            let font_set = &self.system_fonts()?.GetFontSet()?;
             for family_name in fallbacks.fallback_list() {
                 let Some(fonts) = font_set
                     .GetMatchingFonts(
@@ -383,7 +377,7 @@ impl DirectWriteState {
         is_system_font: bool,
     ) -> Option<FontId> {
         let collection = if is_system_font {
-            &self.system_font_collection
+            self.system_fonts().log_err()?
         } else {
             &self.custom_font_collection
         };
@@ -432,16 +426,24 @@ impl DirectWriteState {
         None
     }
 
-    unsafe fn update_system_font_collection(&mut self) {
-        let mut collection = unsafe { std::mem::zeroed() };
-        if unsafe {
+    fn load_system_fonts(&self) -> Result<IDWriteFontCollection1> {
+        let mut collection = None;
+        unsafe {
             self.components
                 .factory
-                .GetSystemFontCollection(false, &mut collection, true)
-                .log_err()
-                .is_some()
-        } {
-            self.system_font_collection = collection.unwrap();
+                .GetSystemFontCollection(false, &mut collection, true)?;
+        }
+        collection.context("DirectWrite returned no system font collection")
+    }
+
+    fn system_fonts(&self) -> Result<&IDWriteFontCollection1> {
+        self.system_font_collection
+            .get_or_try_init(|| self.load_system_fonts())
+    }
+
+    fn update_system_font_collection(&mut self) {
+        if let Some(collection) = self.load_system_fonts().log_err() {
+            self.system_font_collection = OnceCell::with_value(collection);
         }
     }
 
@@ -553,7 +555,7 @@ impl DirectWriteState {
                 let first_run = &font_runs[0];
                 let font_info = &self.fonts[first_run.font_id.0];
                 let collection = if font_info.is_system_font {
-                    &self.system_font_collection
+                    self.system_fonts()?
                 } else {
                     &self.custom_font_collection
                 };
@@ -612,7 +614,7 @@ impl DirectWriteState {
                 let current_text_utf16_length = current_text.encode_utf16().count() as u32;
 
                 let collection = if font_info.is_system_font {
-                    &self.system_font_collection
+                    self.system_fonts()?
                 } else {
                     &self.custom_font_collection
                 };
@@ -1194,8 +1196,12 @@ impl DirectWriteState {
     }
 
     fn all_font_names(&self) -> Vec<String> {
-        let mut result =
-            get_font_names_from_collection(&self.system_font_collection, &self.components.locale);
+        let mut result = self
+            .system_fonts()
+            .log_err()
+            .map_or_else(Vec::new, |fonts| {
+                get_font_names_from_collection(fonts, &self.components.locale)
+            });
         result.extend(get_font_names_from_collection(
             &self.custom_font_collection,
             &self.components.locale,

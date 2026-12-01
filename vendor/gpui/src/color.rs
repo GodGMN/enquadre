@@ -658,7 +658,6 @@ pub(crate) enum BackgroundTag {
     Solid = 0,
     LinearGradient = 1,
     PatternSlash = 2,
-    PatternDots = 3,
 }
 
 /// A color space for color interpolation.
@@ -694,8 +693,8 @@ pub struct Background {
     pub(crate) solid: Hsla,
     pub(crate) gradient_angle_or_pattern_height: f32,
     pub(crate) colors: [LinearColorStop; 2],
-    /// Dot radius in device pixels. Occupies the last word of the GPU background structure.
-    pattern_radius: f32,
+    /// Padding for alignment for repr(C) layout.
+    pad: u32,
 }
 
 impl std::fmt::Debug for Background {
@@ -709,11 +708,6 @@ impl std::fmt::Debug for Background {
                     self.gradient_angle_or_pattern_height, self.colors[0], self.colors[1]
                 )
             }
-            BackgroundTag::PatternDots => f.debug_tuple("PatternDots")
-                .field(&self.solid)
-                .field(&self.pattern_radius)
-                .field(&self.gradient_angle_or_pattern_height)
-                .finish(),
             BackgroundTag::PatternSlash => {
                 write!(
                     f,
@@ -734,7 +728,7 @@ impl Default for Background {
             color_space: ColorSpace::default(),
             gradient_angle_or_pattern_height: 0.0,
             colors: [LinearColorStop::default(), LinearColorStop::default()],
-            pattern_radius: 0.,
+            pad: 0,
         }
     }
 }
@@ -749,17 +743,6 @@ pub fn pattern_slash(color: Hsla, width: f32, interval: f32) -> Background {
         tag: BackgroundTag::PatternSlash,
         solid: color,
         gradient_angle_or_pattern_height: height,
-        ..Default::default()
-    }
-}
-
-/// A square lattice of circles centered in the bounds. Lengths are in device pixels.
-pub fn pattern_dots(color: Hsla, radius: f32, spacing: f32) -> Background {
-    Background {
-        tag: BackgroundTag::PatternDots,
-        solid: color,
-        pattern_radius: radius,
-        gradient_angle_or_pattern_height: spacing,
         ..Default::default()
     }
 }
@@ -849,7 +832,7 @@ impl Background {
         match self.tag {
             BackgroundTag::Solid => self.solid.is_transparent(),
             BackgroundTag::LinearGradient => self.colors.iter().all(|c| c.color.is_transparent()),
-            BackgroundTag::PatternSlash | BackgroundTag::PatternDots => self.solid.is_transparent(),
+            BackgroundTag::PatternSlash => self.solid.is_transparent(),
         }
     }
 }

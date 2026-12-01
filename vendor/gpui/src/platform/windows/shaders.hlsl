@@ -44,7 +44,7 @@ struct LinearColorStop {
 struct Background {
     // 0u is Solid
     // 1u is LinearGradient
-    // 2u is PatternSlash, 3u is PatternDots
+    // 2u is PatternSlash
     uint tag;
     // 0u is sRGB linear color
     // 1u is Oklab color
@@ -52,7 +52,7 @@ struct Background {
     Hsla solid;
     float gradient_angle_or_pattern_height;
     LinearColorStop colors[2];
-    float pattern_radius;
+    uint pad;
 };
 
 struct GradientColor {
@@ -304,7 +304,7 @@ float quad_sdf(float2 pt, Bounds bounds, Corners corner_radii) {
 
 GradientColor prepare_gradient_color(uint tag, uint color_space, Hsla solid, LinearColorStop colors[2]) {
     GradientColor output;
-    if (tag == 0 || tag == 2 || tag == 3) {
+    if (tag == 0 || tag == 2) {
         output.solid = hsla_to_rgba(solid);
     } else if (tag == 1) {
         output.color0 = hsla_to_rgba(colors[0].color);
@@ -379,20 +379,6 @@ float4 gradient_color(Background background,
                     break;
                 }
             }
-            break;
-        }
-        case 3: {
-            float spacing = background.gradient_angle_or_pattern_height;
-            float radius = background.pattern_radius;
-            float2 extent = bounds.size;
-            float2 local = position - bounds.origin;
-            float2 delta = local - extent * 0.5;
-            float2 offset = delta - spacing * floor(delta / spacing + 0.5);
-            float2 center = local - offset;
-            color = solid_color;
-            color.a *= (any(center < 0.0) || any(center >= extent) ||
-                        any(offset < -radius) || any(offset >= radius))
-                ? 0.0 : saturate(0.5 + radius - length(offset));
             break;
         }
         case 2: {
