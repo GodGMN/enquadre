@@ -89,23 +89,10 @@ pub(super) fn editor_hwnd(window: &gpui::Window) -> HWND {
     }
 }
 
-/// Start the native window and renderer while the capture is being selected.
-fn prepare_editor(cx: &mut gpui::App) -> Result<(gpui::AnyWindowHandle, HWND), String> {
-    use gpui::{AppContext, Bounds, px, size};
-    let (width, height) = editor_ui::preferred_size((0, 0), 1.);
-    let bounds = Bounds::centered(None, size(px(width), px(height)), cx);
-    let mut options = editor_ui::window_options(bounds);
-    options.show = false;
-    options.focus = false;
-    let mut native = null_mut();
-    let handle = cx.open_window(options, |window, cx| {
-        native = editor_hwnd(window);
-        cx.new(|_| gpui::Empty)
-    }).map_err(|error| error.to_string())?;
-    Ok((handle.into(), native))
-}
-
-fn editor_bounds(dimensions: (u32, u32), anchor: POINT) -> RECT {
+/// Opens the GPUI editor centered on the capture's monitor. Returns the native window and the
+/// physical bounds `show_editor` applies, because GPUI may create the window hidden.
+pub(super) fn open_editor(image: RgbaImage, name: String, anchor: POINT, cx: &mut gpui::App) -> Result<(HWND, RECT), String> {
+    use gpui::{AppContext, Bounds, point, px, size};
     let scale = unsafe {
         let mut x = 96;
         let mut y = 96;
@@ -117,11 +104,27 @@ fn editor_bounds(dimensions: (u32, u32), anchor: POINT) -> RECT {
         );
         x as f32 / 96.
     };
-    let (width, height) = editor_ui::preferred_size(dimensions, scale);
-    centered(anchor, (width * scale) as i32, (height * scale) as i32)
-}
-
-fn populate_editor(image: RgbaImage, name: String, window: &mut gpui::Window, cx: &mut gpui::App) {
+    let (width, height) = editor_ui::preferred_size(image.dimensions(), scale);
+    let work = centered(anchor, (width * scale) as i32, (height * scale) as i32);
+    let bounds = Bounds::new(
+        point(px(work.left as f32 / scale), px(work.top as f32 / scale)),
+        size(
+            px((work.right - work.left) as f32 / scale),
+            px((work.bottom - work.top) as f32 / scale),
+        ),
+    );
+    let mut options = editor_ui::window_options(bounds);
+    options.display_id = monitor_info(anchor).and_then(|info| {
+        let monitor = info.rcMonitor;
+        let origin = point(
+            px(monitor.left as f32 / scale),
+            px(monitor.top as f32 / scale),
+        );
+        cx.displays()
+            .into_iter()
+            .find(|display| display.bounds().origin == origin)
+            .map(|display| display.id())
+    });
     let on_output: editor_ui::OutputHandler = std::rc::Rc::new(|image, format, window, _| {
         let owner = editor_hwnd(window);
         let queued = queue_editor(EditorCommand::Output { owner, image, format });
@@ -130,26 +133,32 @@ fn populate_editor(image: RgbaImage, name: String, window: &mut gpui::Window, cx
         }
         queued
     });
-    let owner = editor_hwnd(window);
-    let hooks = editor_ui::Hooks {
-        output: on_output,
-        paste: std::rc::Rc::new(|_| pixels::paste(null_mut())),
-        copy_text: std::rc::Rc::new(move |text, _| pixels::copy_text(owner, &text)),
-        store_prefs: std::rc::Rc::new(|line| {
-            let _ = settings::update(|saved| saved.editor = Some(line));
-        }),
-        prefs: settings::load().editor,
-    };
-    window.replace_root(cx, |window, cx| editor_ui::EditorView::new(image, name.into(), hooks, window, cx));
-    window.draw_and_present(cx);
+    let mut native = null_mut();
+    cx.open_window(options, |window, cx| {
+        native = editor_hwnd(window);
+        let owner = native;
+        let hooks = editor_ui::Hooks {
+            output: on_output,
+            paste: std::rc::Rc::new(|_| pixels::paste(null_mut())),
+            copy_text: std::rc::Rc::new(move |text, _| pixels::copy_text(owner, &text)),
+            store_prefs: std::rc::Rc::new(|line| {
+                let _ = settings::update(|saved| saved.editor = Some(line));
+            }),
+            prefs: settings::load().editor,
+        };
+        cx.new(|cx| editor_ui::EditorView::new(image, name.into(), hooks, window, cx))
+    })
+    .map_err(|error| error.to_string())?;
+    Ok((native, work))
 }
 
-fn place_editor(native: HWND, bounds: RECT) {
+pub(super) fn show_editor(native: HWND, bounds: RECT) {
     use windows_sys::Win32::Graphics::Dwm::*;
     unsafe {
-        // Settle the monitor DPI and measure its frame before rendering the image.
-        SetWindowPos(native, null_mut(), bounds.left, bounds.top,
-            bounds.right - bounds.left, bounds.bottom - bounds.top, SWP_NOZORDER | SWP_NOACTIVATE);
+        // Moving to the capture monitor first gives DWM its DPI. Resizing only after
+        // measuring the invisible frame avoids allocating two sets of editor render targets.
+        SetWindowPos(native, null_mut(), bounds.left, bounds.top, 0, 0,
+            SWP_NOZORDER | SWP_NOSIZE | SWP_SHOWWINDOW);
         let mut target = bounds;
         let mut outer = RECT::default();
         let mut visible = RECT::default();
@@ -160,7 +169,6 @@ fn place_editor(native: HWND, bounds: RECT) {
                 (&mut visible as *mut RECT).cast(),
                 size_of::<RECT>() as u32,
             ) == 0
-            && visible.right > visible.left && visible.bottom > visible.top
         {
             target.left -= visible.left - outer.left;
             target.top -= visible.top - outer.top;
@@ -168,7 +176,7 @@ fn place_editor(native: HWND, bounds: RECT) {
             target.bottom += outer.bottom - visible.bottom;
         }
         SetWindowPos(native, null_mut(), target.left, target.top,
-            target.right - target.left, target.bottom - target.top, SWP_NOZORDER | SWP_NOACTIVATE);
+            target.right - target.left, target.bottom - target.top, SWP_NOZORDER);
         let dark = 1i32;
         DwmSetWindowAttribute(
             native,
@@ -176,6 +184,7 @@ fn place_editor(native: HWND, bounds: RECT) {
             (&dark as *const i32).cast(),
             size_of_val(&dark) as u32,
         );
+        activate(native);
     }
 }
 
@@ -183,7 +192,6 @@ fn place_editor(native: HWND, bounds: RECT) {
 /// it closes, or right away if no image comes.
 pub(super) fn run_editor(handoff: async_channel::Receiver<Handoff>) {
     editor_ui::run(|cx| {
-        let prepared = prepare_editor(cx);
         let (sender, receiver) = async_channel::unbounded();
         APP.with(|app| app.borrow_mut().editor_commands = Some(sender));
         cx.on_window_closed(|cx| {
@@ -209,20 +217,14 @@ pub(super) fn run_editor(handoff: async_channel::Receiver<Handoff>) {
                 x: anchor.0,
                 y: anchor.1,
             };
-            let opened = prepared.and_then(|(window, native)| {
-                place_editor(native, editor_bounds(image.dimensions(), anchor));
-                window.update(cx, |_, window, cx| populate_editor(image, name, window, cx))
-                    .map_err(|error| error.to_string())?;
-                unsafe {
-                    ShowWindow(native, SW_SHOW);
-                    activate(native);
+            match cx.update(|cx| open_editor(image, name, anchor, cx)) {
+                Ok(Ok((native, bounds))) => show_editor(native, bounds),
+                Ok(Err(error)) => {
+                    let previous = restore_editor_focus();
+                    alert(previous, &format!("Could not open the editor. {error}"));
+                    let _ = cx.update(|cx| cx.quit());
                 }
-                Ok(())
-            });
-            if let Err(error) = opened {
-                let previous = restore_editor_focus();
-                alert(previous, &format!("Could not open the editor. {error}"));
-                let _ = cx.update(|cx| cx.quit());
+                Err(_) => {}
             }
         })
         .detach();
