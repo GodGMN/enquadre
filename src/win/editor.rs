@@ -155,10 +155,15 @@ pub(super) fn open_editor(image: RgbaImage, name: String, anchor: POINT, cx: &mu
 pub(super) fn show_editor(native: HWND, bounds: RECT) {
     use windows_sys::Win32::Graphics::Dwm::*;
     unsafe {
-        // Moving to the capture monitor first gives DWM its DPI. Resizing only after
-        // measuring the invisible frame avoids allocating two sets of editor render targets.
-        SetWindowPos(native, null_mut(), bounds.left, bounds.top, 0, 0,
-            SWP_NOZORDER | SWP_NOSIZE | SWP_SHOWWINDOW);
+        // A hidden window or one on a different monitor needs the destination DPI before
+        // measuring its invisible frame. A window already there can be placed in one move.
+        if IsWindowVisible(native) == 0
+            || MonitorFromWindow(native, MONITOR_DEFAULTTONEAREST)
+                != MonitorFromRect(&bounds, MONITOR_DEFAULTTONEAREST)
+        {
+            SetWindowPos(native, null_mut(), bounds.left, bounds.top, 0, 0,
+                SWP_NOZORDER | SWP_NOSIZE | SWP_SHOWWINDOW);
+        }
         let mut target = bounds;
         let mut outer = RECT::default();
         let mut visible = RECT::default();

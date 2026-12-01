@@ -436,16 +436,17 @@ impl WindowsWindow {
             disable_direct_composition,
             directx_devices,
         };
+        let initial_bounds = display.window_bounds(params.bounds);
         let creation_result = unsafe {
             CreateWindowExW(
                 dwexstyle,
                 WINDOW_CLASS_NAME,
                 &window_name,
                 dwstyle,
-                CW_USEDEFAULT,
-                CW_USEDEFAULT,
-                CW_USEDEFAULT,
-                CW_USEDEFAULT,
+                initial_bounds.origin.x.0,
+                initial_bounds.origin.y.0,
+                initial_bounds.size.width.0,
+                initial_bounds.size.height.0,
                 None,
                 None,
                 Some(hinstance.into()),
@@ -463,9 +464,7 @@ impl WindowsWindow {
         this.state.borrow_mut().border_offset.update(hwnd)?;
         let placement = retrieve_window_placement(
             hwnd,
-            display,
-            params.bounds,
-            this.state.borrow().scale_factor,
+            initial_bounds,
             this.state.borrow().border_offset,
         )?;
         if params.show {
@@ -1295,9 +1294,7 @@ fn calculate_client_rect(
 
 fn retrieve_window_placement(
     hwnd: HWND,
-    display: WindowsDisplay,
-    initial_bounds: Bounds<Pixels>,
-    scale_factor: f32,
+    bounds: Bounds<DevicePixels>,
     border_offset: WindowBorderOffset,
 ) -> Result<WINDOWPLACEMENT> {
     let mut placement = WINDOWPLACEMENT {
@@ -1305,13 +1302,6 @@ fn retrieve_window_placement(
         ..Default::default()
     };
     unsafe { GetWindowPlacement(hwnd, &mut placement)? };
-    // the bounds may be not inside the display
-    let bounds = if display.check_given_bounds(initial_bounds) {
-        initial_bounds
-    } else {
-        display.default_bounds()
-    };
-    let bounds = bounds.to_device_pixels(scale_factor);
     placement.rcNormalPosition = calculate_window_rect(bounds, border_offset);
     Ok(placement)
 }
