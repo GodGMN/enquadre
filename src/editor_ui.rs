@@ -218,22 +218,20 @@ impl AssetSource for Assets {
     }
 }
 
-/// The GPUI application with the editor's icons and fonts registered.
-pub fn application() -> gpui::Application {
-    gpui::Application::new().with_assets(Assets)
-}
-
-/// Registers the bundled fonts. Call once before opening an editor window.
-pub fn init(cx: &mut App) {
-    cx.text_system()
-        .add_fonts(crate::fonts::editor_faces())
-        .expect("bundled fonts are valid");
+/// Register the bundled fonts before the first window. Inflate them while the UI platform starts.
+pub(crate) fn run(start: impl FnOnce(&mut App) + 'static) {
+    let fonts = std::thread::spawn(crate::fonts::editor_faces);
+    gpui::Application::new().with_assets(Assets).run(move |cx| {
+        cx.text_system()
+            .add_fonts(fonts.join().expect("bundled font loader panicked"))
+            .expect("bundled fonts are valid");
+        start(cx);
+    });
 }
 
 /// Runs a child app until its last window closes.
 pub(crate) fn run_windowed(start: impl FnOnce(&mut App) + 'static) {
-    application().run(move |cx| {
-        init(cx);
+    run(move |cx| {
         // Both Linux backends stop their event loop when the last window drops. Calling
         // quit here re-enters the X11 client during its WM_DELETE_WINDOW callback.
         #[cfg(not(target_os = "linux"))]

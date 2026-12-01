@@ -191,8 +191,7 @@ pub(super) fn show_editor(native: HWND, bounds: RECT) {
 /// An editor process: opens one editor window for the image `handoff` delivers and exits when
 /// it closes, or right away if no image comes.
 pub(super) fn run_editor(handoff: async_channel::Receiver<Handoff>) {
-    editor_ui::application().run(|cx| {
-        editor_ui::init(cx);
+    editor_ui::run(|cx| {
         let (sender, receiver) = async_channel::unbounded();
         APP.with(|app| app.borrow_mut().editor_commands = Some(sender));
         cx.on_window_closed(|cx| {
