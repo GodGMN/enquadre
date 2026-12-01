@@ -151,12 +151,7 @@ impl WindowsDisplay {
             y: (center.y.0 * self.scale_factor) as i32,
         };
         let monitor = unsafe { MonitorFromPoint(center, MONITOR_DEFAULTTONULL) };
-        if monitor.is_invalid() {
-            false
-        } else {
-            let display = WindowsDisplay::new_with_handle(monitor);
-            display.uuid == self.uuid
-        }
+        monitor == self.handle
     }
 
     pub fn displays() -> Vec<Rc<dyn PlatformDisplay>> {

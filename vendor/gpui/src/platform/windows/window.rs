@@ -85,7 +85,6 @@ impl WindowsWindowState {
         display: WindowsDisplay,
         min_size: Option<Size<Pixels>>,
         appearance: WindowAppearance,
-        disable_direct_composition: bool,
     ) -> Result<Self> {
         let scale_factor = {
             let monitor_dpi = unsafe { GetDpiForWindow(hwnd) } as f32;
@@ -105,7 +104,7 @@ impl WindowsWindowState {
         };
         let border_offset = WindowBorderOffset::default();
         let restore_from_minimized = None;
-        let renderer = DirectXRenderer::new(hwnd, directx_devices, disable_direct_composition)
+        let renderer = DirectXRenderer::new(hwnd, directx_devices)
             .context("Creating DirectX renderer")?;
         let callbacks = Callbacks::default();
         let input_handler = None;
@@ -215,7 +214,6 @@ impl WindowsWindowInner {
             context.display,
             context.min_size,
             context.appearance,
-            context.disable_direct_composition,
         )?);
 
         Ok(Rc::new_cyclic(|this| Self {
@@ -354,7 +352,6 @@ struct WindowCreateContext {
     main_receiver: flume::Receiver<Runnable>,
     platform_window_handle: HWND,
     appearance: WindowAppearance,
-    disable_direct_composition: bool,
     directx_devices: DirectXDevices,
 }
 
@@ -373,7 +370,6 @@ impl WindowsWindow {
             validation_number,
             main_receiver,
             platform_window_handle,
-            disable_direct_composition,
             directx_devices,
         } = creation_info;
         register_window_class(icon);
@@ -406,7 +402,7 @@ impl WindowsWindow {
 
             (WS_EX_APPWINDOW, dwstyle)
         };
-        if !disable_direct_composition {
+        if directx_devices.composition_device.is_some() {
             dwexstyle |= WS_EX_NOREDIRECTIONBITMAP;
         }
 
@@ -433,7 +429,6 @@ impl WindowsWindow {
             main_receiver,
             platform_window_handle,
             appearance,
-            disable_direct_composition,
             directx_devices,
         };
         let creation_result = unsafe {

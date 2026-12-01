@@ -55,7 +55,6 @@ pub(crate) struct DirectXRendererDevices {
     pub(crate) dxgi_factory: IDXGIFactory6,
     pub(crate) device: ID3D11Device,
     pub(crate) device_context: ID3D11DeviceContext,
-    dxgi_device: Option<IDXGIDevice>,
 }
 
 struct DirectXResources {
@@ -167,45 +166,24 @@ struct DirectComposition {
 }
 
 impl DirectXRendererDevices {
-    pub(crate) fn new(
-        directx_devices: &DirectXDevices,
-        disable_direct_composition: bool,
-    ) -> Result<ManuallyDrop<Self>> {
-        let DirectXDevices {
-            adapter,
-            dxgi_factory,
-            device,
-            device_context,
-            ..
-        } = directx_devices;
-        let dxgi_device = if disable_direct_composition {
-            None
-        } else {
-            Some(device.cast().context("Creating DXGI device")?)
-        };
-
-        Ok(ManuallyDrop::new(Self {
-            adapter: adapter.clone(),
-            dxgi_factory: dxgi_factory.clone(),
-            device: device.clone(),
-            device_context: device_context.clone(),
-            dxgi_device,
-        }))
+    pub(crate) fn new(devices: &DirectXDevices) -> ManuallyDrop<Self> {
+        ManuallyDrop::new(Self {
+            adapter: devices.adapter.clone(),
+            dxgi_factory: devices.dxgi_factory.clone(),
+            device: devices.device.clone(),
+            device_context: devices.device_context.clone(),
+        })
     }
 }
 
 impl DirectXRenderer {
-    pub(crate) fn new(
-        hwnd: HWND,
-        directx_devices: &DirectXDevices,
-        disable_direct_composition: bool,
-    ) -> Result<Self> {
+    pub(crate) fn new(hwnd: HWND, directx_devices: &DirectXDevices) -> Result<Self> {
+        let disable_direct_composition = directx_devices.composition_device.is_none();
         if disable_direct_composition {
             log::info!("Direct Composition is disabled.");
         }
 
-        let devices = DirectXRendererDevices::new(directx_devices, disable_direct_composition)
-            .context("Creating DirectX devices")?;
+        let devices = DirectXRendererDevices::new(directx_devices);
         let atlas = Arc::new(DirectXAtlas::new(&devices.device, &devices.device_context));
 
         let resources = DirectXResources::new(&devices, 1, 1, hwnd, disable_direct_composition)
@@ -215,16 +193,9 @@ impl DirectXRenderer {
         let pipelines = DirectXRenderPipelines::new(&devices.device, &directx_devices.draw_programs)
             .context("Creating DirectX render pipelines")?;
 
-        let direct_composition = if disable_direct_composition {
-            None
-        } else {
-            let composition = DirectComposition::new(devices.dxgi_device.as_ref().unwrap(), hwnd)
-                .context("Creating DirectComposition")?;
-            composition
-                .set_swap_chain(&resources.swap_chain)
-                .context("Setting swap chain for DirectComposition")?;
-            Some(composition)
-        };
+        let direct_composition = directx_devices.composition_device.as_ref()
+            .map(|device| DirectComposition::new(device, hwnd, &resources.swap_chain))
+            .transpose()?;
 
         Ok(DirectXRenderer {
             hwnd,
@@ -318,8 +289,7 @@ impl DirectXRenderer {
             ManuallyDrop::drop(&mut self.devices);
         }
 
-        let devices = DirectXRendererDevices::new(directx_devices, disable_direct_composition)
-            .context("Recreating DirectX devices")?;
+        let devices = DirectXRendererDevices::new(directx_devices);
         let resources = DirectXResources::new(
             &devices,
             self.requested_size.0,
@@ -330,14 +300,9 @@ impl DirectXRenderer {
         let globals = DirectXGlobalElements::new(&devices.device)?;
         let pipelines = DirectXRenderPipelines::new(&devices.device, &directx_devices.draw_programs)?;
 
-        let direct_composition = if disable_direct_composition {
-            None
-        } else {
-            let composition =
-                DirectComposition::new(devices.dxgi_device.as_ref().unwrap(), self.hwnd)?;
-            composition.set_swap_chain(&resources.swap_chain)?;
-            Some(composition)
-        };
+        let direct_composition = directx_devices.composition_device.as_ref()
+            .map(|device| DirectComposition::new(device, self.hwnd, &resources.swap_chain))
+            .transpose()?;
 
         self.atlas
             .handle_device_lost(&devices.device, &devices.device_context);
@@ -837,16 +802,16 @@ impl DirectXRenderPipelines {
 }
 
 impl DirectComposition {
-    pub fn new(dxgi_device: &IDXGIDevice, hwnd: HWND) -> Result<Self> {
-        let comp_device = get_comp_device(dxgi_device)?;
-        let comp_target = unsafe { comp_device.CreateTargetForHwnd(hwnd, true) }?;
-        let comp_visual = unsafe { comp_device.CreateVisual() }?;
-
-        Ok(Self {
-            comp_device,
+    fn new(device: &IDCompositionDevice, hwnd: HWND, swap_chain: &IDXGISwapChain1) -> Result<Self> {
+        let comp_target = unsafe { device.CreateTargetForHwnd(hwnd, true) }?;
+        let comp_visual = unsafe { device.CreateVisual() }?;
+        let composition = Self {
+            comp_device: device.clone(),
             comp_target,
             comp_visual,
-        })
+        };
+        composition.set_swap_chain(swap_chain)?;
+        Ok(composition)
     }
 
     pub fn set_swap_chain(&self, swap_chain: &IDXGISwapChain1) -> Result<()> {
@@ -1042,11 +1007,6 @@ impl Drop for DirectXRenderer {
             ManuallyDrop::drop(&mut self.resources);
         }
     }
-}
-
-#[inline]
-fn get_comp_device(dxgi_device: &IDXGIDevice) -> Result<IDCompositionDevice> {
-    Ok(unsafe { DCompositionCreateDevice(dxgi_device)? })
 }
 
 fn create_swap_chain_for_composition(

@@ -39,7 +39,6 @@ pub(crate) struct WindowsPlatform {
     windows_version: WindowsVersion,
     drop_target_helper: IDropTargetHelper,
     handle: HWND,
-    disable_direct_composition: bool,
 }
 
 struct WindowsPlatformInner {
@@ -92,7 +91,10 @@ impl WindowsPlatform {
         unsafe {
             OleInitialize(None).context("unable to initialize Windows OLE")?;
         }
-        let directx_devices = DirectXDevices::new().context("Creating DirectX devices")?;
+        let disable_direct_composition = std::env::var(DISABLE_DIRECT_COMPOSITION)
+            .is_ok_and(|value| value == "true" || value == "1");
+        let directx_devices = DirectXDevices::new(!disable_direct_composition)
+            .context("Creating DirectX devices")?;
         let (main_sender, main_receiver) = flume::unbounded::<Runnable>();
         let validation_number = if usize::BITS == 64 {
             rand::random::<u64>() as usize
@@ -135,8 +137,6 @@ impl WindowsPlatform {
             handle,
             validation_number,
         ));
-        let disable_direct_composition = std::env::var(DISABLE_DIRECT_COMPOSITION)
-            .is_ok_and(|value| value == "true" || value == "1");
         let background_executor = BackgroundExecutor::new(dispatcher.clone());
         let foreground_executor = ForegroundExecutor::new(dispatcher);
 
@@ -155,7 +155,6 @@ impl WindowsPlatform {
             background_executor,
             foreground_executor,
             text_system,
-            disable_direct_composition,
             windows_version,
             drop_target_helper,
         })
@@ -189,7 +188,6 @@ impl WindowsPlatform {
             validation_number: self.inner.validation_number,
             main_receiver: self.inner.main_receiver.clone(),
             platform_window_handle: self.handle,
-            disable_direct_composition: self.disable_direct_composition,
             directx_devices: (*self.inner.state.borrow().directx_devices).clone(),
         }
     }
@@ -824,7 +822,6 @@ pub(crate) struct WindowCreationInfo {
     pub(crate) validation_number: usize,
     pub(crate) main_receiver: flume::Receiver<Runnable>,
     pub(crate) platform_window_handle: HWND,
-    pub(crate) disable_direct_composition: bool,
     pub(crate) directx_devices: DirectXDevices,
 }
 
@@ -1041,9 +1038,10 @@ fn handle_gpu_device_lost(
     // If we don't wait, the final drawing result will be blank.
     std::thread::sleep(std::time::Duration::from_millis(350));
 
+    let use_composition = directx_devices.composition_device.is_some();
     try_to_recover_from_device_lost(
         || {
-            DirectXDevices::new()
+            DirectXDevices::new(use_composition)
                 .context("Failed to recreate new DirectX devices after device lost")
         },
         |new_devices| *directx_devices = new_devices,
