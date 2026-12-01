@@ -11,7 +11,7 @@ import sys
 import tempfile
 import time
 from ctypes.wintypes import HWND, POINT, RECT
-from PIL import ImageGrab
+from PIL import ImageChops, ImageGrab
 
 spec = importlib.util.spec_from_file_location('roundtrip', Path(__file__).with_name('editor-roundtrip.py'))
 roundtrip = importlib.util.module_from_spec(spec)
@@ -44,13 +44,18 @@ def grid(executable):
                 assert user.GetClientRect(window, ctypes.byref(client))
                 assert user.ClientToScreen(window, ctypes.byref(origin))
                 # Both regions are inside the stage, away from the image and toolbar.
-                for cx, cy in [(16,100),(client.right-180,client.bottom-170)]:
+                for cx, cy in [(24,client.bottom//2-45),(client.right-184,client.bottom//2-45)]:
                     x, y = origin.x + cx, origin.y + cy
                     for dx, dy in [(0,0),(159,0),(159,109),(0,109)]:
                         assert roundtrip.owner(user.WindowFromPoint(POINT(x+dx,y+dy))) == child.pid
                     block = ImageGrab.grab((x,y,x+160,y+110)).convert('RGB')
-                    colors = sorted(block.getcolors(),reverse=True)
-                    assert 2 <= len(colors) < 16 and colors[0][0] > 17000, colors
+                    colors = sorted(block.getcolors(160*110),reverse=True)
+                    assert len(colors)>1 and colors[0][1]==(23,23,25), colors[:8]
+                    step = round(24 * user.GetDpiForWindow(HWND(window)) / 96)
+                    for dx, dy in [(step,0),(0,step)]:
+                        first = block.crop((0,0,160-dx,110-dy))
+                        repeat = block.crop((dx,dy,160,110))
+                        assert not ImageChops.difference(first,repeat).getbbox(), 'Expected periodic stage dots'
                     samples.append(dict(size=[width,height], area=[cx,cy], colors=colors,
                                         sha256=hashlib.sha256(block.tobytes()).hexdigest()))
             return samples
