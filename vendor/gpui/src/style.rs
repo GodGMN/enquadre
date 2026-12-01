@@ -1,3 +1,5 @@
+#[cfg(feature = "grid")]
+use crate::GridLocation;
 use std::{
     hash::{Hash, Hasher},
     iter, mem,
@@ -7,7 +9,7 @@ use std::{
 use crate::{
     AbsoluteLength, App, Background, BackgroundTag, BorderStyle, Bounds, ContentMask, Corners,
     CornersRefinement, CursorStyle, DefiniteLength, DevicePixels, Edges, EdgesRefinement, Font,
-    FontFallbacks, FontFeatures, FontStyle, FontWeight, GridLocation, Hsla, Length, Pixels, Point,
+    FontFallbacks, FontFeatures, FontStyle, FontWeight, Hsla, Length, Pixels, Point,
     PointRefinement, Rgba, SharedString, Size, SizeRefinement, Styled, TextRun, Window, black, phi,
     point, quad, rems, size,
 };
@@ -262,13 +264,16 @@ pub struct Style {
 
     /// The grid columns of this element
     /// Equivalent to the Tailwind `grid-cols-<number>`
+    #[cfg(feature = "grid")]
     pub grid_cols: Option<u16>,
 
     /// The row span of this element
     /// Equivalent to the Tailwind `grid-rows-<number>`
+    #[cfg(feature = "grid")]
     pub grid_rows: Option<u16>,
 
     /// The grid location of this element
+    #[cfg(feature = "grid")]
     pub grid_location: Option<GridLocation>,
 
     /// Whether to draw a red debugging outline around this element
@@ -286,6 +291,7 @@ impl Styled for StyleRefinement {
     }
 }
 
+#[cfg(feature = "grid")]
 impl StyleRefinement {
     /// The grid location of this element
     pub fn grid_location_mut(&mut self) -> &mut GridLocation {
@@ -769,8 +775,11 @@ impl Default for Style {
             text: TextStyleRefinement::default(),
             mouse_cursor: None,
             opacity: None,
+            #[cfg(feature = "grid")]
             grid_rows: None,
+            #[cfg(feature = "grid")]
             grid_cols: None,
+            #[cfg(feature = "grid")]
             grid_location: None,
 
             #[cfg(debug_assertions)]
@@ -1095,6 +1104,7 @@ pub enum Display {
     #[default]
     Flex,
     /// The children will follow the CSS Grid layout algorithm
+    #[cfg(feature = "grid")]
     Grid,
     /// The children will not be laid out, and will follow absolute positioning
     None,
@@ -1241,6 +1251,7 @@ impl From<Display> for taffy::style::Display {
         match value {
             Display::Block => Self::Block,
             Display::Flex => Self::Flex,
+            #[cfg(feature = "grid")]
             Display::Grid => Self::Grid,
             Display::None => Self::None,
         }

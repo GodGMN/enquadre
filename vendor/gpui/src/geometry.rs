@@ -16,6 +16,7 @@ use std::{
     hash::Hash,
     ops::{Add, Div, Mul, MulAssign, Neg, Sub},
 };
+#[cfg(feature = "grid")]
 use taffy::prelude::{TaffyGridLine, TaffyGridSpan};
 
 use crate::{App, DisplayId};
@@ -3652,6 +3653,7 @@ impl From<()> for Length {
 
 /// A location in a grid layout.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, JsonSchema, Default)]
+#[cfg(feature = "grid")]
 pub struct GridLocation {
     /// The rows this item uses within the grid.
     pub row: Range<GridPlacement>,
@@ -3661,6 +3663,7 @@ pub struct GridLocation {
 
 /// The placement of an item within a grid layout's column or row.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize, JsonSchema, Default)]
+#[cfg(feature = "grid")]
 pub enum GridPlacement {
     /// The grid line index to place this item.
     Line(i16),
@@ -3671,6 +3674,7 @@ pub enum GridPlacement {
     Auto,
 }
 
+#[cfg(feature = "grid")]
 impl From<GridPlacement> for taffy::GridPlacement {
     fn from(placement: GridPlacement) -> Self {
         match placement {

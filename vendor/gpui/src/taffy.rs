@@ -5,7 +5,9 @@ use crate::{
 use collections::{FxHashMap, FxHashSet};
 use smallvec::SmallVec;
 use stacksafe::{StackSafe, stacksafe};
-use std::{fmt::Debug, ops::Range};
+use std::fmt::Debug;
+#[cfg(feature = "grid")]
+use std::ops::Range;
 use taffy::{
     TaffyTree, TraversePartialTree as _,
     geometry::{Point as TaffyPoint, Rect as TaffyRect, Size as TaffySize},
@@ -294,8 +296,10 @@ trait ToTaffy<Output> {
 
 impl ToTaffy<taffy::style::Style> for Style {
     fn to_taffy(&self, rem_size: Pixels, scale_factor: f32) -> taffy::style::Style {
+        #[cfg(feature = "grid")]
         use taffy::style_helpers::{fr, length, minmax, repeat};
 
+        #[cfg(feature = "grid")]
         fn to_grid_line(
             placement: &Range<crate::GridPlacement>,
         ) -> taffy::Line<taffy::GridPlacement> {
@@ -305,6 +309,7 @@ impl ToTaffy<taffy::style::Style> for Style {
             }
         }
 
+        #[cfg(feature = "grid")]
         fn to_grid_repeat<T: taffy::style::CheapCloneStr>(
             unit: &Option<u16>,
         ) -> Vec<taffy::GridTemplateComponent<T>> {
@@ -336,13 +341,17 @@ impl ToTaffy<taffy::style::Style> for Style {
             flex_basis: self.flex_basis.to_taffy(rem_size, scale_factor),
             flex_grow: self.flex_grow,
             flex_shrink: self.flex_shrink,
+            #[cfg(feature = "grid")]
             grid_template_rows: to_grid_repeat(&self.grid_rows),
+            #[cfg(feature = "grid")]
             grid_template_columns: to_grid_repeat(&self.grid_cols),
+            #[cfg(feature = "grid")]
             grid_row: self
                 .grid_location
                 .as_ref()
                 .map(|location| to_grid_line(&location.row))
                 .unwrap_or_default(),
+            #[cfg(feature = "grid")]
             grid_column: self
                 .grid_location
                 .as_ref()

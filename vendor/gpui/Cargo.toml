@@ -36,11 +36,13 @@ resolver = "2"
 
 [features]
 default = [
+    "grid",
     "font-kit",
     "wayland",
     "x11",
     "windows-manifest",
 ]
+grid = ["taffy/grid"]
 inspector = ["gpui_macros/inspector"]
 leak-detection = ["backtrace"]
 macos-blade = [
@@ -258,6 +260,8 @@ package = "gpui_sum_tree"
 
 [dependencies.taffy]
 version = "=0.9.0"
+default-features = false
+features = ["std", "taffy_tree", "flexbox", "block_layout", "calc", "content_size", "detailed_layout_info"]
 
 [dependencies.thiserror]
 version = "2.0.12"
