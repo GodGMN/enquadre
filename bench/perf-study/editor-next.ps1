@@ -2,7 +2,7 @@ param([ValidateSet('forward','reverse','transitions')][string]$Order)
 $ErrorActionPreference='Stop'
 $root=(Get-Location).Path
 $out=New-Item -ItemType Directory hosted-results
-$builds=[ordered]@{baseline=46592923560;prepared=46605661445}
+$builds=[ordered]@{baseline=46592923560;prepared=46605661445;immediate=46608113442}
 if ($Order -eq 'transitions') {$builds.Remove('baseline')}
 foreach ($label in $builds.Keys) {
   $run=$builds[$label]
