@@ -24,6 +24,29 @@ gdi.GetPixel.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int]
 gdi.GetPixel.restype = wintypes.DWORD
 
 
+def disable_opening_transition(pid):
+    windows = []
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def visit(hwnd, _):
+        owner = wintypes.DWORD()
+        user.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+        if owner.value == pid:
+            name = ctypes.create_unicode_buffer(128)
+            user.GetClassNameW(hwnd, name, len(name))
+            if name.value == 'Zed::Window':
+                windows.append(hwnd)
+        return True
+
+    user.EnumWindows(visit, 0)
+    assert len(windows) == 1 and not user.IsWindowVisible(windows[0]), 'Expected one hidden editor'
+    dwm = ctypes.windll.dwmapi.DwmSetWindowAttribute
+    dwm.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
+    disabled = wintypes.BOOL(1)
+    hr = dwm(windows[0], 3, ctypes.byref(disabled), ctypes.sizeof(disabled))  # DWMWA_TRANSITIONS_FORCEDISABLED
+    if hr < 0:
+        raise OSError(f'DwmSetWindowAttribute failed with HRESULT {hr:#x}')
+
+
 def sample(label, trial, sequence):
     width, height = 576, 324
     rgb = (90 + (sequence * 53) % 147, 30 + (sequence * 29) % 181, 38 + (sequence * 71) % 173)
@@ -31,11 +54,14 @@ def sample(label, trial, sequence):
     name = b'Synthetic'
     handoff = struct.pack('<iiqI', 500, 400, 0, len(name)) + name + struct.pack('<II', width, height) + bytes((*rgb, 255)) * (width * height)
     with tempfile.TemporaryDirectory() as settings:
-        proc = subprocess.Popen([Path(label)/'tools/enquadre/Enquadre.exe', '--editor'], stdin=subprocess.PIPE,
+        binary = 'prepared' if label == 'without-transition' else label
+        proc = subprocess.Popen([Path(binary)/'tools/enquadre/Enquadre.exe', '--editor'], stdin=subprocess.PIPE,
                                 env={**os.environ, 'ENQUADRE_SETTINGS_DIR': settings})
         dc = user.GetDC(None)
         try:
             time.sleep(.8)
+            if label == 'without-transition':
+                disable_opening_transition(proc.pid)
             waiting_bytes = study.private_resident(proc)
             start = time.perf_counter()
             proc.stdin.write(handoff)

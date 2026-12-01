@@ -1,8 +1,9 @@
-param([ValidateSet('forward','reverse')][string]$Order)
+param([ValidateSet('forward','reverse','transitions')][string]$Order)
 $ErrorActionPreference='Stop'
 $root=(Get-Location).Path
 $out=New-Item -ItemType Directory hosted-results
 $builds=[ordered]@{baseline=46592923560;prepared=46603548949}
+if ($Order -eq 'transitions') {$builds.Remove('baseline')}
 foreach ($label in $builds.Keys) {
   $run=$builds[$label]
   gh run watch $run --exit-status --interval 20
@@ -21,7 +22,7 @@ gh release download v1.10.1 -R ksnip/ksnip -p ksnip-1.10.1-windows.zip --dir ksn
 if ($LASTEXITCODE) {throw 'ksnip release download failed'}
 $archive=Get-Item ksnip/ksnip-1.10.1-windows.zip
 $hash=(Get-FileHash $archive).Hash
-if ($hash -notmatch '^BAEF1DFB.*738F0977$') {throw 'ksnip release differs from the Ryzen installation'}
+if ($hash -notmatch '^BAEF1DFB98B0D50A49DC636672FD5F3E3C90D5908CC1C85028F04914738F0977$') {throw 'ksnip release differs from the Ryzen installation'}
 "ksnip 1.10.1 $hash" | Add-Content "$out/binaries.txt"
 Expand-Archive $archive ksnip/tools/ksnip
 Add-Type -AssemblyName System.Windows.Forms
@@ -40,6 +41,11 @@ $f.BackColor=[Drawing.Color]::FromArgb(41,104,151)
 '@ | Set-Content backdrop.ps1
 $cover=Start-Process powershell.exe -ArgumentList "-NoProfile -STA -File `"$root/backdrop.ps1`"" -PassThru
 try {
+  if ($Order -eq 'transitions') {
+    python bench/perf-study/first-image.py prepared without-transition
+    if ($LASTEXITCODE) {throw 'Transition pixel test failed'}
+    return
+  }
   $labels=@($builds.Keys)
   if($Order -eq 'reverse') { [array]::Reverse($labels) }
   python bench/perf-study/first-image.py @labels
