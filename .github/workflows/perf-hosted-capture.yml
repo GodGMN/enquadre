@@ -1,0 +1,32 @@
+name: Check capture on a disposable Windows display
+on:
+  push:
+    branches: [perf/windows]
+    paths: ['bench/perf-study/hosted-capture.ps1', '.github/workflows/perf-hosted-capture.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  capture:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: 00ad441d
+          path: original
+          persist-credentials: false
+      - run: cargo build --locked --release --manifest-path original/bench/latency/Cargo.toml
+      - name: Alternate stock and candidate on the same display
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./bench/perf-study/hosted-capture.ps1
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: hosted-capture
+          path: hosted-results/
