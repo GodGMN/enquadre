@@ -84,11 +84,35 @@ struct PathTargets {
 struct DirectXRenderPipelines {
     shadow_pipeline: PipelineState<Shadow>,
     quad_pipeline: PipelineState<Quad>,
-    path_rasterization_pipeline: PipelineState<PathRasterizationSprite>,
-    path_sprite_pipeline: PipelineState<PathSprite>,
+    paths: Option<PathPipelines>,
     underline_pipeline: PipelineState<Underline>,
     mono_sprites: PipelineState<MonochromeSprite>,
     poly_sprites: PipelineState<PolychromeSprite>,
+}
+
+struct PathPipelines {
+    rasterize: PipelineState<PathRasterizationSprite>,
+    composite: PipelineState<PathSprite>,
+}
+
+impl PathPipelines {
+    fn new(device: &ID3D11Device) -> Result<Self> {
+        let rasterize = PipelineState::new(
+            device,
+            "path_rasterization_pipeline",
+            ShaderModule::PathRasterization,
+            32,
+            create_blend_state_for_path_rasterization(device)?,
+        )?;
+        let composite = PipelineState::new(
+            device,
+            "path_sprite_pipeline",
+            ShaderModule::PathSprite,
+            4,
+            create_blend_state_for_path_sprite(device)?,
+        )?;
+        Ok(Self { rasterize, composite })
+    }
 }
 
 struct DirectXGlobalElements {
@@ -296,7 +320,11 @@ impl DirectXRenderer {
                 PrimitiveBatch::Shadows(shadows) => self.draw_shadows(shadows),
                 PrimitiveBatch::Quads(quads) => self.draw_quads(quads),
                 PrimitiveBatch::Paths(paths) => {
-                    if self.resources.path_targets.is_none() && !paths.is_empty() {
+                    if paths.is_empty() { continue; }
+                    if self.pipelines.paths.is_none() {
+                        self.pipelines.paths = Some(PathPipelines::new(&self.devices.device)?);
+                    }
+                    if self.resources.path_targets.is_none() {
                         self.resources.path_targets = Some(PathTargets::new(
                             &self.devices.device,
                             self.resources.width,
@@ -413,6 +441,7 @@ impl DirectXRenderer {
             return Ok(());
         }
 
+        let pipeline = &mut self.pipelines.paths.as_mut().unwrap().rasterize;
         let targets = self.resources.path_targets.as_ref().unwrap();
         // Clear intermediate MSAA texture
         unsafe {
@@ -440,12 +469,12 @@ impl DirectXRenderer {
             }));
         }
 
-        self.pipelines.path_rasterization_pipeline.update_buffer(
+        pipeline.update_buffer(
             &self.devices.device,
             &self.devices.device_context,
             &vertices,
         )?;
-        self.pipelines.path_rasterization_pipeline.draw(
+        pipeline.draw(
             &self.devices.device_context,
             &self.resources.viewport,
             &self.globals.global_params_buffer,
@@ -477,6 +506,7 @@ impl DirectXRenderer {
             return Ok(());
         };
 
+        let pipeline = &mut self.pipelines.paths.as_mut().unwrap().composite;
         let targets = self.resources.path_targets.as_ref().unwrap();
         // When copying paths from the intermediate texture to the drawable,
         // each pixel must only be copied once, in case of transparent paths.
@@ -500,14 +530,14 @@ impl DirectXRenderer {
             vec![PathSprite { bounds }]
         };
 
-        self.pipelines.path_sprite_pipeline.update_buffer(
+        pipeline.update_buffer(
             &self.devices.device,
             &self.devices.device_context,
             &sprites,
         )?;
 
         // Draw the sprites with the path texture
-        self.pipelines.path_sprite_pipeline.draw_with_texture(
+        pipeline.draw_with_texture(
             &self.devices.device_context,
             &targets.path_intermediate_srv,
             &self.resources.viewport,
@@ -740,20 +770,6 @@ impl DirectXRenderPipelines {
             64,
             create_blend_state(device)?,
         )?;
-        let path_rasterization_pipeline = PipelineState::new(
-            device,
-            "path_rasterization_pipeline",
-            ShaderModule::PathRasterization,
-            32,
-            create_blend_state_for_path_rasterization(device)?,
-        )?;
-        let path_sprite_pipeline = PipelineState::new(
-            device,
-            "path_sprite_pipeline",
-            ShaderModule::PathSprite,
-            4,
-            create_blend_state_for_path_sprite(device)?,
-        )?;
         let underline_pipeline = PipelineState::new(
             device,
             "underline_pipeline",
@@ -779,8 +795,7 @@ impl DirectXRenderPipelines {
         Ok(Self {
             shadow_pipeline,
             quad_pipeline,
-            path_rasterization_pipeline,
-            path_sprite_pipeline,
+            paths: None,
             underline_pipeline,
             mono_sprites,
             poly_sprites,
