@@ -153,6 +153,8 @@ jobs:
     timeout-minutes: 90
     env:
       VERSION: ${{ needs.version.outputs.version }}
+      # Optimize the Linux app for the first capture while its dependencies stay at z.
+      APP_PROFILE: 'profile.dist.package.enquadre.opt-level="s"'
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -177,8 +179,8 @@ jobs:
           cp -r "$src" "$RUNNER_TEMP/xattr-0.2.3"
           sed -i 's/::libc::ENOATTR;/::libc::ENODATA;/' "$RUNNER_TEMP/xattr-0.2.3/src/sys/mod.rs"
           echo "XATTR=--config patch.crates-io.xattr.path=\"$RUNNER_TEMP/xattr-0.2.3\"" >> "$GITHUB_ENV"
-      - run: cargo test --profile dist $XATTR
-      - run: cargo build --profile dist $XATTR
+      - run: cargo test --profile dist $XATTR --config "$APP_PROFILE"
+      - run: cargo build --profile dist $XATTR --config "$APP_PROFILE"
       - run: packaging/linux/package.sh "$VERSION" ${{ matrix.arch }}
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
