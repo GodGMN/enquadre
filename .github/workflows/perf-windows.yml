@@ -2,7 +2,7 @@ name: Windows performance build
 on:
   push:
     branches: [perf/windows]
-    paths-ignore: ['bench/perf-study/**', '.github/workflows/perf-profile.yml']
+    paths-ignore: ['bench/perf-study/**', '.github/workflows/perf-profile.yml', '.github/workflows/perf-packages.yml', '.github/workflows/perf-windows.yml']
 permissions:
   contents: read
 jobs:
