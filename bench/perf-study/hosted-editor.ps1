@@ -24,9 +24,9 @@ try {
   if ($LASTEXITCODE) {throw "Two-buffer build failed"}
   gh run download 46588018949 -n release-windows-x64 --dir candidate
   if ($LASTEXITCODE) {throw 'Candidate download failed'}
-  gh run watch 46588680339 --exit-status --interval 20
+  gh run watch 46589068493 --exit-status --interval 20
   if ($LASTEXITCODE) {throw 'Dot grid build failed'}
-  gh run download 46588680339 -n release-windows-x64 --dir dots
+  gh run download 46589068493 -n release-windows-x64 --dir dots
   if ($LASTEXITCODE) {throw 'Dot grid download failed'}
   @'
 Add-Type -AssemblyName System.Windows.Forms
