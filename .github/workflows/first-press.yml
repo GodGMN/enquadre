@@ -1,0 +1,53 @@
+name: First-press comparison
+
+on:
+  push:
+    branches: [perf/first-press]
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            target: aarch64-apple-darwin
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --target "$TARGET"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-x11-dev libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev \
+            libwayland-dev libdbus-1-dev libpipewire-0.3-dev libgbm-dev libegl-dev libfontconfig-dev \
+            libfreetype-dev libvulkan-dev libxdo-dev libssl-dev clang
+          cargo fetch --locked
+          src=$(ls -d ~/.cargo/registry/src/*/xattr-0.2.3 | head -1)
+          cp -r "$src" "$RUNNER_TEMP/xattr-0.2.3"
+          sed -i 's/::libc::ENOATTR;/::libc::ENODATA;/' "$RUNNER_TEMP/xattr-0.2.3/src/sys/mod.rs"
+          echo "XATTR=--config patch.crates-io.xattr.path=\"$RUNNER_TEMP/xattr-0.2.3\"" >> "$GITHUB_ENV"
+      - name: Build both application optimization levels
+        shell: bash
+        run: |
+          for level in z s; do
+            cargo build --profile dist --target "$TARGET" ${XATTR:-} --config "profile.dist.package.enquadre.opt-level=\"$level\""
+            mkdir -p "comparison/$level"
+            cp "target/$TARGET/dist/Enquadre" "comparison/$level/Enquadre"
+          done
+          rustc -Vv > comparison/toolchain
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: first-press-${{ matrix.target }}
+          path: comparison/
