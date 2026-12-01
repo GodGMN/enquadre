@@ -23,7 +23,7 @@ def build():
     config = f'patch.crates-io.gpui.path="{gpui.as_posix()}"'
     for profile, patch_name in zip(profiles, [None, 'lazy-path-targets', 'font-owner']):
         if patch_name:
-            patch = (root / f'bench/gpui-study/{patch_name}.patch').read_bytes()
+            patch = (root / f'bench/gpui-study/{patch_name}.patch').read_text(encoding='utf-8').encode()
             subprocess.run(['git', 'apply', '--no-index', '-'], cwd=gpui, input=patch, check=True)
         subprocess.run(['cargo', 'build', '--offline', '--profile', 'dist', '--target', 'x86_64-pc-windows-msvc', '--config', config], check=True)
         shutil.copyfile(root/'target/x86_64-pc-windows-msvc/dist/Enquadre.exe', out / f'{profile}.exe')
