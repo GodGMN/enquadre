@@ -87,12 +87,14 @@ pub const BUTTON_H: f32 = 32.;
 const GAP: f32 = 2.;
 const FONT: f32 = 14.;
 
+// The tray only renders action labels and numbers. These faces carry the same glyphs as the
+// full editor fonts, without keeping the editor's two full typefaces in the tray process.
+const LABEL_FACE: &[u8] = include_bytes!("../assets/fonts/capture-labels.ttf");
+const NUMBER_FACE: &[u8] = include_bytes!("../assets/fonts/capture-numbers.ttf");
+
 static FONTS: LazyLock<Arc<usvg::fontdb::Database>> = LazyLock::new(|| {
     let mut db = usvg::fontdb::Database::new();
-    for font in [
-        crate::fonts::MEDIUM.bytes(),
-        crate::fonts::MONO.bytes(),
-    ] {
+    for font in [LABEL_FACE, NUMBER_FACE] {
         db.load_font_source(usvg::fontdb::Source::Binary(Arc::new(font)));
     }
     Arc::new(db)
@@ -149,7 +151,7 @@ fn button_widths(buttons: Buttons) -> [f32; Action::ALL.len()] {
 }
 
 static LABEL_FONT: LazyLock<ab_glyph::FontRef<'static>> = LazyLock::new(|| {
-    ab_glyph::FontRef::try_from_slice(crate::fonts::MEDIUM.bytes()).expect("bundled font")
+    ab_glyph::FontRef::try_from_slice(LABEL_FACE).expect("bundled font")
 });
 
 /// The advance width of `text` set in Inter Medium at `size` px, as resvg and GPUI lay it out.
@@ -380,6 +382,16 @@ fn sprite(body: &str, w: f32, h: f32, scale: f32, margin: f32) -> Sprite {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn capture_fonts_cover_all_labels_and_coordinates() {
+        use ab_glyph::{Font, FontRef, GlyphId};
+        let numbers = FontRef::try_from_slice(NUMBER_FACE).unwrap();
+        for action in Action::ALL {
+            assert!(action.label().chars().all(|c| LABEL_FONT.glyph_id(c) != GlyphId(0)));
+        }
+        assert!("-0123456789, ×".chars().all(|c| numbers.glyph_id(c) != GlyphId(0)));
+    }
 
     #[test]
     fn bar_over_cached_panel_matches_one_pass() {
