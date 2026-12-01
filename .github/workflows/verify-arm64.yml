@@ -12,10 +12,16 @@ jobs:
         include:
           - runner: ubuntu-24.04-arm
             arch: arm64
-            profile: candidate
+            profile: before-reader
+            revision: 9a9e6aa1c94a5ee27d028f07835d901fd4e289d5
           - runner: ubuntu-24.04-arm
             arch: arm64
-            profile: app-opt-s
+            profile: before-labels
+            revision: 44464d48d7452596de8aec14779cc6828c465231
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+            profile: old-opt-s
+            revision: 1d855552c332975606f2ca437b5b92bdbffcd6d5
     # 24.04 (glibc 2.39) matches OpenVector's Linux packages and has a flatpak and appstream
     # recent enough for the 25.08 runtime.
     runs-on: ${{ matrix.runner }}
@@ -26,9 +32,9 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-          ref: bba6a873f2e4291c9faf2a6094920bc56e6e8e00
+          ref: ${{ matrix.revision }}
       - name: Restore stock optimization for the application only
-        if: matrix.profile == 'app-opt-s'
+        if: matrix.profile == 'old-opt-s'
         run: |
           printf '\n[profile.dist.package.enquadre]\nopt-level = "s"\n' >> Cargo.toml
       - run: rustup toolchain install stable --profile minimal
