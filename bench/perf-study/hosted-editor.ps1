@@ -2,7 +2,7 @@
 $ErrorActionPreference='Stop'
 $root=(Get-Location).Path
 $out=New-Item -ItemType Directory hosted-results
-New-Item -ItemType Directory stock,candidate,systemfonts,harness | Out-Null
+New-Item -ItemType Directory stock,candidate,composition,harness | Out-Null
 Add-Type -AssemblyName System.Windows.Forms
 $original=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 try {
@@ -24,10 +24,10 @@ try {
   if ($LASTEXITCODE) {throw "Verified candidate build failed"}
   gh run download 46582578313 -n release-windows-x64 --dir candidate
   if ($LASTEXITCODE) {throw 'Candidate download failed'}
-  gh run watch 46591053376 --exit-status --interval 20
-  if ($LASTEXITCODE) {throw 'System font build failed'}
-  gh run download 46591053376 -n release-windows-x64 --dir systemfonts
-  if ($LASTEXITCODE) {throw 'System font download failed'}
+  gh run watch 46592152034 --exit-status --interval 20
+  if ($LASTEXITCODE) {throw 'Composition device build failed'}
+  gh run download 46592152034 -n release-windows-x64 --dir composition
+  if ($LASTEXITCODE) {throw 'Composition device download failed'}
   @'
 Add-Type -AssemblyName System.Windows.Forms
 $f=New-Object Windows.Forms.Form
@@ -37,7 +37,7 @@ $f.BackColor=[Drawing.Color]::FromArgb(41,104,151)
 [Windows.Forms.Application]::Run($f)
 '@ | Set-Content "$root/backdrop.ps1"
   $cover=Start-Process powershell.exe -ArgumentList "-NoProfile -STA -File `"$root/backdrop.ps1`"" -PassThru
-  foreach ($label in 'stock','candidate','systemfonts') {
+  foreach ($label in 'stock','candidate','composition') {
     $tools="$root/$label/tools"
     New-Item -ItemType Directory "$tools/enquadre","$tools/flameshot" | Out-Null
     Expand-Archive (Get-ChildItem "$label/*portable.zip") "$tools/enquadre"

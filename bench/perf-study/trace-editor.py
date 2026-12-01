@@ -47,7 +47,7 @@ instrument(gpu,[
     ('pub(crate) const DISABLE_DIRECT_COMPOSITION:',gpu_mark+'\npub(crate) const DISABLE_DIRECT_COMPOSITION:'),
     ('let resources = DirectXResources::new(&devices, 1, 1, hwnd, disable_direct_composition)', 'profile_mark("renderer_start");\n        let resources = DirectXResources::new(&devices, 1, 1, hwnd, disable_direct_composition)'),
     ('let globals = DirectXGlobalElements::new(&devices.device)\n','profile_mark("swapchain_ready");\n        let globals = DirectXGlobalElements::new(&devices.device)\n'),
-    ('let pipelines = DirectXRenderPipelines::new(&devices.device)\n','profile_mark("globals_ready");\n        let pipelines = DirectXRenderPipelines::new(&devices.device)\n'),
+    ('let pipelines = DirectXRenderPipelines::new(&devices.device, &directx_devices.draw_programs)\n','profile_mark("globals_ready");\n        let pipelines = DirectXRenderPipelines::new(&devices.device, &directx_devices.draw_programs)\n'),
     ('        Ok(DirectXRenderer {','        profile_mark("composition_ready");\n        Ok(DirectXRenderer {'),
     ('self.resources.width = width;', 'profile_mark(&format!("resized-{}x{}-to-{}x{}",self.resources.width,self.resources.height,width,height));\n        self.resources.width = width;'),
     ('fn present(&mut self) -> Result<()> {', 'fn present(&mut self) -> Result<()> {\n        profile_mark("first_or_later_present_enter");'),
