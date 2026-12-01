@@ -21,7 +21,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference='Stop'
-          foreach ($case in @('stock','46584712592','46588018949')) {
+          foreach ($case in @('stock','46588018949','46588680339')) {
             New-Item -ItemType Directory $case | Out-Null
             if ($case -eq 'stock') {
               gh release download v0.1.8 -p '*windows-x64-portable.zip' -p 'SHA256SUMS.txt' --dir $case
@@ -40,10 +40,10 @@ jobs:
             if($code){throw "Editor round trip failed for $case"}
           }
       - name: Compare stage pixels at two window sizes
-        run: python bench/perf-study/editor-grid.py 46584712592/app/Enquadre.exe 46588018949/app/Enquadre.exe
+        run: python bench/perf-study/editor-grid.py 46588018949/app/Enquadre.exe 46588680339/app/Enquadre.exe
       - name: Compare release binaries on the same hosted display
         if: success() || failure()
-        run: python bench/perf-study/candidate-comparison.py stock 46584712592 46588018949
+        run: python bench/perf-study/candidate-comparison.py stock 46588018949 46588680339
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
