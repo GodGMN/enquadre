@@ -40,4 +40,36 @@ foreach ($trial in 1..3) {
   $rows+=@{before=$before;after=[ProbeObserver]::LastInput();foreground_unchanged=($foreground -eq [ProbeObserver]::GetForegroundWindow());probe=$observed;exit_code=$exit}
   ConvertTo-Json -InputObject $rows -Depth 4 | Set-Content idle-probe-run.json
 }
+# Exercise the normal five-minute gate in a fresh directory. It has never
+# observed user input. Wait for the real idle clock, then run a console child
+# through the same no-console PowerShell path the first eligible trial uses.
+$fresh=New-Item -ItemType Directory -Path (Join-Path $folder 'fresh-gate')
+Copy-Item idle-probe.exe $fresh.FullName
+Set-Content (Join-Path $fresh.FullName 'night-trial.ps1') @'
+& "$env:WINDIR\System32\cmd.exe" /d /c 'exit 0'
+if ($LASTEXITCODE) {exit $LASTEXITCODE}
+[IO.File]::WriteAllText((Join-Path (Get-Location) 'child-ran.txt'), 'completed')
+'@
+$limit=(Get-Date).AddMinutes(6)
+while ((([Environment]::TickCount64-[ProbeObserver]::LastInput()) -band 0xffffffffL) -lt 302000) {
+  if ((Get-Date) -ge $limit) {throw 'Hosted machine did not reach five minutes of actual idle'}
+  Start-Sleep 2
+}
+$before=[ProbeObserver]::LastInput()
+$foreground=[ProbeObserver]::GetForegroundWindow()
+$action=New-ScheduledTaskAction -Execute (Join-Path $fresh.FullName 'idle-probe.exe') -Argument 'night-trial.ps1 hosted' -WorkingDirectory $fresh.FullName
+Register-ScheduledTask -TaskName $name -Action $action -Principal $principal -Trigger (New-ScheduledTaskTrigger -Once -At ((Get-Date).AddMinutes(-2))) | Out-Null
+try {
+  Start-ScheduledTask $name
+  for ($i=0; $i -lt 150; $i++) {
+    Start-Sleep -Milliseconds 100
+    if ((Test-Path (Join-Path $fresh.FullName 'child-ran.txt')) -and (Get-ScheduledTask $name).State -ne 'Running') {break}
+  }
+  $exit=(Get-ScheduledTaskInfo $name).LastTaskResult
+  $observed=Get-Content (Join-Path $fresh.FullName 'idle-hosted.json') -Raw | ConvertFrom-Json
+  if ($exit -ne 0 -or !$observed.eligible -or !(Test-Path (Join-Path $fresh.FullName 'child-ran.txt'))) {throw 'Eligible hosted trial did not complete'}
+} finally {Unregister-ScheduledTask $name -Confirm:$false}
+Start-Sleep -Milliseconds 400
+$rows+=@{before=$before;after=[ProbeObserver]::LastInput();foreground_unchanged=($foreground -eq [ProbeObserver]::GetForegroundWindow());probe=$observed;exit_code=$exit}
+ConvertTo-Json -InputObject $rows -Depth 4 | Set-Content idle-probe-run.json
 if (@($rows | Where-Object {$_.before -ne $_.after -or $_.probe.input_during_probe -or !$_.foreground_unchanged}).Count) {throw 'Input or foreground changed across a scheduled probe'}
