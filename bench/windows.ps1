@@ -130,10 +130,9 @@ function OpenEditorAfterCapture($t) {
       '[Editor]', 'SuppressSaveDialogAtClose=True') | Set-Content (Join-Path $dir 'greenshot.ini')
   }
 }
-# The size of a tool's folder on disk, in bytes (enquadre is one file; the others are folders).
+# Count every file in the measured tool's folder.
 function DiskBytes($t) {
   if (-not $t.Exe) { return $null }
-  if ($t.Name -like 'enquadre*') { return (Get-Item -LiteralPath $t.Exe).Length }
   $dir = if ($t.Dir) { $t.Dir } elseif ($t.Name -eq 'Flameshot') { Split-Path (Split-Path $t.Exe) } else { Split-Path $t.Exe }
   [long](Get-ChildItem -LiteralPath $dir -Recurse -File | Measure-Object Length -Sum).Sum
 }
