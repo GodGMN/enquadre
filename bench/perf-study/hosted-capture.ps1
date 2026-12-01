@@ -8,7 +8,7 @@ gh release download v0.1.8 -p '*windows-x64-portable.zip' -p SHA256SUMS.txt --di
 if($LASTEXITCODE){throw 'Stock download failed'}
 $stock=Get-ChildItem stock/*portable.zip
 if ((Get-Content stock/SHA256SUMS.txt | Select-String $stock.Name).Line.Split(' ')[0] -ne (Get-FileHash $stock).Hash){throw 'Stock checksum mismatch'}
-gh run download 46573754524 -n release-windows-x64 --dir candidate
+gh run download 46575404228 -n release-windows-x64 --dir candidate
 if($LASTEXITCODE){throw 'Candidate download failed'}
 foreach ($label in 'stock','candidate') {
   Expand-Archive (Get-ChildItem "$label/*portable.zip") "$label/app"
