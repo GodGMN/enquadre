@@ -1,0 +1,45 @@
+Times are local to the Mac. Each launch used isolated app settings. The observations concern system dialogs and app-owned diagnostics.
+
+0.1.10 first production-ID launch
+start 2026-12-01 21:55:04
+app PIDs [9172, 9173] system alert process seen False onboarding started True
+end 2026-12-01 21:55:21
+
+0.1.10 first launch with a new test identity and an invalid shortcut
+start 2026-12-01 21:55:21
+app PIDs [9278, 9279] system alert process seen False onboarding started True
+end 2026-12-01 21:55:38
+
+0.1.10 launch output, native notification delivery, and the later first-capture acknowledgement
+0 fresh-shipping/stdout
+       0 fresh-shipping/stderr
+       0 fresh-shipping-notification/stdout
+     114 fresh-shipping-notification/stderr
+     114 total
+The capture shortcut Invalid-test-shortcut is taken, so Cmd+Shift+1 captures for now. Choose another in Settings.
+Timestamp               Ty Process[PID:TID]
+2026-12-01 21:55:22.194 Df usernoted[668:c50c6c] [com.apple.unc:application] Delivering <NotificationRecord app:"dev.micr.enquadre.first-press-010-shipping"> to [ .alert .lockScreen .notificationCenter ]: updatedExisting: false
+Timestamp               Ty Process[PID:TID]
+Timestamp               Ty Process[PID:TID]
+2026-12-01 21:55:43.208 Df replayd[93953:c4f3cc]  [INFO] -[SCAlertStatsManager approveOnScreenshotWithCanonicalBundleID:auditToken:methodType:]:96
+2026-12-01 21:55:43.222 Df replayd[93953:c510d2]  [INFO] +[SCAlert showAlertWithTitle:bodyText:defaultButtonText:secondaryButtonText:url:requireReponse:imageURL:]:87
+
+Earlier compiler control and native notification diagnostic
+Timestamp               Ty Process[PID:TID]
+2026-12-01 21:12:51.488 Df usernoted[668:c44ab0] [com.apple.unc:application] Delivering <NotificationRecord app:"dev.micr.enquadre.first-press-notification"> to [ .alert .lockScreen .notificationCenter ]: updatedExisting: false
+2026-12-01 21:12:34.553 Df tccd[79398:c445b1] [com.apple.TCC:access] REQUEST: tccd_uid=0, sender_pid=547, sender_uid=55, sender_auid=-1, function=TCCCreateDesignatedRequirementIdentityFromAuditTokenForService, msgID=547.4918
+2026-12-01 21:12:34.565 E  tccd[79398:c445b1] [com.apple.TCC:access] Prompting policy for hardened runtime; service: kTCCServiceAppleEvents requires entitlement com.apple.security.automation.apple-events but it is missing for responsible={TCCDProcess: identifier=dev.micr.enquadre, pid=1471, auid=501, euid=501}, accessing={TCCDProcess: identifier=dev.micr.enquadre, pid=1474, auid=501, euid=501}, requesting={TCCDProcess: identifier=com.apple.appleeventsd, pid=547, auid=55, euid=55},
+2026-12-01 21:12:34.565 Df tccd[79398:c445b1] [com.apple.TCC:access] REPLY: (0) function=TCCCreateDesignatedRequirementIdentityFromAuditTokenForService, msgID=547.4918
+Timestamp               Ty Process[PID:TID]
+2026-12-01 21:17:05.556 Df replayd[93953:c3dac8]  [INFO] -[SCAlertStatsManager approveOnScreenshotWithCanonicalBundleID:auditToken:methodType:]:96
+2026-12-01 21:17:05.567 Df replayd[93953:c3dd18]  [INFO] +[SCAlert userAcknowledgementAlertWithBundleID:]:31
+2026-12-01 21:17:05.571 Df replayd[93953:c3dd18]  [INFO] +[SCAlert showAlertWithTitle:bodyText:defaultButtonText:secondaryButtonText:url:requireReponse:imageURL:]:87
+
+0.1.10 standalone save and include-cursor check on the synthetic fixture
+fixture 800x600 cursor=false differing pointer pixels=0 background=0.38186922669410706,0.5724961161613464,0.7784153819084167 sRGB error=0.13186922669410706
+fixture 800x600 cursor=true differing pointer pixels=476 background=0.38186922669410706,0.5724961161613464,0.7784153819084167 sRGB error=0.13186922669410706
+
+0.1.10 saved-file notifications
+Timestamp               Ty Process[PID:TID]
+2026-12-01 22:16:32.413 Df usernoted[668:c56d25] [com.apple.unc:application] Delivering <NotificationRecord app:"dev.micr.enquadre"> to [ .alert .lockScreen .notificationCenter ]: updatedExisting: false
+2026-12-01 22:16:33.913 Df usernoted[668:c56d25] [com.apple.unc:application] Delivering <NotificationRecord app:"dev.micr.enquadre"> to [ .alert .lockScreen .notificationCenter ]: updatedExisting: false
