@@ -13,7 +13,7 @@ import time
 root = Path.cwd()
 out = root / 'gpu-study'
 out.mkdir(exist_ok=True)
-profiles = ['base', 'atlas', 'lazy']
+profiles = ['base', 'lazy', 'lazy-owned-fonts']
 
 def build():
     subprocess.run(['cargo', 'fetch', '--locked'], check=True)
@@ -21,15 +21,9 @@ def build():
     gpui = Path(os.environ['RUNNER_TEMP']) / 'gpui-study'
     shutil.copytree(registry, gpui)
     config = f'patch.crates-io.gpui.path="{gpui.as_posix()}"'
-    atlas = gpui / 'src/platform/windows/directx_atlas.rs'
-    original_atlas = atlas.read_text()
-    assert original_atlas.count('DevicePixels(1024)') == 2
-    for profile in profiles:
-        if profile == 'atlas':
-            atlas.write_text(original_atlas.replace('DevicePixels(1024)', 'DevicePixels(512)'))
-        elif profile == 'lazy':
-            atlas.write_text(original_atlas)
-            patch = (root / 'bench/gpui-study/lazy-path-targets.patch').read_text(encoding='utf-8').encode()
+    for profile, patch_name in zip(profiles, [None, 'lazy-path-targets', 'font-owner']):
+        if patch_name:
+            patch = (root / f'bench/gpui-study/{patch_name}.patch').read_bytes()
             subprocess.run(['git', 'apply', '--no-index', '-'], cwd=gpui, input=patch, check=True)
         subprocess.run(['cargo', 'build', '--offline', '--profile', 'dist', '--target', 'x86_64-pc-windows-msvc', '--config', config], check=True)
         shutil.copyfile(root/'target/x86_64-pc-windows-msvc/dist/Enquadre.exe', out / f'{profile}.exe')

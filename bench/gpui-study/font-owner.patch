@@ -1,0 +1,54 @@
+--- a/src/platform/windows/direct_write.rs
++++ b/src/platform/windows/direct_write.rs
+@@ -32,6 +32,10 @@
+ }
+ 
+ pub(crate) struct DirectWriteTextSystem(RwLock<DirectWriteState>);
++
++// DirectWrite holds this owner while it reads the supplied buffer.
++#[implement()]
++struct FontBytes(Cow<'static, [u8]>);
+ 
+ struct DirectWriteComponent {
+     locale: String,
+@@ -283,31 +287,15 @@
+ impl DirectWriteState {
+     fn add_fonts(&mut self, fonts: Vec<Cow<'static, [u8]>>) -> Result<()> {
+         for font_data in fonts {
+-            match font_data {
+-                Cow::Borrowed(data) => unsafe {
+-                    let font_file = self
+-                        .components
+-                        .in_memory_loader
+-                        .CreateInMemoryFontFileReference(
+-                            &self.components.factory,
+-                            data.as_ptr() as _,
+-                            data.len() as _,
+-                            None,
+-                        )?;
+-                    self.components.builder.AddFontFile(&font_file)?;
+-                },
+-                Cow::Owned(data) => unsafe {
+-                    let font_file = self
+-                        .components
+-                        .in_memory_loader
+-                        .CreateInMemoryFontFileReference(
+-                            &self.components.factory,
+-                            data.as_ptr() as _,
+-                            data.len() as _,
+-                            None,
+-                        )?;
+-                    self.components.builder.AddFontFile(&font_file)?;
+-                },
++            let bytes = FontBytes(font_data);
++            let ptr = bytes.0.as_ptr();
++            let len = bytes.0.len();
++            let owner: IUnknown = bytes.into();
++            unsafe {
++                let file = self.components.in_memory_loader.CreateInMemoryFontFileReference(
++                    &self.components.factory, ptr.cast(), len as u32, &owner,
++                )?;
++                self.components.builder.AddFontFile(&file)?;
+             }
+         }
+         let set = unsafe { self.components.builder.CreateFontSet()? };
