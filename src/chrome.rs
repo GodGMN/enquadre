@@ -90,8 +90,8 @@ const FONT: f32 = 14.;
 static FONTS: LazyLock<Arc<usvg::fontdb::Database>> = LazyLock::new(|| {
     let mut db = usvg::fontdb::Database::new();
     for font in [
-        include_bytes!("../assets/fonts/Inter-Medium.ttf").as_slice(),
-        include_bytes!("../assets/fonts/JetBrainsMono-Medium.ttf").as_slice(),
+        crate::fonts::MEDIUM.bytes(),
+        crate::fonts::MONO.bytes(),
     ] {
         db.load_font_source(usvg::fontdb::Source::Binary(Arc::new(font)));
     }
@@ -149,7 +149,7 @@ fn button_widths(buttons: Buttons) -> [f32; Action::ALL.len()] {
 }
 
 static LABEL_FONT: LazyLock<ab_glyph::FontRef<'static>> = LazyLock::new(|| {
-    ab_glyph::FontRef::try_from_slice(include_bytes!("../assets/fonts/Inter-Medium.ttf")).expect("bundled font")
+    ab_glyph::FontRef::try_from_slice(crate::fonts::MEDIUM.bytes()).expect("bundled font")
 });
 
 /// The advance width of `text` set in Inter Medium at `size` px, as resvg and GPUI lay it out.

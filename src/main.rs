@@ -3,6 +3,7 @@
 mod after;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod chrome;
+mod fonts;
 mod edit;
 mod editor_ui;
 #[cfg(target_os = "macos")]
