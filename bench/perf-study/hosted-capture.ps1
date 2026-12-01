@@ -17,7 +17,7 @@ foreach ($label in 'stock','candidate') {
 }
 & $latency pattern selftest 11 1500 | Tee-Object "$out/selftest.jsonl"
 if($LASTEXITCODE){throw 'No calibrated hosted display'}
-$valid=@(Get-Content "$out/selftest.jsonl" | ConvertFrom-Json | Where-Object { $null -ne $_.frozen })
+$valid=@(Get-Content "$out/selftest.jsonl" | ConvertFrom-Json | Where-Object { $null -ne $_.selftest_frozen })
 if($valid.Count -ne 11){throw 'Hosted capture self-test missed a frame'}
 $i=0
 foreach ($label in 'stock','candidate','candidate','stock') {
