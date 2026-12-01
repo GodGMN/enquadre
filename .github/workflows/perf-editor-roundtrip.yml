@@ -2,7 +2,7 @@ name: Exercise editor imports and exports
 on:
   push:
     branches: [perf/windows]
-    paths: ['bench/perf-study/editor-roundtrip.py', '.github/workflows/perf-editor-roundtrip.yml']
+    paths: ['bench/perf-study/candidate-comparison.py', 'bench/perf-study/editor-roundtrip.py', '.github/workflows/perf-editor-roundtrip.yml']
 permissions:
   actions: read
   contents: read
@@ -21,7 +21,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference='Stop'
-          foreach ($case in @('stock','46570167600','46570271977')) {
+          foreach ($case in @('stock','46572916700','46573521925','46573754524')) {
             New-Item -ItemType Directory $case | Out-Null
             if ($case -eq 'stock') {
               gh release download v0.1.8 -p '*windows-x64-portable.zip' -p 'SHA256SUMS.txt' --dir $case
@@ -39,8 +39,12 @@ jobs:
             if(Test-Path editor-roundtrip.json){Move-Item editor-roundtrip.json "$case/roundtrip.json"}
             if($code){throw "Editor round trip failed for $case"}
           }
+      - name: Compare release binaries on the same hosted display
+        run: python bench/perf-study/candidate-comparison.py stock 46572916700 46573521925 46573754524
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: editor-roundtrip
-          path: '*/roundtrip.json'
+          path: |
+            */roundtrip.json
+            candidate-windows.json
