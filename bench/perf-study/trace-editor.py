@@ -45,8 +45,9 @@ gpu='vendor/gpui/src/platform/windows/directx_renderer.rs'
 gpu_mark=mark.replace('format!("{}.log",std::process::id())','format!("gpu-{}.log",std::process::id())')
 instrument(gpu,[
     ('pub(crate) const DISABLE_DIRECT_COMPOSITION:',gpu_mark+'\npub(crate) const DISABLE_DIRECT_COMPOSITION:'),
-    ('let resources = DirectXResources::new(&devices, 1, 1, hwnd, disable_direct_composition)', 'profile_mark("renderer_start");\n        let resources = DirectXResources::new(&devices, 1, 1, hwnd, disable_direct_composition)'),
-    ('let globals = DirectXGlobalElements::new(&devices.device)\n','profile_mark("swapchain_ready");\n        let globals = DirectXGlobalElements::new(&devices.device)\n'),
+    ('let atlas = Arc::new(DirectXAtlas::new(', 'profile_mark("renderer_start");\n        let atlas = Arc::new(DirectXAtlas::new('),
+    ('self.resources = DirectXResources::new(', 'profile_mark("first_swap_chain");\n            self.resources = DirectXResources::new('),
+    ('self.resources.render_target_view = render_target_view;', 'profile_mark("resized_swap_chain");\n        self.resources.render_target_view = render_target_view;'),
     ('let pipelines = DirectXRenderPipelines::new(&devices.device, &directx_devices.draw_programs)\n','profile_mark("globals_ready");\n        let pipelines = DirectXRenderPipelines::new(&devices.device, &directx_devices.draw_programs)\n'),
     ('        Ok(DirectXRenderer {','        profile_mark("composition_ready");\n        Ok(DirectXRenderer {'),
     ('self.resources.width = width;', 'profile_mark(&format!("resized-{}x{}-to-{}x{}",self.resources.width,self.resources.height,width,height));\n        self.resources.width = width;'),
