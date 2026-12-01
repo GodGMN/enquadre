@@ -1,0 +1,138 @@
+{
+    "machine":  {
+                    "os":  "Microsoft Windows 10 Pro 10.0.19045.0",
+                    "cpu":  "AMD Ryzen 5 5600X 6-Core Processor",
+                    "gpu":  "NVIDIA GeForce GTX 1660 SUPER",
+                    "date":  "2026-12-01"
+                },
+    "results":  [
+                    {
+                        "tool":  "Snagit",
+                        "version":  "13.1.2.7933",
+                        "disk_bytes":  182387955,
+                        "disk_mb":  173.9,
+                        "idle_mb":  307.6,
+                        "editor_clock":  "left-button-up",
+                        "first_ms":  435.0,
+                        "median_ms":  476.8,
+                        "editor_mb":  412.1,
+                        "after_close_mb":  411.7,
+                        "misses":  0,
+                        "runs":  [
+                                     {
+                                         "idle_mb":  307.6
+                                     },
+                                     {
+                                         "run":  0,
+                                         "ms":  435.0,
+                                         "window":  "SnagitEditor.exe/SnagIt9Editor",
+                                         "title":  "Snagit Editor - [dic. 1, 2026 8:29:32]",
+                                         "editor_mb":  277.2,
+                                         "after_mb":  277.2,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  1,
+                                         "ms":  699.6,
+                                         "window":  "SnagitEditor.exe/SnagIt9Editor",
+                                         "title":  "Snagit Editor - [dic. 1, 2026 8:29:41]",
+                                         "editor_mb":  344.2,
+                                         "after_mb":  336.2,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  2,
+                                         "ms":  400.7,
+                                         "window":  "SnagitEditor.exe/SnagIt9Editor",
+                                         "title":  "Snagit Editor - [dic. 1, 2026 8:29:50]",
+                                         "editor_mb":  392.8,
+                                         "after_mb":  392.5,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  3,
+                                         "ms":  402.1,
+                                         "window":  "SnagitEditor.exe/SnagIt9Editor",
+                                         "title":  "Snagit Editor - [dic. 1, 2026 8:29:58]",
+                                         "editor_mb":  448.4,
+                                         "after_mb":  448.0,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  4,
+                                         "ms":  503.3,
+                                         "window":  "SnagitEditor.exe/SnagIt9Editor",
+                                         "title":  "Snagit Editor - [dic. 1, 2026 8:30:07]",
+                                         "editor_mb":  356.6,
+                                         "after_mb":  356.4,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  5,
+                                         "ms":  416.8,
+                                         "window":  "SnagitEditor.exe/SnagIt9Editor",
+                                         "title":  "Snagit Editor - [dic. 1, 2026 8:30:15]",
+                                         "editor_mb":  412.1,
+                                         "after_mb":  411.7,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  6,
+                                         "ms":  477.7,
+                                         "window":  "SnagitEditor.exe/SnagIt9Editor",
+                                         "title":  "Snagit Editor - [dic. 1, 2026 8:30:24]",
+                                         "editor_mb":  468.4,
+                                         "after_mb":  468.3,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  7,
+                                         "ms":  665.9,
+                                         "window":  "SnagitEditor.exe/SnagIt9Editor",
+                                         "title":  "Snagit Editor - [dic. 1, 2026 8:30:33]",
+                                         "editor_mb":  524.0,
+                                         "after_mb":  523.7,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  8,
+                                         "ms":  448.1,
+                                         "window":  "SnagitEditor.exe/SnagIt9Editor",
+                                         "title":  "Snagit Editor - [dic. 1, 2026 8:30:41]",
+                                         "editor_mb":  382.7,
+                                         "after_mb":  382.4,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  9,
+                                         "ms":  476.8,
+                                         "window":  "SnagitEditor.exe/SnagIt9Editor",
+                                         "title":  "Snagit Editor - [dic. 1, 2026 8:30:50]",
+                                         "editor_mb":  435.6,
+                                         "after_mb":  434.7,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  10,
+                                         "ms":  504.3,
+                                         "window":  "SnagitEditor.exe/SnagIt9Editor",
+                                         "title":  "Snagit Editor - [dic. 1, 2026 8:30:58]",
+                                         "editor_mb":  490.3,
+                                         "after_mb":  488.9,
+                                         "closed":  true,
+                                         "answered":  false
+                                     }
+                                 ]
+                    }
+                ]
+}

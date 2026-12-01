@@ -1,0 +1,7 @@
+# macOS benchmark for enquadre 0.1.9
+
+On 1 December 2026, the notarized ARM64 release ran on `macbook-lan`, a MacBook Pro M5 running macOS 26.3 (25D125). The first press after 180 seconds idle took 81.8 ms. All 21 presses froze the capture screen. The median of presses 2 through 21 was 45.25 ms, published as 45.3 ms. All 12 idle-memory samples were 12.2 MiB. The editor phase detected no new window, so the runner wrote `FAILED`. The capture and idle samples are complete. [Capture trials](enquadre-pattern.jsonl) · [Idle memory](enquadre-mem.jsonl) · [Editor result](enquadre-editor.jsonl) · [Run log](progress.log)
+
+Shottr 1.10.0 and CleanShot X 5.0.4 used the same Mac, display and MacBench executable in the 23:31 run on 30 November. MacBench binary SHA-256 was `5117ee446f1fdb6dac47c2be97c852b469926a85eb46825ec5bbafae3c872ec7`. [Competitor trials](../results-2331/) · [Competitor package sizes](../../mac-sizes.json)
+
+The released ARM64 DMG is 2,033,846 B and matched SHA-256 `2dc37e17f8977a9676dcdce4825ba849372197fe2993b351d33e3968fa389fa0`. The read-only mounted image contained the ARM64 executable and bundle version 0.1.9. Its regular files total 3,949,163 logical bytes, excluding symlinks, using the same measure as the competitors. On this image, `du -sk Enquadre.app` reported 3,868 KiB allocated. [Release manifest](https://github.com/Microck/enquadre/releases/download/v0.1.9/SHA256SUMS.txt)

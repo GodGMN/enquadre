@@ -1,0 +1,40 @@
+[
+  {
+    "installed_bytes": 6493710,
+    "files": [
+      {
+        "Name": "Enquadre.exe",
+        "Length": 6434816
+      },
+      {
+        "Name": "LICENSE.txt",
+        "Length": 1085
+      },
+      {
+        "Name": "Uninstall.exe",
+        "Length": 57809
+      }
+    ],
+    "case": "stock",
+    "setup_bytes": 2216558
+  },
+  {
+    "installed_bytes": 4197390,
+    "files": [
+      {
+        "Name": "Enquadre.exe",
+        "Length": 4138496
+      },
+      {
+        "Name": "LICENSE.txt",
+        "Length": 1085
+      },
+      {
+        "Name": "Uninstall.exe",
+        "Length": 57809
+      }
+    ],
+    "case": "46592923560",
+    "setup_bytes": 1894609
+  }
+]

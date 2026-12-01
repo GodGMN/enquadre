@@ -1,0 +1,138 @@
+{
+    "machine":  {
+                    "os":  "Microsoft Windows 10 Pro 10.0.19045.0",
+                    "cpu":  "AMD Ryzen 5 5600X 6-Core Processor",
+                    "gpu":  "NVIDIA GeForce GTX 1660 SUPER",
+                    "date":  "2026-12-01"
+                },
+    "results":  [
+                    {
+                        "tool":  "ShareX",
+                        "version":  "22.5.0",
+                        "disk_bytes":  541847266,
+                        "disk_mb":  516.7,
+                        "idle_mb":  80.9,
+                        "editor_clock":  "left-button-up",
+                        "first_ms":  299.0,
+                        "median_ms":  132.2,
+                        "editor_mb":  184.9,
+                        "after_close_mb":  168.5,
+                        "misses":  0,
+                        "runs":  [
+                                     {
+                                         "idle_mb":  80.9
+                                     },
+                                     {
+                                         "run":  0,
+                                         "ms":  299.0,
+                                         "window":  "ShareX.exe/Avalonia-47280f2a-b46d-40d4-8ddf-9f670a14e715",
+                                         "title":  "ShareX - Editor de im+ígenes - 577x325",
+                                         "editor_mb":  171.7,
+                                         "after_mb":  157.2,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  1,
+                                         "ms":  132.2,
+                                         "window":  "ShareX.exe/Avalonia-97eb4975-b1d8-4cf9-a1b6-cec552fb6923",
+                                         "title":  "ShareX - Editor de im+ígenes - 577x325",
+                                         "editor_mb":  172.8,
+                                         "after_mb":  161.6,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  2,
+                                         "ms":  148.4,
+                                         "window":  "ShareX.exe/Avalonia-ab8c9556-3037-4f7b-91be-9a5e5e46fe28",
+                                         "title":  "ShareX - Editor de im+ígenes - 577x325",
+                                         "editor_mb":  184.2,
+                                         "after_mb":  167.4,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  3,
+                                         "ms":  142.9,
+                                         "window":  "ShareX.exe/Avalonia-1fbbddb7-ae46-409e-82e5-eb316b06af98",
+                                         "title":  "ShareX - Editor de im+ígenes - 577x325",
+                                         "editor_mb":  184.6,
+                                         "after_mb":  173.8,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  4,
+                                         "ms":  144.0,
+                                         "window":  "ShareX.exe/Avalonia-9c705366-910d-4f6c-83f4-996c6382e6aa",
+                                         "title":  "ShareX - Editor de im+ígenes - 577x325",
+                                         "editor_mb":  188.3,
+                                         "after_mb":  172.9,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  5,
+                                         "ms":  213.1,
+                                         "window":  "ShareX.exe/Avalonia-8794aa35-48e3-4314-9786-946c9a961f78",
+                                         "title":  "ShareX - Editor de im+ígenes - 577x325",
+                                         "editor_mb":  185.2,
+                                         "after_mb":  168.5,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  6,
+                                         "ms":  134.3,
+                                         "window":  "ShareX.exe/Avalonia-57e0edb9-cb85-4044-a584-ef064bad2bd4",
+                                         "title":  "ShareX - Editor de im+ígenes - 577x325",
+                                         "editor_mb":  184.9,
+                                         "after_mb":  167.8,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  7,
+                                         "ms":  125.8,
+                                         "window":  "ShareX.exe/Avalonia-341fb33b-7221-44a2-8ed9-684316a52d9a",
+                                         "title":  "ShareX - Editor de im+ígenes - 577x325",
+                                         "editor_mb":  192.8,
+                                         "after_mb":  177.2,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  8,
+                                         "ms":  110.1,
+                                         "window":  "ShareX.exe/Avalonia-18946652-e6f8-45db-bffc-beb36d1b9745",
+                                         "title":  "ShareX - Editor de im+ígenes - 577x325",
+                                         "editor_mb":  189.0,
+                                         "after_mb":  171.4,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  9,
+                                         "ms":  131.9,
+                                         "window":  "ShareX.exe/Avalonia-52163232-36c4-4f83-99ca-8c5bf8321976",
+                                         "title":  "ShareX - Editor de im+ígenes - 577x325",
+                                         "editor_mb":  179.2,
+                                         "after_mb":  165.4,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  10,
+                                         "ms":  114.6,
+                                         "window":  "ShareX.exe/Avalonia-151092b6-5768-4db3-87b9-fdf437dc3bf6",
+                                         "title":  "ShareX - Editor de im+ígenes - 577x325",
+                                         "editor_mb":  185.8,
+                                         "after_mb":  175.8,
+                                         "closed":  true,
+                                         "answered":  false
+                                     }
+                                 ]
+                    }
+                ]
+}

@@ -1,0 +1,253 @@
+{
+    "bytes":  4249170,
+    "files":  [
+                  {
+                      "Name":  "Lightshot.exe",
+                      "Length":  226728
+                  },
+                  {
+                      "Name":  "unins000.dat",
+                      "Length":  53672
+                  },
+                  {
+                      "Name":  "unins000.exe",
+                      "Length":  1558952
+                  },
+                  {
+                      "Name":  "unins000.msg",
+                      "Length":  26637
+                  },
+                  {
+                      "Name":  "DXGIODScreenshot.dll",
+                      "Length":  95656
+                  },
+                  {
+                      "Name":  "learnmore.url",
+                      "Length":  60
+                  },
+                  {
+                      "Name":  "learnmore_ru.url",
+                      "Length":  63
+                  },
+                  {
+                      "Name":  "Lightshot.dll",
+                      "Length":  502696
+                  },
+                  {
+                      "Name":  "Lightshot.exe",
+                      "Length":  499624
+                  },
+                  {
+                      "Name":  "net.dll",
+                      "Length":  532904
+                  },
+                  {
+                      "Name":  "uploader.dll",
+                      "Length":  220584
+                  },
+                  {
+                      "Name":  "ar.txt",
+                      "Length":  11008
+                  },
+                  {
+                      "Name":  "be.txt",
+                      "Length":  14817
+                  },
+                  {
+                      "Name":  "bg.txt",
+                      "Length":  14747
+                  },
+                  {
+                      "Name":  "bn-BD.txt",
+                      "Length":  19027
+                  },
+                  {
+                      "Name":  "bs.txt",
+                      "Length":  10728
+                  },
+                  {
+                      "Name":  "ca.txt",
+                      "Length":  3761
+                  },
+                  {
+                      "Name":  "cs.txt",
+                      "Length":  11222
+                  },
+                  {
+                      "Name":  "da.txt",
+                      "Length":  10777
+                  },
+                  {
+                      "Name":  "de.txt",
+                      "Length":  11376
+                  },
+                  {
+                      "Name":  "el.txt",
+                      "Length":  16679
+                  },
+                  {
+                      "Name":  "en.txt",
+                      "Length":  10420
+                  },
+                  {
+                      "Name":  "es.txt",
+                      "Length":  11416
+                  },
+                  {
+                      "Name":  "et.txt",
+                      "Length":  10478
+                  },
+                  {
+                      "Name":  "fa.txt",
+                      "Length":  10491
+                  },
+                  {
+                      "Name":  "fi.txt",
+                      "Length":  11019
+                  },
+                  {
+                      "Name":  "fr.txt",
+                      "Length":  11981
+                  },
+                  {
+                      "Name":  "gl.txt",
+                      "Length":  2571
+                  },
+                  {
+                      "Name":  "he.txt",
+                      "Length":  12149
+                  },
+                  {
+                      "Name":  "hr.txt",
+                      "Length":  10863
+                  },
+                  {
+                      "Name":  "hu.txt",
+                      "Length":  11574
+                  },
+                  {
+                      "Name":  "hy.txt",
+                      "Length":  13487
+                  },
+                  {
+                      "Name":  "id.txt",
+                      "Length":  10796
+                  },
+                  {
+                      "Name":  "is.txt",
+                      "Length":  1853
+                  },
+                  {
+                      "Name":  "it.txt",
+                      "Length":  11311
+                  },
+                  {
+                      "Name":  "ja.txt",
+                      "Length":  2100
+                  },
+                  {
+                      "Name":  "ka.txt",
+                      "Length":  14334
+                  },
+                  {
+                      "Name":  "ko.txt",
+                      "Length":  11110
+                  },
+                  {
+                      "Name":  "ku.txt",
+                      "Length":  11282
+                  },
+                  {
+                      "Name":  "lt.txt",
+                      "Length":  9229
+                  },
+                  {
+                      "Name":  "lv.txt",
+                      "Length":  7252
+                  },
+                  {
+                      "Name":  "mk.txt",
+                      "Length":  6048
+                  },
+                  {
+                      "Name":  "nb-NO.txt",
+                      "Length":  11186
+                  },
+                  {
+                      "Name":  "nl.txt",
+                      "Length":  11567
+                  },
+                  {
+                      "Name":  "pl.txt",
+                      "Length":  11134
+                  },
+                  {
+                      "Name":  "pt-br.txt",
+                      "Length":  11043
+                  },
+                  {
+                      "Name":  "pt-PT.txt",
+                      "Length":  6945
+                  },
+                  {
+                      "Name":  "ro.txt",
+                      "Length":  11202
+                  },
+                  {
+                      "Name":  "ru.txt",
+                      "Length":  15600
+                  },
+                  {
+                      "Name":  "sk.txt",
+                      "Length":  11509
+                  },
+                  {
+                      "Name":  "sl.txt",
+                      "Length":  7426
+                  },
+                  {
+                      "Name":  "sq.txt",
+                      "Length":  11553
+                  },
+                  {
+                      "Name":  "sr-Cyrl.txt",
+                      "Length":  5991
+                  },
+                  {
+                      "Name":  "sr.txt",
+                      "Length":  10821
+                  },
+                  {
+                      "Name":  "sv.txt",
+                      "Length":  10799
+                  },
+                  {
+                      "Name":  "th.txt",
+                      "Length":  4901
+                  },
+                  {
+                      "Name":  "tr.txt",
+                      "Length":  11379
+                  },
+                  {
+                      "Name":  "uk.txt",
+                      "Length":  14023
+                  },
+                  {
+                      "Name":  "ur.txt",
+                      "Length":  11265
+                  },
+                  {
+                      "Name":  "vi.txt",
+                      "Length":  11480
+                  },
+                  {
+                      "Name":  "zh-CN.txt",
+                      "Length":  9937
+                  },
+                  {
+                      "Name":  "zh-TW.txt",
+                      "Length":  5927
+                  }
+              ]
+}

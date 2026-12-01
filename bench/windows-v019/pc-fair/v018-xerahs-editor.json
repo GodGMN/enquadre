@@ -1,0 +1,126 @@
+{
+    "machine":  {
+                    "os":  "Microsoft Windows 10 Pro 10.0.19045.0",
+                    "cpu":  "AMD Ryzen 5 5600X 6-Core Processor",
+                    "gpu":  "NVIDIA GeForce GTX 1660 SUPER",
+                    "date":  "2026-12-01"
+                },
+    "results":  [
+                    {
+                        "tool":  "XerahS",
+                        "version":  "0.35.0+4c3a863d83928d99ecd52d954137abae8357503a",
+                        "disk_bytes":  569594050,
+                        "disk_mb":  543.2,
+                        "idle_mb":  5.3,
+                        "editor_clock":  "left-button-up",
+                        "first_ms":  535.3,
+                        "median_ms":  445.8,
+                        "editor_mb":  434.8,
+                        "after_close_mb":  432.5,
+                        "misses":  2,
+                        "runs":  [
+                                     {
+                                         "idle_mb":  5.3
+                                     },
+                                     {
+                                         "run":  0,
+                                         "miss":  "no editor"
+                                     },
+                                     {
+                                         "run":  1,
+                                         "miss":  "no editor"
+                                     },
+                                     {
+                                         "run":  2,
+                                         "ms":  535.3,
+                                         "window":  "XerahS.exe/Avalonia-76bb71f5-250e-45a6-aea8-f3ae5c370246",
+                                         "title":  "XerahS Editor",
+                                         "editor_mb":  414.4,
+                                         "after_mb":  419.7,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  3,
+                                         "ms":  469.5,
+                                         "window":  "XerahS.exe/Avalonia-c66609c3-0185-4256-b926-72b99ddaf866",
+                                         "title":  "XerahS Editor",
+                                         "editor_mb":  439.2,
+                                         "after_mb":  435.2,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  4,
+                                         "ms":  445.8,
+                                         "window":  "XerahS.exe/Avalonia-6ef79c51-e938-4e18-94bb-56246ce3a3c5",
+                                         "title":  "XerahS Editor",
+                                         "editor_mb":  434.0,
+                                         "after_mb":  432.5,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  5,
+                                         "ms":  425.9,
+                                         "window":  "XerahS.exe/Avalonia-c094aa9e-2857-42f8-83d9-95799324c959",
+                                         "title":  "XerahS Editor",
+                                         "editor_mb":  402.7,
+                                         "after_mb":  389.7,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  6,
+                                         "ms":  420.8,
+                                         "window":  "XerahS.exe/Avalonia-6a8c6b3c-5ddc-4281-9d23-4e1627741717",
+                                         "title":  "XerahS Editor",
+                                         "editor_mb":  434.8,
+                                         "after_mb":  429.9,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  7,
+                                         "ms":  417.6,
+                                         "window":  "XerahS.exe/Avalonia-22969150-50b4-4644-836f-be13c46a7ecf",
+                                         "title":  "XerahS Editor",
+                                         "editor_mb":  442.3,
+                                         "after_mb":  434.1,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  8,
+                                         "ms":  454.1,
+                                         "window":  "XerahS.exe/Avalonia-d3552e9d-5d54-4e8f-9f2b-e1f4946ec4a8",
+                                         "title":  "XerahS Editor",
+                                         "editor_mb":  445.9,
+                                         "after_mb":  444.2,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  9,
+                                         "ms":  611.3,
+                                         "window":  "XerahS.exe/Avalonia-9495cb3e-ff0b-4ca3-baee-2d73da29d361",
+                                         "title":  "XerahS Editor",
+                                         "editor_mb":  385.8,
+                                         "after_mb":  381.8,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  10,
+                                         "ms":  472.6,
+                                         "window":  "XerahS.exe/Avalonia-acc10b8c-97ef-4f00-9fec-b954bad0590d",
+                                         "title":  "XerahS Editor",
+                                         "editor_mb":  441.9,
+                                         "after_mb":  442.2,
+                                         "closed":  true,
+                                         "answered":  false
+                                     }
+                                 ]
+                    }
+                ]
+}

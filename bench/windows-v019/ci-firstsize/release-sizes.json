@@ -1,0 +1,22 @@
+{
+  "enquadre-0.1.8-windows-x64-Setup.exe": {
+    "bytes": 1894609,
+    "sha256": "f30f83e1490ab30557255fee25c96e9877e4a6300f598246a599165c24d0c803"
+  },
+  "enquadre-0.1.8-windows-x64-portable.zip": {
+    "bytes": 2226235,
+    "sha256": "bcfc15455bc20bebae41122035805008da6d0651c6e0ed01b90354749a04de36"
+  },
+  "portable_files": {
+    "Enquadre.exe": 4138496,
+    "LICENSE.txt": 1085
+  },
+  "disk_bytes": 4139581,
+  "installer_folder_files": {
+    "Enquadre.exe": 4138496,
+    "LICENSE.txt": 1085,
+    "Uninstall.exe": 57809
+  },
+  "installer_folder_bytes": 4197390,
+  "uninstaller_sha256": "bcc3501216fef07a3d8b1b5471026040d7add856199d4ccdf894f55c18aac88c"
+}

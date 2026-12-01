@@ -17,7 +17,7 @@ Enquadre speaks with a clear engineering point of view. It is direct about what 
 - **Own the stance.** Do not apologize for being small or call enquadre "just a small screenshot tool." Staying fast, lean, and focused is the entire design goal.
 - **Critique the category, not people.** Call out 500 MB installers, 200 MB idle RAM, mandatory accounts, and cloud nagware plainly. Never insult other maintainers or trash competing projects by name. Name other tools only beside published benchmark numbers.
 - **Stay composed and adult.** No profanity, no juvenile snark, no exclamation marks, and no defensive rants. Confident restraint hits harder than anger.
-- **Lead with numbers and mechanisms.** State what enquadre measures and how it works ("opens in 59 ms", "idles at 1.2 MB", "exits when closed"), not how it feels ("snappy", "effortless", "blazing-fast").
+- **Lead with numbers and mechanisms.** Give the measured capture time or idle memory from [COPY.md](COPY.md) and explain the mechanism, such as the editor exiting when closed.
 - **Frame scope limits as a promise.** Saying what enquadre will never add reassures users that the tool will still feel this fast a year from now. Never make the tight scope sound like abandonment or hostility toward feedback.
 
 ## Register by surface
@@ -43,7 +43,7 @@ Sharp opinion belongs on public positioning surfaces. Inside the app and referen
 ### Product name: `enquadre` vs. `Enquadre`
 
 - Write **`enquadre`** (lowercase) in the wordmark, page `<title>` tags, `README.md` prose, URLs, and mid-sentence references in marketing copy.
-- Write **`Enquadre`** (capitalized) at the start of a sentence on sentence-case surfaces ("Enquadre opens in 59 ms...") and when naming the executable, macOS bundle, CLI command, or OS window title (`Enquadre.exe`, `Enquadre.app`, `Enquadre --capture`, `Enquadre settings`).
+- Write **`Enquadre`** (capitalized) at the start of a sentence on sentence-case surfaces ("Enquadre runs offline.") and when naming the executable, macOS bundle, CLI command, or OS window title (`Enquadre.exe`, `Enquadre.app`, `Enquadre --capture`, `Enquadre settings`).
 - Do not switch between `enquadre` and `Enquadre` inside the same sentence or UI panel.
 
 ## Benchmark and claim guardrails
@@ -51,9 +51,10 @@ Sharp opinion belongs on public positioning surfaces. Inside the app and referen
 Benchmark claims are only persuasive if a skeptical reader can click `/benchmarks/` and verify every word.
 
 1. **Claim only what `/benchmarks/` publishes.** Never write "#1 on everything" or "fastest on every platform" while `/benchmarks/` has unmeasured platforms or columns where another tool ranks higher.
-2. **Scope every figure to its measured platform and version.** Windows idle memory (1.2 MB) belongs to the Windows measurement; never attach a Windows figure to macOS or Linux.
-3. **Cite the exact winning columns.** On the published Windows table (enquadre 0.1.1 against 12 other tools), enquadre ranks #1 on shortcut-to-capture-screen latency (59 ms), memory at idle (1.2 MB), memory after closing the editor (3.8 MB), and download size (2.5 MB). It ranks #2 on disk (7.7 MB vs. Lightshot 4.1 MB) and #3 on editor open time (116 ms) and editing memory (38 MB). Lead with the #1 columns honestly instead of overclaiming the rest.
-4. **Update copy in one order.** When macOS or Linux benchmark runs from `bench/` are published to `https://enquadre.micr.dev/benchmarks/`, update the verified numbers and copy in [COPY.md](COPY.md) first, then sync the landing page and `README.md`.
+2. **Scope every figure to its measured platform and version.** A Windows idle-memory figure belongs to the Windows run.
+3. **Cite the exact winning columns.** Use the platform, release, metric, rank and comparison from the verified numbers in [COPY.md](COPY.md).
+4. **Treat Windows editor-open time as a tie.** Never claim that enquadre opens the editor faster than ksnip. Averaging the two middle warm samples reverses their order.
+5. **Update copy in one order.** When publishing new benchmark tables, update the verified numbers in [COPY.md](COPY.md) first, then sync the website and `README.md`.
 
 ## Writing mechanics and banned patterns
 
@@ -64,15 +65,15 @@ Benchmark claims are only persuasive if a skeptical reader can click `/benchmark
 
 | Avoid | Write instead |
 | --- | --- |
-| blazing-fast, lightning-fast, instant | exact latency (`59 ms`) |
-| ultra-lightweight, featherweight, tiny | exact footprint (`1.2 MB at idle`, `2.5 MB installer`) |
+| blazing-fast, lightning-fast, instant | measured shortcut-to-capture time for the platform |
+| ultra-lightweight, featherweight, tiny | measured idle memory or installer size for the platform |
 | a small screenshot tool | fast, offline, zero-bloat screenshot tool |
 | seamless, effortless, intuitive experience | concrete flow ("press a shortcut, drag, copy") |
 | crafted, obsessively, zero-compromise, modern, reimagined | cut the word |
 | delve, crucial, pivotal, leverage, utilize, showcase, landscape, testament, elevate, streamline | plain words (`use`, `show`, `important`) or cut |
 | share screenshots | copy or save screenshots |
 
-- **Prefer active voice and plain words.** Cut adverbs propping up weak verbs ("opens quickly" becomes "opens in 59 ms"). If a sentence could sit unchanged on another screenshot tool's site, rewrite it with a concrete fact or cut it.
+- **Prefer active voice and plain words.** Replace "opens quickly" with the measured time to show the frozen capture. If a sentence could sit unchanged on another screenshot tool's site, rewrite it with a concrete fact or cut it.
 - **Keep in-app UI copy minimal.** Delete captions that restate labels, cut "please" in routine prompts, cut "successfully" ("Copied", not "Successfully copied"), and never add hints defending fixed bugs. Every error states what failed and what to do next.
 
 ## Before and after
@@ -80,11 +81,11 @@ Benchmark claims are only persuasive if a skeptical reader can click `/benchmark
 | Surface | Before | After | Why |
 | --- | --- | --- | --- |
 | Landing hero H1 | Screenshot tool ready before you are | The fastest screenshot tool, without the bloat | Drops the missing article and states both lead moats immediately. |
-| Landing hero lead | Free and offline, on Windows, macOS and Linux. | Enquadre opens in 59 ms and idles at 1.2 MB on Windows, with native offline builds for macOS and Linux that stay focused on screenshots instead of turning into a 500 MB suite. | Replaces generic table-stakes copy with verified numbers and a clear point of view in complete prose. |
+| Landing hero lead | Free and offline, on Windows, macOS and Linux. | Use the current Windows capture and idle-memory sentence from the [landing page copy kit](COPY.md#hero). | Replaces generic table-stakes copy with verified numbers and a clear point of view in complete prose. |
 | README tagline | a small screenshot tool for windows, macos and linux. | a fast, offline screenshot tool for windows, macos and linux that refuses to turn into a bloated suite. | Replaces modest phrasing with an intentional stance while keeping README lowercase. |
 | Scope statement | *(absent)* | A screenshot tool does not need a roadmap full of gimmicks. Updates fix bugs, cut latency, and add small quality-of-life refinements while keeping the app simple. | Makes the third moat explicit without sounding hostile or abandoned. |
 | Linux desktop summary | Capture, mark up and share screenshots | Capture, annotate, and copy screenshots without bloat | Removes "share", which contradicts the offline-only promise. |
-| Overclaimed pitch | #1 on everything across Windows, macOS, and Linux. Fast. Tiny. No bloat. | Enquadre is the fastest to the capture screen (59 ms), lightest at idle (1.2 MB), and smallest installer (2.5 MB) across 13 Windows tools tested, with native builds for macOS and Linux. | Removes unverifiable blanket claims and staccato fragments. |
+| Overclaimed pitch | #1 on everything across Windows, macOS, and Linux. Fast. Tiny. No bloat. | Use the platform-specific measurements in the [directory blurb](COPY.md#directory-blurb-alternativeto-awesome-lists-package-indices). | Removes unverifiable blanket claims and staccato fragments. |
 
 ## Review checklist
 

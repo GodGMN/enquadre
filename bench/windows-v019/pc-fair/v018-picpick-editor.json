@@ -1,0 +1,138 @@
+{
+    "machine":  {
+                    "os":  "Microsoft Windows 10 Pro 10.0.19045.0",
+                    "cpu":  "AMD Ryzen 5 5600X 6-Core Processor",
+                    "gpu":  "NVIDIA GeForce GTX 1660 SUPER",
+                    "date":  "2026-12-01"
+                },
+    "results":  [
+                    {
+                        "tool":  "PicPick",
+                        "version":  "7.7.0.0",
+                        "disk_bytes":  198788903,
+                        "disk_mb":  189.6,
+                        "idle_mb":  56.8,
+                        "editor_clock":  "left-button-up",
+                        "first_ms":  62.0,
+                        "median_ms":  60.3,
+                        "editor_mb":  77.2,
+                        "after_close_mb":  77.4,
+                        "misses":  0,
+                        "runs":  [
+                                     {
+                                         "idle_mb":  56.8
+                                     },
+                                     {
+                                         "run":  0,
+                                         "ms":  62.0,
+                                         "window":  "picpick.exe/TfrmMain",
+                                         "title":  "PicPick - 2026-12-01 06 49 35",
+                                         "editor_mb":  61.3,
+                                         "after_mb":  61.4,
+                                         "closed":  true,
+                                         "answered":  true
+                                     },
+                                     {
+                                         "run":  1,
+                                         "ms":  50.2,
+                                         "window":  "picpick.exe/TfrmMain",
+                                         "title":  "PicPick - 2026-12-01 06 49 44",
+                                         "editor_mb":  64.6,
+                                         "after_mb":  64.6,
+                                         "closed":  true,
+                                         "answered":  true
+                                     },
+                                     {
+                                         "run":  2,
+                                         "ms":  53.9,
+                                         "window":  "picpick.exe/TfrmMain",
+                                         "title":  "PicPick - 2026-12-01 06 49 54",
+                                         "editor_mb":  67.6,
+                                         "after_mb":  67.9,
+                                         "closed":  true,
+                                         "answered":  true
+                                     },
+                                     {
+                                         "run":  3,
+                                         "ms":  65.4,
+                                         "window":  "picpick.exe/TfrmMain",
+                                         "title":  "PicPick - 2026-12-01 06 50 05",
+                                         "editor_mb":  71.0,
+                                         "after_mb":  71.0,
+                                         "closed":  true,
+                                         "answered":  true
+                                     },
+                                     {
+                                         "run":  4,
+                                         "ms":  47.8,
+                                         "window":  "picpick.exe/TfrmMain",
+                                         "title":  "PicPick - 2026-12-01 06 50 17",
+                                         "editor_mb":  74.1,
+                                         "after_mb":  74.2,
+                                         "closed":  true,
+                                         "answered":  true
+                                     },
+                                     {
+                                         "run":  5,
+                                         "ms":  60.3,
+                                         "window":  "picpick.exe/TfrmMain",
+                                         "title":  "PicPick - 2026-12-01 06 50 30",
+                                         "editor_mb":  77.2,
+                                         "after_mb":  77.4,
+                                         "closed":  true,
+                                         "answered":  true
+                                     },
+                                     {
+                                         "run":  6,
+                                         "ms":  81.1,
+                                         "window":  "picpick.exe/TfrmMain",
+                                         "title":  "PicPick - 2026-12-01 06 50 44",
+                                         "editor_mb":  80.6,
+                                         "after_mb":  80.8,
+                                         "closed":  true,
+                                         "answered":  true
+                                     },
+                                     {
+                                         "run":  7,
+                                         "ms":  63.6,
+                                         "window":  "picpick.exe/TfrmMain",
+                                         "title":  "PicPick - 2026-12-01 06 50 59",
+                                         "editor_mb":  84.0,
+                                         "after_mb":  84.0,
+                                         "closed":  true,
+                                         "answered":  true
+                                     },
+                                     {
+                                         "run":  8,
+                                         "ms":  51.5,
+                                         "window":  "picpick.exe/TfrmMain",
+                                         "title":  "PicPick - 2026-12-01 06 51 15",
+                                         "editor_mb":  87.1,
+                                         "after_mb":  87.2,
+                                         "closed":  true,
+                                         "answered":  true
+                                     },
+                                     {
+                                         "run":  9,
+                                         "ms":  69.1,
+                                         "window":  "picpick.exe/TfrmMain",
+                                         "title":  "PicPick - 2026-12-01 06 51 32",
+                                         "editor_mb":  90.0,
+                                         "after_mb":  90.0,
+                                         "closed":  true,
+                                         "answered":  true
+                                     },
+                                     {
+                                         "run":  10,
+                                         "ms":  61.2,
+                                         "window":  "picpick.exe/TfrmMain",
+                                         "title":  "PicPick - 2026-12-01 06 51 50",
+                                         "editor_mb":  90.5,
+                                         "after_mb":  82.0,
+                                         "closed":  true,
+                                         "answered":  true
+                                     }
+                                 ]
+                    }
+                ]
+}

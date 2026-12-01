@@ -1,0 +1,138 @@
+{
+    "machine":  {
+                    "os":  "Microsoft Windows 10 Pro 10.0.19045.0",
+                    "cpu":  "AMD Ryzen 5 5600X 6-Core Processor",
+                    "gpu":  "NVIDIA GeForce GTX 1660 SUPER",
+                    "date":  "2026-12-01"
+                },
+    "results":  [
+                    {
+                        "tool":  "Greenshot",
+                        "version":  "1.3.328+a771a8c7c1",
+                        "disk_bytes":  9880548,
+                        "disk_mb":  9.4,
+                        "idle_mb":  22.3,
+                        "editor_clock":  "left-button-up",
+                        "first_ms":  1835.1,
+                        "median_ms":  1617.3,
+                        "editor_mb":  49.5,
+                        "after_close_mb":  48.7,
+                        "misses":  0,
+                        "runs":  [
+                                     {
+                                         "idle_mb":  22.3
+                                     },
+                                     {
+                                         "run":  0,
+                                         "ms":  1835.1,
+                                         "window":  "Greenshot.exe/WindowsForms10.Window.8.app.0.c4edf4_r8_ad1",
+                                         "title":  "Greenshot image editor",
+                                         "editor_mb":  48.4,
+                                         "after_mb":  46.9,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  1,
+                                         "ms":  1571.8,
+                                         "window":  "Greenshot.exe/WindowsForms10.Window.8.app.0.c4edf4_r8_ad1",
+                                         "title":  "Greenshot image editor",
+                                         "editor_mb":  49.2,
+                                         "after_mb":  48.4,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  2,
+                                         "ms":  1634.3,
+                                         "window":  "Greenshot.exe/WindowsForms10.Window.8.app.0.c4edf4_r8_ad1",
+                                         "title":  "Greenshot image editor",
+                                         "editor_mb":  49.3,
+                                         "after_mb":  48.6,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  3,
+                                         "ms":  1808.4,
+                                         "window":  "Greenshot.exe/WindowsForms10.Window.8.app.0.c4edf4_r8_ad1",
+                                         "title":  "Greenshot image editor",
+                                         "editor_mb":  49.3,
+                                         "after_mb":  48.6,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  4,
+                                         "ms":  1617.3,
+                                         "window":  "Greenshot.exe/WindowsForms10.Window.8.app.0.c4edf4_r8_ad1",
+                                         "title":  "Greenshot image editor",
+                                         "editor_mb":  49.3,
+                                         "after_mb":  48.6,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  5,
+                                         "ms":  1591.8,
+                                         "window":  "Greenshot.exe/WindowsForms10.Window.8.app.0.c4edf4_r8_ad1",
+                                         "title":  "Greenshot image editor",
+                                         "editor_mb":  49.5,
+                                         "after_mb":  48.7,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  6,
+                                         "ms":  1637.8,
+                                         "window":  "Greenshot.exe/WindowsForms10.Window.8.app.0.c4edf4_r8_ad1",
+                                         "title":  "Greenshot image editor",
+                                         "editor_mb":  49.6,
+                                         "after_mb":  48.9,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  7,
+                                         "ms":  1566.1,
+                                         "window":  "Greenshot.exe/WindowsForms10.Window.8.app.0.c4edf4_r8_ad1",
+                                         "title":  "Greenshot image editor",
+                                         "editor_mb":  49.7,
+                                         "after_mb":  48.9,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  8,
+                                         "ms":  1627.7,
+                                         "window":  "Greenshot.exe/WindowsForms10.Window.8.app.0.c4edf4_r8_ad1",
+                                         "title":  "Greenshot image editor",
+                                         "editor_mb":  49.7,
+                                         "after_mb":  49.0,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  9,
+                                         "ms":  1568.8,
+                                         "window":  "Greenshot.exe/WindowsForms10.Window.8.app.0.c4edf4_r8_ad1",
+                                         "title":  "Greenshot image editor",
+                                         "editor_mb":  49.8,
+                                         "after_mb":  49.0,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  10,
+                                         "ms":  1622.4,
+                                         "window":  "Greenshot.exe/WindowsForms10.Window.8.app.0.c4edf4_r8_ad1",
+                                         "title":  "Greenshot image editor",
+                                         "editor_mb":  49.8,
+                                         "after_mb":  49.0,
+                                         "closed":  true,
+                                         "answered":  false
+                                     }
+                                 ]
+                    }
+                ]
+}

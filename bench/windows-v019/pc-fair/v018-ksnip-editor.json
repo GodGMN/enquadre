@@ -1,0 +1,138 @@
+{
+    "machine":  {
+                    "os":  "Microsoft Windows 10 Pro 10.0.19045.0",
+                    "cpu":  "AMD Ryzen 5 5600X 6-Core Processor",
+                    "gpu":  "NVIDIA GeForce GTX 1660 SUPER",
+                    "date":  "2026-12-01"
+                },
+    "results":  [
+                    {
+                        "tool":  "ksnip",
+                        "version":  "1.10.1",
+                        "disk_bytes":  39479056,
+                        "disk_mb":  37.7,
+                        "idle_mb":  25.5,
+                        "editor_clock":  "left-button-up",
+                        "first_ms":  45.4,
+                        "median_ms":  30.7,
+                        "editor_mb":  110,
+                        "after_close_mb":  110,
+                        "misses":  0,
+                        "runs":  [
+                                     {
+                                         "idle_mb":  25.5
+                                     },
+                                     {
+                                         "run":  0,
+                                         "ms":  45.4,
+                                         "window":  "ksnip.exe/Qt5152QWindowIcon",
+                                         "title":  "*ksnip - No guardado",
+                                         "editor_mb":  105.6,
+                                         "after_mb":  105.6,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  1,
+                                         "ms":  26.9,
+                                         "window":  "ksnip.exe/Qt5152QWindowIcon",
+                                         "title":  "*ksnip - No guardado",
+                                         "editor_mb":  107.2,
+                                         "after_mb":  107.2,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  2,
+                                         "ms":  28.2,
+                                         "window":  "ksnip.exe/Qt5152QWindowIcon",
+                                         "title":  "*ksnip - No guardado",
+                                         "editor_mb":  107.9,
+                                         "after_mb":  107.9,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  3,
+                                         "ms":  30.7,
+                                         "window":  "ksnip.exe/Qt5152QWindowIcon",
+                                         "title":  "*ksnip - No guardado",
+                                         "editor_mb":  108.6,
+                                         "after_mb":  108.5,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  4,
+                                         "ms":  27.2,
+                                         "window":  "ksnip.exe/Qt5152QWindowIcon",
+                                         "title":  "*ksnip - No guardado",
+                                         "editor_mb":  109.3,
+                                         "after_mb":  109.2,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  5,
+                                         "ms":  29.2,
+                                         "window":  "ksnip.exe/Qt5152QWindowIcon",
+                                         "title":  "*ksnip - No guardado",
+                                         "editor_mb":  110.0,
+                                         "after_mb":  110.0,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  6,
+                                         "ms":  34.8,
+                                         "window":  "ksnip.exe/Qt5152QWindowIcon",
+                                         "title":  "*ksnip - No guardado",
+                                         "editor_mb":  110.7,
+                                         "after_mb":  110.7,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  7,
+                                         "ms":  31.8,
+                                         "window":  "ksnip.exe/Qt5152QWindowIcon",
+                                         "title":  "*ksnip - No guardado",
+                                         "editor_mb":  111.4,
+                                         "after_mb":  111.4,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  8,
+                                         "ms":  54.2,
+                                         "window":  "ksnip.exe/Qt5152QWindowIcon",
+                                         "title":  "*ksnip - No guardado",
+                                         "editor_mb":  112.1,
+                                         "after_mb":  112.1,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  9,
+                                         "ms":  30.8,
+                                         "window":  "ksnip.exe/Qt5152QWindowIcon",
+                                         "title":  "*ksnip - No guardado",
+                                         "editor_mb":  113.5,
+                                         "after_mb":  113.5,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  10,
+                                         "ms":  53.3,
+                                         "window":  "ksnip.exe/Qt5152QWindowIcon",
+                                         "title":  "*ksnip - No guardado",
+                                         "editor_mb":  114.2,
+                                         "after_mb":  114.2,
+                                         "closed":  true,
+                                         "answered":  false
+                                     }
+                                 ]
+                    }
+                ]
+}

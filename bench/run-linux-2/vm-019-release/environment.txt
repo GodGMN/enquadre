@@ -1,0 +1,33 @@
+2026-12-01T19:33:59+01:00
+lima-linux-bench
+Linux lima-linux-bench 6.8.0-151-generic #151-Ubuntu SMP PREEMPT_DYNAMIC Wed Nov 11 01:43:36 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
+6
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+NAME="Ubuntu"
+VERSION_ID="24.04"
+VERSION="24.04.5 LTS (Noble Numbat)"
+VERSION_CODENAME=noble
+ID=ubuntu
+ID_LIKE=debian
+HOME_URL="https://www.ubuntu.com/"
+SUPPORT_URL="https://help.ubuntu.com/"
+BUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"
+PRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"
+UBUNTU_CODENAME=noble
+LOGO=ubuntu-logo
+vendor string:    The X.Org Foundation
+  dimensions:    2624x1644 pixels (694x435 millimeters)
+DISPLAY=:0 XDG_SESSION_TYPE=x11 SESSION_MANAGER=local/lima-linux-bench:@/tmp/.ICE-unix/1240,unix/lima-linux-bench:/tmp/.ICE-unix/1240
+uint32 900
+true
+24c9d70ea88afb221c2f2a40bc634028c847adf16b6dcfd69cc4e81bb644769b  ../linux-latency
+19da44c1c0a89a6c71dd33c70d2f5be81ec4162a639e28e4491090b85b2125cb  ../linux-latency.c
+3ebd1709a282a5d2da83f945776cffa4302b75bea366fe52b137f9f779a4eef0  ../editor.h
+16c8a5882015c903e1a5e31d2769e42e0cd091630853a5219d2af06f7a28a285  ../run-tool.sh
+16c8a5882015c903e1a5e31d2769e42e0cd091630853a5219d2af06f7a28a285  capture/run-tool.sh
+af6c977d0be9a91c469ddf6218e22545db62eb0cdbec0e02c52d63c714a8fac4  ../round-2-20261130/run-linux-2/run.sh
+cinnamon	6.0.4-4
+flameshot	15.0.0-1
+kde-spectacle	23.08.5-0ubuntu3
+ksnip	1.10.1-1build2
+shutter	0.99.2-4

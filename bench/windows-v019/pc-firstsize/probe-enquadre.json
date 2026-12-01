@@ -1,0 +1,70 @@
+{
+    "machine":  {
+                    "os":  "Microsoft Windows 10 Pro 10.0.19045.0",
+                    "cpu":  "AMD Ryzen 5 5600X 6-Core Processor",
+                    "gpu":  "NVIDIA GeForce GTX 1660 SUPER",
+                    "date":  "2026-12-01"
+                },
+    "results":  [
+                    {
+                        "tool":  "enquadre",
+                        "version":  "0.1.8",
+                        "keys":  "ctrl+snapshot",
+                        "disk_mb":  3.9,
+                        "idle_private_mb":  1.2,
+                        "memory_samples":  [
+                                               1.2,
+                                               1.2,
+                                               1.2,
+                                               1.2,
+                                               1.2,
+                                               1.2,
+                                               1.2,
+                                               1.2,
+                                               1.2,
+                                               1.2,
+                                               1.2,
+                                               1.2
+                                           ],
+                        "first_frozen_ms":  89.0,
+                        "frozen_median_ms":  57.7,
+                        "frozen_min_ms":  57.7,
+                        "frozen_max_ms":  72.9,
+                        "appear_median_ms":  {
+
+                                             },
+                        "misses":  0,
+                        "runs_frozen_ms":  [
+                                               89.0,
+                                               72.9,
+                                               57.7
+                                           ],
+                        "runs":  [
+                                     {
+                                         "run":  0,
+                                         "appear":  null,
+                                         "frozen":  89.0,
+                                         "frames":  17,
+                                         "top":  "Enquadre.exe/Enquadre.Window",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  1,
+                                         "appear":  null,
+                                         "frozen":  72.9,
+                                         "frames":  15,
+                                         "top":  "Enquadre.exe/Enquadre.Window",
+                                         "closed":  "escape"
+                                     },
+                                     {
+                                         "run":  2,
+                                         "appear":  null,
+                                         "frozen":  57.7,
+                                         "frames":  13,
+                                         "top":  "Enquadre.exe/Enquadre.Window",
+                                         "closed":  "escape"
+                                     }
+                                 ]
+                    }
+                ]
+}

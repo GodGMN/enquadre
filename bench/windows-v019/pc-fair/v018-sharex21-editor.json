@@ -1,0 +1,138 @@
+{
+    "machine":  {
+                    "os":  "Microsoft Windows 10 Pro 10.0.19045.0",
+                    "cpu":  "AMD Ryzen 5 5600X 6-Core Processor",
+                    "gpu":  "NVIDIA GeForce GTX 1660 SUPER",
+                    "date":  "2026-12-01"
+                },
+    "results":  [
+                    {
+                        "tool":  "ShareX 21",
+                        "version":  "21.0.0",
+                        "disk_bytes":  541645804,
+                        "disk_mb":  516.6,
+                        "idle_mb":  49.0,
+                        "editor_clock":  "left-button-up",
+                        "first_ms":  211.6,
+                        "median_ms":  98.7,
+                        "editor_mb":  171.9,
+                        "after_close_mb":  171.4,
+                        "misses":  0,
+                        "runs":  [
+                                     {
+                                         "idle_mb":  49.0
+                                     },
+                                     {
+                                         "run":  0,
+                                         "ms":  211.6,
+                                         "window":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "title":  "ShareX - Editaror de im+ígenes - 577x325",
+                                         "editor_mb":  106.5,
+                                         "after_mb":  106.5,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  1,
+                                         "ms":  104.6,
+                                         "window":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "title":  "ShareX - Editaror de im+ígenes - 577x325",
+                                         "editor_mb":  113.9,
+                                         "after_mb":  113.5,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  2,
+                                         "ms":  110.8,
+                                         "window":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "title":  "ShareX - Editaror de im+ígenes - 577x325",
+                                         "editor_mb":  171.9,
+                                         "after_mb":  171.4,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  3,
+                                         "ms":  109.2,
+                                         "window":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "title":  "ShareX - Editaror de im+ígenes - 577x325",
+                                         "editor_mb":  225.8,
+                                         "after_mb":  225.9,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  4,
+                                         "ms":  98.7,
+                                         "window":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "title":  "ShareX - Editaror de im+ígenes - 577x325",
+                                         "editor_mb":  88.4,
+                                         "after_mb":  89.4,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  5,
+                                         "ms":  92.4,
+                                         "window":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "title":  "ShareX - Editaror de im+ígenes - 577x325",
+                                         "editor_mb":  144.5,
+                                         "after_mb":  145.0,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  6,
+                                         "ms":  190.1,
+                                         "window":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "title":  "ShareX - Editaror de im+ígenes - 577x325",
+                                         "editor_mb":  204.2,
+                                         "after_mb":  204.0,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  7,
+                                         "ms":  95.6,
+                                         "window":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "title":  "ShareX - Editaror de im+ígenes - 520x293",
+                                         "editor_mb":  263.7,
+                                         "after_mb":  263.6,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  8,
+                                         "ms":  93.3,
+                                         "window":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "title":  "ShareX - Editaror de im+ígenes - 577x325",
+                                         "editor_mb":  134.0,
+                                         "after_mb":  133.7,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  9,
+                                         "ms":  98.0,
+                                         "window":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "title":  "ShareX - Editaror de im+ígenes - 520x293",
+                                         "editor_mb":  188.0,
+                                         "after_mb":  188.3,
+                                         "closed":  true,
+                                         "answered":  false
+                                     },
+                                     {
+                                         "run":  10,
+                                         "ms":  108.7,
+                                         "window":  "ShareX.exe/WindowsForms10.Window.8.app.0.2f3e4cc_r3_ad1",
+                                         "title":  "ShareX - Editaror de im+ígenes - 577x325",
+                                         "editor_mb":  245.3,
+                                         "after_mb":  244.6,
+                                         "closed":  true,
+                                         "answered":  false
+                                     }
+                                 ]
+                    }
+                ]
+}

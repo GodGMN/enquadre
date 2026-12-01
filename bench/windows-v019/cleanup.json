@@ -1,0 +1,275 @@
+{
+    "remaining":  [
+                      "results"
+                  ],
+    "restored":  [
+                     {
+                         "desktop":  [
+                                         "Input desktop Default",
+                                         "Benchmark desktop present 0"
+                                     ],
+                         "before":  {
+                                        "Enquadre":  true,
+                                        "Lightshot":  false,
+                                        "Snagit":  false
+                                    },
+                         "mode":  "firstsize-enquadre-editor",
+                         "after":  {
+                                       "Enquadre":  true,
+                                       "Lightshot":  false,
+                                       "Snagit":  false
+                                   }
+                     },
+                     {
+                         "desktop":  [
+                                         "Input desktop Default",
+                                         "Benchmark desktop present 0"
+                                     ],
+                         "before":  {
+                                        "Enquadre":  true,
+                                        "Lightshot":  false,
+                                        "Snagit":  false
+                                    },
+                         "mode":  "firstsize-pattern",
+                         "after":  {
+                                       "Enquadre":  true,
+                                       "Lightshot":  false,
+                                       "Snagit":  false
+                                   }
+                     },
+                     {
+                         "desktop":  [
+                                         "Input desktop Default",
+                                         "Benchmark desktop present 0"
+                                     ],
+                         "before":  {
+                                        "Enquadre":  true,
+                                        "Lightshot":  false,
+                                        "Snagit":  false
+                                    },
+                         "mode":  "guard-check",
+                         "after":  {
+                                       "Enquadre":  true,
+                                       "Lightshot":  false,
+                                       "Snagit":  false
+                                   }
+                     },
+                     {
+                         "desktop":  [
+                                         "Input desktop Default",
+                                         "Benchmark desktop present 0"
+                                     ],
+                         "before":  {
+                                        "Enquadre":  true,
+                                        "Lightshot":  false,
+                                        "Snagit":  false
+                                    },
+                         "mode":  "libdeflate-enquadre-editor",
+                         "after":  {
+                                       "Enquadre":  true,
+                                       "Lightshot":  false,
+                                       "Snagit":  false
+                                   }
+                     },
+                     {
+                         "desktop":  [
+                                         "Input desktop Default",
+                                         "Benchmark desktop present 0"
+                                     ],
+                         "before":  {
+                                        "Enquadre":  true,
+                                        "Lightshot":  false,
+                                        "Snagit":  false
+                                    },
+                         "mode":  "libdeflate-pattern",
+                         "after":  {
+                                       "Enquadre":  true,
+                                       "Lightshot":  false,
+                                       "Snagit":  false
+                                   }
+                     },
+                     {
+                         "desktop":  [
+                                         "Input desktop Default",
+                                         "Benchmark desktop present 0"
+                                     ],
+                         "before":  {
+                                        "Enquadre":  true,
+                                        "Lightshot":  false,
+                                        "Snagit":  false
+                                    },
+                         "mode":  "v018-editor",
+                         "after":  {
+                                       "Enquadre":  true,
+                                       "Lightshot":  false,
+                                       "Snagit":  false
+                                   }
+                     },
+                     {
+                         "desktop":  [
+                                         "Input desktop Default",
+                                         "Benchmark desktop present 0"
+                                     ],
+                         "before":  {
+                                        "Enquadre":  true,
+                                        "Lightshot":  false,
+                                        "Snagit":  false
+                                    },
+                         "mode":  "v018-enquadre-editor",
+                         "after":  {
+                                       "Enquadre":  true,
+                                       "Lightshot":  false,
+                                       "Snagit":  false
+                                   }
+                     },
+                     {
+                         "desktop":  [
+                                         "Input desktop Default",
+                                         "Benchmark desktop present 0"
+                                     ],
+                         "before":  {
+                                        "Enquadre":  true,
+                                        "Lightshot":  false,
+                                        "Snagit":  false
+                                    },
+                         "mode":  "v018-greenshot-editor",
+                         "after":  {
+                                       "Enquadre":  true,
+                                       "Lightshot":  false,
+                                       "Snagit":  false
+                                   }
+                     },
+                     {
+                         "desktop":  [
+                                         "Input desktop Default",
+                                         "Benchmark desktop present 0"
+                                     ],
+                         "before":  {
+                                        "Enquadre":  true,
+                                        "Lightshot":  false,
+                                        "Snagit":  false
+                                    },
+                         "mode":  "v018-ksnip-editor",
+                         "after":  {
+                                       "Enquadre":  true,
+                                       "Lightshot":  false,
+                                       "Snagit":  false
+                                   }
+                     },
+                     {
+                         "desktop":  [
+                                         "Input desktop Default",
+                                         "Benchmark desktop present 0"
+                                     ],
+                         "before":  {
+                                        "Enquadre":  true,
+                                        "Lightshot":  false,
+                                        "Snagit":  false
+                                    },
+                         "mode":  "v018-pattern",
+                         "after":  {
+                                       "Enquadre":  true,
+                                       "Lightshot":  false,
+                                       "Snagit":  false
+                                   }
+                     },
+                     {
+                         "desktop":  [
+                                         "Input desktop Default",
+                                         "Benchmark desktop present 0"
+                                     ],
+                         "before":  {
+                                        "Enquadre":  true,
+                                        "Lightshot":  false,
+                                        "Snagit":  false
+                                    },
+                         "mode":  "v018-picpick-editor",
+                         "after":  {
+                                       "Enquadre":  true,
+                                       "Lightshot":  false,
+                                       "Snagit":  false
+                                   }
+                     },
+                     {
+                         "desktop":  [
+                                         "Input desktop Default",
+                                         "Benchmark desktop present 0"
+                                     ],
+                         "before":  {
+                                        "Enquadre":  true,
+                                        "Lightshot":  false,
+                                        "Snagit":  false
+                                    },
+                         "mode":  "v018-sharex21-editor",
+                         "after":  {
+                                       "Enquadre":  true,
+                                       "Lightshot":  false,
+                                       "Snagit":  false
+                                   }
+                     },
+                     {
+                         "desktop":  [
+                                         "Input desktop Default",
+                                         "Benchmark desktop present 0"
+                                     ],
+                         "before":  {
+                                        "Enquadre":  true,
+                                        "Lightshot":  false,
+                                        "Snagit":  false
+                                    },
+                         "mode":  "v018-sharex-editor",
+                         "after":  {
+                                       "Enquadre":  true,
+                                       "Lightshot":  false,
+                                       "Snagit":  false
+                                   }
+                     },
+                     {
+                         "desktop":  [
+                                         "Input desktop Default",
+                                         "Benchmark desktop present 0"
+                                     ],
+                         "before":  {
+                                        "Enquadre":  true,
+                                        "Lightshot":  false,
+                                        "Snagit":  false
+                                    },
+                         "mode":  "v018-snagit-editor",
+                         "after":  {
+                                       "Enquadre":  true,
+                                       "Lightshot":  false,
+                                       "Snagit":  false
+                                   }
+                     },
+                     {
+                         "desktop":  [
+                                         "Input desktop Default",
+                                         "Benchmark desktop present 0"
+                                     ],
+                         "before":  {
+                                        "Enquadre":  true,
+                                        "Lightshot":  false,
+                                        "Snagit":  false
+                                    },
+                         "mode":  "v018-xerahs-editor",
+                         "after":  {
+                                       "Enquadre":  true,
+                                       "Lightshot":  false,
+                                       "Snagit":  false
+                                   }
+                     }
+                 ],
+    "utc":  "2026-12-01T07:42:19.5996989Z",
+    "snagit_profile_restored":  true,
+    "task_count":  0,
+    "tray_directory":  "C:\\Users\\Microck\\.t3\\projects\\https-github-com-microck-recortao\\target\\portable",
+    "scratch_process_count":  0,
+    "apps":  [
+                 {
+                     "Name":  "Enquadre",
+                     "Path":  "C:\\Users\\Microck\\.t3\\projects\\https-github-com-microck-recortao\\target\\portable\\Enquadre.exe",
+                     "SessionId":  1,
+                     "Id":  17000
+                 }
+             ]
+}

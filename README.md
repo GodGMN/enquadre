@@ -18,7 +18,7 @@ most screenshot tools eventually grow into 500 mb suites with accounts, cloud dr
 
 ## why
 
-on one windows pc running 13 screenshot tools with default settings, enquadre opened its capture screen in 94 ms, faster than ksnip (121 ms), snipaste (136 ms), flameshot (136 ms), sharex (194 ms) and picpick (842 ms). on a macbook it took 43 ms against shottr's 53 ms and cleanshot x's 58 ms, and in an ubuntu vm 68 ms against ksnip's 137 ms and flameshot's 202 ms. sitting idle in the windows tray it used 1.2 mb of ram against 5.4 to 162 mb for the rest, and shipped as a 2.2 mb installer compared to sharex's 168 mb. the tray is plain native code with no ui framework loaded, and the editor spawns in its own process and exits when closed. every measurement and raw run is on the [benchmarks page](https://enquadre.micr.dev/benchmarks/).
+on one windows pc running 13 screenshot tools with default settings, enquadre 0.1.9 showed the frozen capture in 64.8 ms, faster than ksnip (120.6 ms), snipaste (135.6 ms), flameshot (136.1 ms), sharex (194.1 ms) and picpick (842 ms). on a macbook it took 45.3 ms against shottr's 53.3 ms and cleanshot x's 58.3 ms, and in an ubuntu vm 67.6 ms against ksnip's 137.4 ms and flameshot's 202.5 ms. sitting idle in the windows tray it used 1.2 MiB of ram against 5.4 to 162 MiB for the rest, and shipped as a 1.9 mb x64 installer compared to sharex's 168 mb. the tray is plain native code with no ui framework loaded, and the editor spawns in its own process and exits when closed. every measurement and raw run is on the [benchmarks page](https://enquadre.micr.dev/benchmarks/).
 
 - press a shortcut to drag a region or click a window, with snapping to windows and panes and a magnifier for pixel-exact edges
 - pick copy, save or edit from a small bar under the selection, or skip the bar with quick copy and quick save
@@ -41,7 +41,7 @@ download the build for windows, macos or linux from [releases](https://github.co
 | macos 12+, intel | `.dmg` (x64) | **Cmd+Shift+1** |
 | linux, amd64 and arm64 | AppImage, Flatpak or `.tar.xz` | **Ctrl+Shift+F9** (X11) |
 
-release files follow `enquadre-<version>-<platform>-<arch>`, and each release includes `SHA256SUMS.txt`. the windows installer is 2.5 mb and needs no admin rights. the portable zip holds the same executable, and both read settings from the same folder. macos builds are signed and notarized.
+release files follow `enquadre-<version>-<platform>-<arch>`, and each release includes `SHA256SUMS.txt`. the x64 windows installer is 1.9 mb and needs no admin rights. the portable zip holds the same executable, and both read settings from the same folder. macos builds are signed and notarized.
 
 the first launch opens a welcome window where you set the shortcut and turn on start at login. on macos it also asks for screen recording permission.
 

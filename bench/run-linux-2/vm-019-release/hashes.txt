@@ -1,0 +1,2 @@
+7e5c9c50e2f77af5c4f7b7feb38eed368a1fc7c33018a0ff61a99f6cab1c519d  enquadre-0.1.9-linux-arm64.tar.xz
+d8279d7d130e1a349c4d4fa7f6578165ae119fc5389d33647f0ed07b292edc9f  enquadre-0.1.9-linux-arm64/Enquadre
