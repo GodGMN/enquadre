@@ -330,7 +330,6 @@ fn quick_save(hwnd: HWND, image: &RgbaImage) -> Option<PathBuf> {
         now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond
     );
     let saved = (|| -> image::ImageResult<PathBuf> {
-        use image::ImageEncoder;
         use std::io::{BufWriter, ErrorKind, Write};
 
         std::fs::create_dir_all(&folder)?;
@@ -344,8 +343,7 @@ fn quick_save(hwnd: HWND, image: &RgbaImage) -> Option<PathBuf> {
             }
         };
         let mut file = BufWriter::new(file);
-        let encoded = image::codecs::png::PngEncoder::new(&mut file)
-            .write_image(image.as_raw(), image.width(), image.height(), image::ExtendedColorType::Rgba8)
+        let encoded = crate::render::write_png(image, &mut file)
             .and_then(|()| file.flush().map_err(Into::into));
         drop(file);
         if let Err(error) = encoded {

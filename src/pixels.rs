@@ -267,10 +267,7 @@ pub fn paste(owner: HWND) -> Option<RgbaImage> {
 /// bitmap. Must run while the clipboard is open.
 unsafe fn set_png(image: &RgbaImage) {
     let mut bytes = Vec::new();
-    if image::DynamicImage::ImageRgba8(image.clone())
-        .write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png)
-        .is_err()
-    {
+    if crate::render::write_png(image, &mut bytes).is_err() {
         return;
     }
     unsafe {
