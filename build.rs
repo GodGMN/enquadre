@@ -8,12 +8,20 @@ fn main() {
     let base = "assets/fonts/Inter-Medium.ttf";
     println!("cargo:rerun-if-changed={base}");
     let medium = std::fs::read(base).expect("read bundled Inter Medium");
+    // Spend more time compressing at build time. The runtime still reads raw DEFLATE.
+    let mut compressor = libdeflater::Compressor::new(libdeflater::CompressionLvl::best());
+    let mut write_font = |name: String, bytes: &[u8]| {
+        let mut compressed = vec![0; compressor.deflate_compress_bound(bytes.len())];
+        let length = compressor
+            .deflate_compress(bytes, &mut compressed)
+            .expect("compress bundled font");
+        std::fs::write(output.join(name), &compressed[..length]).expect("write compressed font");
+    };
     for (name, bytes) in [
         ("Inter-Medium", medium.as_slice()),
         ("JetBrainsMono-Medium", include_bytes!("assets/fonts/JetBrainsMono-Medium.ttf").as_slice()),
     ] {
-        let compressed = miniz_oxide::deflate::compress_to_vec(bytes, 10);
-        std::fs::write(output.join(format!("{name}.deflate")), compressed).expect("write compressed font");
+        write_font(format!("{name}.deflate"), bytes);
     }
     for weight in ["Inter-Regular", "Inter-SemiBold"] {
         let path = format!("assets/fonts/{weight}.ttf");
@@ -21,8 +29,7 @@ fn main() {
         let face = std::fs::read(path).expect("read bundled Inter weight");
         let mut delta = Vec::new();
         bsdiff::diff(&medium, &face, &mut delta).expect("compute bundled font delta");
-        let compressed = miniz_oxide::deflate::compress_to_vec(&delta, 9);
-        std::fs::write(output.join(format!("{weight}.delta")), compressed).expect("write font delta");
+        write_font(format!("{weight}.delta"), &delta);
     }
 
     println!("cargo:rerun-if-changed=assets/logo/enquadre.ico");
