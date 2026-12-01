@@ -1,32 +1,70 @@
-// The two faces used by the capture overlay stay directly available from the executable.
-// The editor reconstructs the other weights exactly from the common Inter Medium face.
-pub(crate) const MEDIUM: &[u8] = include_bytes!("../assets/fonts/Inter-Medium.ttf");
-pub(crate) const MONO: &[u8] = include_bytes!("../assets/fonts/JetBrainsMono-Medium.ttf");
+use std::borrow::Cow;
 
-fn weight(delta: &[u8], length: usize) -> Vec<u8> {
-    let patch = miniz_oxide::inflate::decompress_to_vec(delta).expect("valid bundled font delta");
+fn inflate(bytes: &[u8]) -> Vec<u8> {
+    miniz_oxide::inflate::decompress_to_vec(bytes).expect("valid bundled font data")
+}
+
+fn medium() -> Vec<u8> {
+    inflate(include_bytes!(concat!(
+        env!("OUT_DIR"),
+        "/Inter-Medium.deflate"
+    )))
+}
+
+fn weight(medium: &[u8], delta: &[u8], length: usize) -> Vec<u8> {
+    let patch = inflate(delta);
     let mut font = Vec::with_capacity(length);
-    bsdiff::patch(MEDIUM, &mut &patch[..], &mut font).expect("valid bundled font");
+    bsdiff::patch(medium, &mut &patch[..], &mut font).expect("valid bundled font");
     font
 }
 
-pub(crate) fn regular() -> Vec<u8> {
+fn semibold_from(medium: &[u8]) -> Vec<u8> {
     weight(
-        include_bytes!(concat!(env!("OUT_DIR"), "/Inter-Regular.delta")),
-        include_bytes!("../assets/fonts/Inter-Regular.ttf").len(),
-    )
-}
-
-pub(crate) fn semibold() -> Vec<u8> {
-    weight(
+        medium,
         include_bytes!(concat!(env!("OUT_DIR"), "/Inter-SemiBold.delta")),
         include_bytes!("../assets/fonts/Inter-SemiBold.ttf").len(),
     )
 }
 
+/// The text tool uses the same face when it draws annotations into exported images.
+pub(crate) fn semibold() -> Vec<u8> {
+    semibold_from(&medium())
+}
+
+/// Only an editor process needs the four full font files. Shape the fixed capture text at build time.
+pub(crate) fn editor_faces() -> Vec<Cow<'static, [u8]>> {
+    let medium = medium();
+    let regular = weight(
+        &medium,
+        include_bytes!(concat!(env!("OUT_DIR"), "/Inter-Regular.delta")),
+        include_bytes!("../assets/fonts/Inter-Regular.ttf").len(),
+    );
+    let semibold = semibold_from(&medium);
+    let mono = inflate(include_bytes!(concat!(
+        env!("OUT_DIR"),
+        "/JetBrainsMono-Medium.deflate"
+    )));
+    vec![
+        Cow::Owned(regular),
+        Cow::Owned(medium),
+        Cow::Owned(semibold),
+        Cow::Owned(mono),
+    ]
+}
+
 #[cfg(test)]
 #[test]
-fn weights_match_the_source_fonts() {
-    assert!(regular() == include_bytes!("../assets/fonts/Inter-Regular.ttf").as_slice());
-    assert!(semibold() == include_bytes!("../assets/fonts/Inter-SemiBold.ttf").as_slice());
+fn editor_faces_match_the_source_fonts() {
+    let expected: [&[u8]; 4] = [
+        include_bytes!("../assets/fonts/Inter-Regular.ttf"),
+        include_bytes!("../assets/fonts/Inter-Medium.ttf"),
+        include_bytes!("../assets/fonts/Inter-SemiBold.ttf"),
+        include_bytes!("../assets/fonts/JetBrainsMono-Medium.ttf"),
+    ];
+    assert!(
+        editor_faces()
+            .iter()
+            .zip(expected)
+            .all(|(font, source)| font.as_ref() == source)
+    );
 }

@@ -225,14 +225,8 @@ pub fn application() -> gpui::Application {
 
 /// Registers the bundled fonts. Call once before opening an editor window.
 pub fn init(cx: &mut App) {
-    let fonts = vec![
-        Cow::Owned(crate::fonts::regular()),
-        Cow::Borrowed(crate::fonts::MEDIUM),
-        Cow::Owned(crate::fonts::semibold()),
-        Cow::Borrowed(crate::fonts::MONO),
-    ];
     cx.text_system()
-        .add_fonts(fonts)
+        .add_fonts(crate::fonts::editor_faces())
         .expect("bundled fonts are valid");
 }
 

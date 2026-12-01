@@ -8,6 +8,13 @@ fn main() {
     let base = "assets/fonts/Inter-Medium.ttf";
     println!("cargo:rerun-if-changed={base}");
     let medium = std::fs::read(base).expect("read bundled Inter Medium");
+    for (name, bytes) in [
+        ("Inter-Medium", medium.as_slice()),
+        ("JetBrainsMono-Medium", include_bytes!("assets/fonts/JetBrainsMono-Medium.ttf").as_slice()),
+    ] {
+        let compressed = miniz_oxide::deflate::compress_to_vec(bytes, 10);
+        std::fs::write(output.join(format!("{name}.deflate")), compressed).expect("write compressed font");
+    }
     for weight in ["Inter-Regular", "Inter-SemiBold"] {
         let path = format!("assets/fonts/{weight}.ttf");
         println!("cargo:rerun-if-changed={path}");
