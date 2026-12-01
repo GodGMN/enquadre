@@ -11,11 +11,13 @@ fn main() {
     // Spend more time compressing at build time. The runtime still reads raw DEFLATE.
     let mut compressor = libdeflater::Compressor::new(libdeflater::CompressionLvl::best());
     let mut write_font = |name: String, bytes: &[u8]| {
-        let mut compressed = vec![0; compressor.deflate_compress_bound(bytes.len())];
+        let size = u32::try_from(bytes.len()).expect("bundled font size fits u32");
+        let mut compressed = vec![0; 4 + compressor.deflate_compress_bound(bytes.len())];
+        compressed[..4].copy_from_slice(&size.to_le_bytes());
         let length = compressor
-            .deflate_compress(bytes, &mut compressed)
+            .deflate_compress(bytes, &mut compressed[4..])
             .expect("compress bundled font");
-        std::fs::write(output.join(name), &compressed[..length]).expect("write compressed font");
+        std::fs::write(output.join(name), &compressed[..4 + length]).expect("write compressed font");
     };
     for (name, bytes) in [
         ("Inter-Medium", medium.as_slice()),
