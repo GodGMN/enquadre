@@ -30,6 +30,9 @@ fn main() {
         resource.set("LegalCopyright", "Copyright (c) 2026 Microck");
         resource.compile().expect("compile Windows resources");
         if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+            // Windows 10 and later provide the UCRT. The compiler runtime stays statically linked.
+            println!("cargo:rustc-link-arg=/NODEFAULTLIB:libucrt.lib");
+            println!("cargo:rustc-link-arg=ucrt.lib");
             // Only editor processes need the graphics and text stacks. The tray loads WinHTTP
             // on its first network request. Let the Windows loader resolve these on first use.
             println!("cargo:rustc-link-lib=delayimp");

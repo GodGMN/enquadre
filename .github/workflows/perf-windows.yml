@@ -7,7 +7,13 @@ permissions:
   contents: read
 jobs:
   windows:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: windows-latest, target: x86_64-pc-windows-msvc, arch: x64}
+          - {runner: windows-11-arm, target: aarch64-pc-windows-msvc, arch: arm64}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
       VERSION: 0.1.8
@@ -15,27 +21,27 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-      - run: rustup toolchain install stable --profile minimal --target x86_64-pc-windows-msvc
+      - run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo test --profile dist --locked
-      - run: cargo build --profile dist --locked --target x86_64-pc-windows-msvc
+      - run: cargo build --profile dist --locked --target ${{ matrix.target }}
       - name: Installer and portable zip
         shell: pwsh
         run: |
-          $prefix = "enquadre-$env:VERSION-windows-x64"
-          $exe = (Resolve-Path target/x86_64-pc-windows-msvc/dist/Enquadre.exe).Path
+          $prefix = "enquadre-$env:VERSION-windows-${{ matrix.arch }}"
+          $exe = (Resolve-Path target/${{ matrix.target }}/dist/Enquadre.exe).Path
           New-Item -ItemType Directory dist, portable | Out-Null
           Copy-Item $exe portable/
           Copy-Item LICENSE portable/LICENSE.txt
           Compress-Archive portable/* "dist/$prefix-portable.zip"
           if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) { choco install nsis -y --no-progress }
           $env:PATH += ";${env:ProgramFiles(x86)}\NSIS"
-          makensis -V3 "-DVERSION=$env:VERSION" "-DARCH=x64" "-DEXE=$exe" "-DLICENSE=$((Resolve-Path LICENSE).Path)" `
+          makensis -V3 "-DVERSION=$env:VERSION" "-DARCH=${{ matrix.arch }}" "-DEXE=$exe" "-DLICENSE=$((Resolve-Path LICENSE).Path)" `
             "-DICON=$((Resolve-Path assets/logo/enquadre.ico).Path)" "-DOUTPUT=$PWD\dist\$prefix-Setup.exe" `
             packaging/windows/installer.nsi
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: release-windows-x64
+          name: release-windows-${{ matrix.arch }}
           path: dist/*
           if-no-files-found: error
 
