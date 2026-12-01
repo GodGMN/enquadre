@@ -289,7 +289,6 @@ pub(super) fn capture(quick: settings::QuickActions) {
     }
     cloak(0);
     crate::trace("window-shown");
-    prestart_editor();
 }
 
 /// Visible top-level windows front to back, then the monitors, as overlay-relative rects. Taken
@@ -604,6 +603,9 @@ pub(super) fn pointer(hwnd: HWND, phase: u32, p: Point) {
     }
     if let Some((response, before)) = event {
         respond(hwnd, response, before);
+        if phase == WM_LBUTTONDOWN {
+            prestart_editor();
+        }
     }
 }
 
@@ -666,6 +668,9 @@ pub(super) fn overlay_key(hwnd: HWND, key: u32) {
     });
     if let Some((response, before)) = event {
         respond(hwnd, response, before);
+        if key == Key::Repeat && response == Response::Redraw {
+            prestart_editor();
+        }
     }
 }
 
