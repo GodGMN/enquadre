@@ -21,7 +21,7 @@ const params = {
 // no horizontal marks (- = _), which join into stripes across a row
 const RAMPS = [' .,:;+*o%#@', ' .,:;ox%#@', ' .:01'];
 // the page's mono font first (readMono); otherwise Google Fonts monos if the page loaded one, then the generic mono
-const MONO = '"Geist Mono", "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace';
+const MONO = '"Geist Mono", "Ioskeley Mono", "IBM Plex Mono", ui-monospace, monospace';
 
 /* ---------------------------------------------------------------- noise (seeded gradient noise) */
 
