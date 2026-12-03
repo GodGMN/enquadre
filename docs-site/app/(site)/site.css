@@ -10,7 +10,7 @@
   src: url("/assets/fonts/ioskeley-mono-regular.woff2") format("woff2");
   font-style: normal;
   font-weight: 400;
-  font-display: swap;
+  font-display: optional;
 }
 
 @font-face {
@@ -18,7 +18,7 @@
   src: url("/assets/fonts/ioskeley-mono-medium.woff2") format("woff2");
   font-style: normal;
   font-weight: 500;
-  font-display: swap;
+  font-display: optional;
 }
 
 @font-face {
@@ -26,7 +26,7 @@
   src: url("/assets/fonts/ioskeley-mono-regular-latin.woff2") format("woff2");
   font-style: normal;
   font-weight: 400;
-  font-display: swap;
+  font-display: optional;
   unicode-range: U+0000-00FF, U+2000-206F, U+2190-21FF, U+2212;
 }
 
@@ -35,7 +35,7 @@
   src: url("/assets/fonts/ioskeley-mono-medium-latin.woff2") format("woff2");
   font-style: normal;
   font-weight: 500;
-  font-display: swap;
+  font-display: optional;
   unicode-range: U+0000-00FF, U+2000-206F, U+2190-21FF, U+2212;
 }
 
@@ -503,6 +503,8 @@ button:disabled {
   }
 
   .mobile-nav {
+    position: relative;
+    z-index: 4;
     display: flex;
     flex-direction: column;
     padding: 1rem var(--docs-space-6) 0.5rem;
@@ -553,6 +555,10 @@ button:disabled {
   }
 
   .mobile-nav-links {
+    position: absolute;
+    inset: 100% 0 auto;
+    padding-inline: var(--docs-space-6);
+    background: var(--body-bg);
     display: grid;
     grid-template-rows: 0fr;
     transition: grid-template-rows 200ms ease;
@@ -560,8 +566,8 @@ button:disabled {
 
   .mobile-nav-links.open {
     grid-template-rows: 1fr;
-    margin-top: 0.5rem;
-    padding-bottom: 0.5rem;
+
+    border-bottom: 1px solid var(--docs-line);
   }
 
   .mobile-nav-links-inner {
@@ -1083,6 +1089,16 @@ button:disabled {
   transition: background 150ms ease;
 }
 
+.race-btn span {
+  display: grid;
+}
+
+.race-btn span::after {
+  content: attr(data-width-label);
+  visibility: hidden;
+  height: 0;
+}
+
 .race-btn:hover {
   background: var(--primary-hover);
 }
@@ -1117,12 +1133,15 @@ button:disabled {
 }
 
 .race-list {
+  min-block-size: calc(var(--race-rows) * (1.25rem + 0.45rem) - 0.45rem);
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
 }
 
 .race-row {
+  min-block-size: 1.25rem;
+  line-height: 1.25rem;
   display: grid;
   grid-template-columns: 7.75rem 1fr 4.4rem 4.5rem;
   align-items: center;
@@ -1163,7 +1182,7 @@ button:disabled {
 }
 
 .race-ms {
-  text-align: right;
+  text-align: start;
   font-family: var(--docs-mono);
   color: var(--body-color);
   font-weight: 500;
