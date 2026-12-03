@@ -29,7 +29,7 @@ Sharp opinion belongs on public positioning surfaces. Inside the app and referen
 | Landing page and launch posts | Sharpest opinion, clear hook | Sentence case | Lead with the three moats and verified benchmark wins. Write natural, complete sentences. |
 | `README.md` | Sharp opening, terse technical reference | All-lowercase prose | Put the anti-bloat stance, benchmark numbers, and update scope near the top. Keep install, shortcuts, and build sections strictly factual. |
 | `CHANGELOG.md` and GitHub releases | Concrete user impact | Sentence case | State what changed for the user and any measured speed or size gain. Omit internal chores. |
-| Docs (`docs-site/content/docs/`) | Plain reference | Sentence case | Explain how to install, capture, annotate, and configure. Zero sales copy or anti-bloat speeches. |
+| Docs (`website/content/docs/`) | Plain reference | Sentence case | Explain how to install, capture, annotate, and configure. Zero sales copy or anti-bloat speeches. |
 | In-app UI (`src/`) | Calm, minimal, respectful | Sentence case | Short labels, plain errors with a next step, zero snark, zero nagging. Match existing strings like "This is the only time enquadre will ask." |
 | Packaging (Cargo, Homebrew, Scoop, Linux metadata) | Compact, offline-honest | Sentence case | Name what it does and its lean footprint. Never say "share screenshots" or imply built-in uploads. |
 

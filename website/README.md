@@ -1,4 +1,4 @@
-# docs-site
+# website
 
 the enquadre docs use fumadocs on next.js. the pages workflow publishes the
 static export at `https://enquadre.micr.dev`. the build writes the search index
@@ -9,7 +9,7 @@ to `/api/search` and the docs index to `/llms.txt`.
 use node.js 22, npm, and python 3:
 
 ```sh
-cd docs-site
+cd website
 npm ci
 npm run typecheck
 npm run build

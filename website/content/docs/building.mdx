@@ -76,7 +76,7 @@ To publish a release:
 
 1. Set the version in `Cargo.toml`.
 2. Add the version to `CHANGELOG.md` and to the AppStream file in `packaging/linux/`.
-3. Update the version in the download links of the landing page, `docs-site/public/index.html`.
+3. Update the version in the download links of the landing page, `website/lib/site/data.ts`.
 4. Push a tag named `v<version>`.
 
 The release workflow, `.github/workflows/release.yml`, rejects a tag that does not match `Cargo.toml`. For a matching tag, the workflow does these things:
