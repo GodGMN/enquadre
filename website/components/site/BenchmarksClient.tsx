@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Play, RotateCcw } from 'lucide-react';
 import {
   LINUX_BENCH,
@@ -63,10 +63,52 @@ function getRaceEntries(platform: PlatformKey, compact: boolean): RaceEntry[] {
   }));
 }
 
-const fullRaceRows = Math.max(WINDOWS_BENCH.length, MAC_BENCH.length, LINUX_BENCH.length);
-const compactRaceRows = Math.max(
-  WINDOWS_BENCH.filter((row) => row.featured).length, MAC_BENCH.length, LINUX_BENCH.length,
-);
+/**
+ * Glides a container's height when `key` changes, so the content below it slides to its new
+ * place instead of jumping when a platform tab swaps in a longer or shorter list. Call
+ * `captureHeight()` in the event handler right before the state change: the old height can
+ * only be read before React commits. Changes without a capture (the initial platform
+ * detection) stay instant. Height is a layout property, but this is one small box per
+ * switch, the same trade an accordion makes.
+ */
+function useHeightTween<T extends HTMLElement>(key: unknown) {
+  const ref = useRef<T>(null);
+  const fromHeight = useRef<number | null>(null);
+  const tween = useRef<Animation | null>(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const from = fromHeight.current;
+    fromHeight.current = null;
+    if (!el || from === null) return;
+
+    // Cancel a tween still running from a quick earlier click; `from` already holds the
+    // height it had reached, so the new tween picks up from there.
+    tween.current?.cancel();
+    const to = el.offsetHeight;
+    if (from === to || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    // Clip while the box is shorter than its content, so rows don't spill over the caption.
+    el.style.overflow = 'clip';
+    const animation = el.animate([{ height: `${from}px` }, { height: `${to}px` }], {
+      duration: 250,
+      easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
+    });
+    tween.current = animation;
+    animation.onfinish = animation.oncancel = () => {
+      if (tween.current === animation) {
+        el.style.overflow = '';
+        tween.current = null;
+      }
+    };
+  }, [key]);
+
+  const captureHeight = () => {
+    if (ref.current) fromHeight.current = ref.current.offsetHeight;
+  };
+
+  return { ref, captureHeight };
+}
 
 export function SpeedRace({ compact = false }: { compact?: boolean }) {
   const [platform, setPlatform] = useState<PlatformKey>('windows');
@@ -74,6 +116,7 @@ export function SpeedRace({ compact = false }: { compact?: boolean }) {
   const [elapsedMs, setElapsedMs] = useState<number | null>(null);
   const [racing, setRacing] = useState(false);
   const rafRef = useRef<number | null>(null);
+  const raceHeight = useHeightTween<HTMLDivElement>(platform);
 
   const entries = getRaceEntries(platform, compact);
   const maxMs = Math.max(...entries.map((e) => e.ms));
@@ -96,6 +139,8 @@ export function SpeedRace({ compact = false }: { compact?: boolean }) {
 
   const handlePlatformChange = (next: PlatformKey) => {
     stopRace();
+    if (next === platform) return;
+    raceHeight.captureHeight();
     setPlatform(next);
   };
 
@@ -178,7 +223,7 @@ export function SpeedRace({ compact = false }: { compact?: boolean }) {
         </div>
       </div>
 
-      <div className="race-list" style={{ '--race-rows': compact ? compactRaceRows : fullRaceRows } as CSSProperties} role="region" aria-label="Capture screen latency comparison">
+      <div ref={raceHeight.ref} className="race-list" role="region" aria-label="Capture screen latency comparison">
         {entries.map((entry) => {
           const shownMs = elapsedMs === null ? entry.ms : Math.min(elapsedMs, entry.ms);
           const pct = Math.max(2, (shownMs / maxMs) * 100);
@@ -250,6 +295,12 @@ function SortButton({
 
 export function BenchmarkTables() {
   const [platform, setPlatform] = useState<PlatformKey>('windows');
+  const tablesHeight = useHeightTween<HTMLDivElement>(platform);
+  const selectPlatform = (next: PlatformKey) => {
+    if (next === platform) return;
+    tablesHeight.captureHeight();
+    setPlatform(next);
+  };
 
   useEffect(() => {
     setPlatform(detectVisitorPlatform());
@@ -333,7 +384,7 @@ export function BenchmarkTables() {
           type="button"
           role="tab"
           aria-selected={platform === 'windows'}
-          onClick={() => setPlatform('windows')}
+          onClick={() => selectPlatform('windows')}
         >
           Windows (13 tools)
         </button>
@@ -341,7 +392,7 @@ export function BenchmarkTables() {
           type="button"
           role="tab"
           aria-selected={platform === 'macos'}
-          onClick={() => setPlatform('macos')}
+          onClick={() => selectPlatform('macos')}
         >
           macOS (3 tools)
         </button>
@@ -349,12 +400,13 @@ export function BenchmarkTables() {
           type="button"
           role="tab"
           aria-selected={platform === 'linux'}
-          onClick={() => setPlatform('linux')}
+          onClick={() => selectPlatform('linux')}
         >
           Linux (5 tools)
         </button>
       </div>
 
+      <div ref={tablesHeight.ref}>
       {platform === 'windows' ? (
         <div role="tabpanel" aria-label="Windows benchmark results">
           <h3>Capture screen and idle footprint</h3>
@@ -777,6 +829,7 @@ export function BenchmarkTables() {
 
         </div>
       ) : null}
+      </div>
     </div>
   );
 }
