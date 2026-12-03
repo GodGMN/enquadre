@@ -30,7 +30,7 @@ export function OverviewPlatformHeader() {
             ·
           </span>
           <span>{stat.idle}</span>
-          <span className="stat-muted">idle ({stat.label})</span>
+          <span className="stat-muted">{`idle (${stat.label})`}</span>
         </Link>
 
         <div className="stat-cta-group">
