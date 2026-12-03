@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Play, RotateCcw } from 'lucide-react';
 import {
   LINUX_BENCH,
@@ -62,11 +62,6 @@ function getRaceEntries(platform: PlatformKey, compact: boolean): RaceEntry[] {
     idleLabel: r.idleLabel,
   }));
 }
-
-const fullRaceRows = Math.max(WINDOWS_BENCH.length, MAC_BENCH.length, LINUX_BENCH.length);
-const compactRaceRows = Math.max(
-  WINDOWS_BENCH.filter((row) => row.featured).length, MAC_BENCH.length, LINUX_BENCH.length,
-);
 
 export function SpeedRace({ compact = false }: { compact?: boolean }) {
   const [platform, setPlatform] = useState<PlatformKey>('windows');
@@ -178,7 +173,7 @@ export function SpeedRace({ compact = false }: { compact?: boolean }) {
         </div>
       </div>
 
-      <div className="race-list" style={{ '--race-rows': compact ? compactRaceRows : fullRaceRows } as CSSProperties} role="region" aria-label="Capture screen latency comparison">
+      <div className="race-list" role="region" aria-label="Capture screen latency comparison">
         {entries.map((entry) => {
           const shownMs = elapsedMs === null ? entry.ms : Math.min(elapsedMs, entry.ms);
           const pct = Math.max(2, (shownMs / maxMs) * 100);
