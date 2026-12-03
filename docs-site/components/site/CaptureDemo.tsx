@@ -1349,20 +1349,20 @@ export function CaptureDemo() {
       const ch = Math.max(1, Math.min(strip ? strip.height : 56, Math.round(hRaw)));
 
       if (strip) {
-        if (prevRedactW > cw || prevRedactH > ch) {
-          ctx.drawImage(
-            base,
-            redactStart.x,
-            redactStart.y,
-            prevRedactW,
-            prevRedactH,
-            redactStart.x,
-            redactStart.y,
-            prevRedactW,
-            prevRedactH
-          );
+        // Keep the overlap already on screen and blit only the newly exposed edges.
+        const blit = (x: number, y: number, w: number, h: number) => {
+          if (w > 0 && h > 0) {
+            ctx.drawImage(strip, x, y, w, h, redactStart.x + x, redactStart.y + y, w, h);
+          }
+        };
+        if (cw < prevRedactW || ch < prevRedactH) {
+          ctx.drawImage(base, redactStart.x, redactStart.y, prevRedactW, prevRedactH,
+            redactStart.x, redactStart.y, prevRedactW, prevRedactH);
+          blit(0, 0, cw, ch);
+        } else {
+          blit(prevRedactW, 0, cw - prevRedactW, prevRedactH);
+          blit(0, prevRedactH, cw, ch - prevRedactH);
         }
-        ctx.drawImage(strip, 0, 0, cw, ch, redactStart.x, redactStart.y, cw, ch);
         prevRedactW = cw;
         prevRedactH = ch;
       } else {
