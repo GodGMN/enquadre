@@ -943,7 +943,10 @@ button:disabled {
 
 .docs-reference-table {
   width: 100%;
-  border-collapse: collapse;
+  /* Separate, not collapse: cells only draw a bottom border so nothing doubles up, and
+     the highlighted enquadre row keeps its rounded corners (collapse drops cell radii). */
+  border-collapse: separate;
+  border-spacing: 0;
   margin: var(--docs-space-3) 0;
   font-size: var(--docs-small-size);
   line-height: var(--docs-small-leading);
@@ -994,6 +997,13 @@ button:disabled {
 .docs-reference-table tr.row-enquadre td {
   background: var(--accent-soft);
   color: var(--heading-color);
+  border-bottom-color: transparent;
+}
+
+/* Hide the divider directly above the highlighted row (header or previous row); it would
+   run square past the row's rounded corners. Transparent, not removed, so rows don't shift. */
+.docs-reference-table tr:has(+ tr.row-enquadre) > *,
+.docs-reference-table thead:has(+ tbody > tr.row-enquadre:first-child) th {
   border-bottom-color: transparent;
 }
 
