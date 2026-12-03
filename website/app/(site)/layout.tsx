@@ -2,6 +2,7 @@ import './site.css';
 import { Inter } from 'next/font/google';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { SkulletProvider } from 'skullet/react';
 import { SiteShell } from '@/components/site/SiteShell';
 
 export const viewport: Viewport = {
@@ -55,7 +56,21 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={inter.variable}>
       <body>
-        <SiteShell>{children}</SiteShell>
+        <SkulletProvider
+          mode="dark"
+          reveal="sweep"
+          theme={{
+            dark: {
+              base: 'rgba(255, 255, 255, 0.075)',
+              highlight: 'rgba(224, 122, 149, 0.14)',
+            },
+            radius: '4px',
+            animation: 'shimmer',
+            speed: 'fast',
+          }}
+        >
+          <SiteShell>{children}</SiteShell>
+        </SkulletProvider>
       </body>
     </html>
   );

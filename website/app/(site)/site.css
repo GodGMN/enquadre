@@ -1419,6 +1419,240 @@ button:disabled {
   display: block;
   width: 100%;
   height: 100%;
+  opacity: 0;
+}
+
+.enq-capture-canvas.is-ready {
+  opacity: 1;
+}
+
+/* Skullet SSR skeleton layer sitting directly over the unhydrated capture canvas */
+.enq-capture-skel-overlay {
+  position: absolute !important;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.enq-capture-skel-overlay > [skullet-pane],
+.enq-capture-skel-overlay > [skullet-pane] > [skullet-loading],
+.enq-capture-skel-overlay > [skullet-pane] > [skullet-loading] > [skullet-ghost] {
+  width: 100%;
+  height: 100%;
+}
+
+.enq-skel-done {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.enq-skel-scene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  container-type: inline-size;
+  background: radial-gradient(circle at 48% 42%, #291721 0%, #1d141b 55%, #161318 100%);
+  overflow: hidden;
+  font-family: var(--font-primary);
+}
+
+.enq-skel-docs {
+  position: absolute;
+  left: 3.66%;
+  top: 11.29%;
+  width: 61.46%;
+  height: 71.77%;
+  border-radius: 1.1cqw;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.enq-skel-titlebar {
+  height: 8.43%;
+  padding: 0 1.6cqw;
+  background: rgba(255, 255, 255, 0.035);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 1.45cqw;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.enq-skel-winbtns {
+  display: inline-flex;
+  gap: 1cqw;
+  flex-shrink: 0;
+}
+
+.enq-skel-winbtns span {
+  display: block;
+  width: 1cqw;
+  height: 1cqw;
+  border-radius: 0.25cqw;
+}
+
+.enq-skel-body {
+  flex: 1;
+  padding: 2.8% 3.6%;
+  display: flex;
+  flex-direction: column;
+  gap: 2.2%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.enq-skel-h1 {
+  font-size: 1.9cqw;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.enq-skel-sub {
+  font-size: 1.35cqw;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.enq-skel-table {
+  flex: 1;
+  min-height: 0;
+  margin-top: 0.8%;
+  border-radius: 0.85cqw;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.02);
+  display: grid;
+  grid-template-rows: repeat(6, minmax(0, 1fr));
+  overflow: hidden;
+}
+
+.enq-skel-row {
+  display: grid;
+  grid-template-columns: 1.45fr 0.85fr 1fr 0.85fr;
+  align-items: center;
+  padding: 0 1.4cqw;
+  gap: 1cqw;
+  font-size: 1.35cqw;
+  line-height: 1;
+  border-top: 1px solid rgba(255, 255, 255, 0.045);
+  overflow: hidden;
+}
+
+.enq-skel-row span {
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.enq-skel-row.is-head {
+  border-top: 0;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.enq-skel-foot {
+  font-size: 1.28cqw;
+  line-height: 1.15;
+  margin-top: 0.8%;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.enq-skel-bar {
+  width: 28%;
+  height: 0.5cqw;
+  min-height: 2px;
+  border-radius: 0.25cqw;
+  flex-shrink: 0;
+}
+
+.enq-skel-term {
+  position: absolute;
+  left: 67.32%;
+  top: 17.34%;
+  width: 29.02%;
+  height: 49.19%;
+  border-radius: 1.1cqw;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.enq-skel-term-bar {
+  height: 11.5%;
+  padding: 0 1.25cqw;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  font-family: var(--docs-mono);
+  font-size: 1.35cqw;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.enq-skel-term-body {
+  flex: 1;
+  min-height: 0;
+  margin: 0.5cqw;
+  padding: 1cqw 1.2cqw;
+  border-radius: 0.7cqw;
+  background: rgba(0, 0, 0, 0.24);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-family: var(--docs-mono);
+  font-size: 1.25cqw;
+  line-height: 1.1;
+  overflow: hidden;
+}
+
+.enq-skel-term-body > div {
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.enq-skel-term-note {
+  margin-top: 0.4cqw;
+  font-size: 1.15cqw;
+}
+
+.enq-skel-taskbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6.05%;
+  padding: 0 1.9cqw;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1cqw;
+}
+
+.enq-skel-dot {
+  width: 1.1cqw;
+  height: 1.1cqw;
+  min-width: 5px;
+  min-height: 5px;
+  border-radius: 999px;
+}
+
+.enq-skel-clock {
+  font-family: var(--docs-mono);
+  font-size: 1.25cqw;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 /* Pure GPU-composited 4-quad dim scrim + 4 hairline border edges (zero canvas uploads or box-shadow repaints) */
