@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Skeleton } from 'skullet/react';
 import {
   CROP_ASPECTS,
   DEFAULT_CAPTURE_RECT,
@@ -190,6 +191,90 @@ function AppIcon({ name, size = 16, className = '' }: { name: string; size?: num
   );
 }
 
+// Structural desktop mockup measured by Skullet's SSR inline boot script before JS hydrates.
+// Mirrors the exact geometry of paintMockDesktop (820x496): Benchmarks window, table rows,
+// settings.txt window, and bottom tray bar so bones match the painted canvas 1:1 with zero shift.
+function DesktopSkeletonSample() {
+  return (
+    <div className="enq-skel-scene">
+      <div className="enq-skel-docs">
+        <div className="enq-skel-titlebar">
+          <span>enquadre - Benchmarks</span>
+          <div className="enq-skel-winbtns">
+            <span skullet-block="" />
+            <span skullet-block="" />
+            <span skullet-block="" />
+          </div>
+        </div>
+        <div className="enq-skel-body">
+          <div className="enq-skel-h1">Windows capture latency (0.1.9)</div>
+          <div className="enq-skel-sub">Ryzen 5 5600X · 239 Hz · Median of presses 2 to 21</div>
+          <div className="enq-skel-table">
+            <div className="enq-skel-row is-head">
+              <span>Tool</span>
+              <span>Capture</span>
+              <span>First press</span>
+              <span>Idle RAM</span>
+            </div>
+            <div className="enq-skel-row">
+              <span>enquadre 0.1.9</span>
+              <span>64.8 ms</span>
+              <span>93.4 ms</span>
+              <span>1.2 MiB</span>
+            </div>
+            <div className="enq-skel-row">
+              <span>ksnip 1.10</span>
+              <span>120.6 ms</span>
+              <span>372.4 ms</span>
+              <span>10.0 MiB</span>
+            </div>
+            <div className="enq-skel-row">
+              <span>Snipaste 2.11</span>
+              <span>135.6 ms</span>
+              <span>283.1 ms</span>
+              <span>18.2 MiB</span>
+            </div>
+            <div className="enq-skel-row">
+              <span>Flameshot 15.0</span>
+              <span>136.1 ms</span>
+              <span>162.8 ms</span>
+              <span>6.0 MiB</span>
+            </div>
+            <div className="enq-skel-row">
+              <span>ShareX 22.5</span>
+              <span>194.1 ms</span>
+              <span>653.9 ms</span>
+              <span>29.6 MiB</span>
+            </div>
+          </div>
+          <div className="enq-skel-foot">Click any pane to snap, or drag a custom region.</div>
+          <div className="enq-skel-bar" skullet-block="" />
+        </div>
+      </div>
+
+      <div className="enq-skel-term">
+        <div className="enq-skel-term-bar">
+          <span>settings.txt</span>
+        </div>
+        <div className="enq-skel-term-body">
+          <div>shortcut Ctrl+PrtSc</div>
+          <div>snap_windows true</div>
+          <div>magnifier true</div>
+          <div>ocr_engine system</div>
+          <div>after upload.sh &#123;file&#125;</div>
+          <div>quick_copy false</div>
+          <div className="enq-skel-term-note"># idle: 1.2 MiB (Win32 tray)</div>
+        </div>
+      </div>
+
+      <div className="enq-skel-taskbar">
+        <span className="enq-skel-dot" skullet-block="" />
+        <span className="enq-skel-clock">15:14</span>
+      </div>
+    </div>
+  );
+}
+
 // Keeps both arrow and crosshair SVGs mounted so switching cursor shape inside rAF is a single classList toggle
 // with zero React re-renders and zero SVG mount/unmount churn.
 function DemoCursor({
@@ -309,6 +394,7 @@ function placeActionBar(sel: Rect, barW: number, barH: number, stageW: number, s
 export function CaptureDemo() {
   const [mode, setMode] = useState<'capture' | 'editor'>('capture');
   const [autoPlaying, setAutoPlaying] = useState(true);
+  const [desktopReady, setDesktopReady] = useState(false);
   const [demoOverlayActive, setDemoOverlayActive] = useState(false);
 
   const demoCursorRef = useRef<HTMLDivElement | null>(null);
@@ -521,6 +607,21 @@ export function CaptureDemo() {
       ctx?.drawImage(offscreen, 0, 0);
     }
 
+    // Position the shared cursor at its resting bottom-right point before flipping desktopReady
+    // so it never renders a single frame at (0, 0) in the top-left corner.
+    const stage = captureStageRef.current;
+    const vp = viewportRef.current;
+    if (demoCursorRef.current && stage) {
+      const stageW = stage.clientWidth || DESKTOP_W;
+      const stageH = stage.clientHeight || DESKTOP_H;
+      const frameRel = measureRelRect(vp, stage);
+      const rx = (704 / DESKTOP_W) * stageW + (frameRel?.x ?? 0);
+      const ry = (404 / DESKTOP_H) * stageH + (frameRel?.y ?? 0);
+      demoCursorRef.current.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(1)}px, 0)`;
+    }
+
+    setDesktopReady(true);
+
     const defaultCrop = cropDesktopCanvas(offscreen, DEFAULT_CAPTURE_RECT, DESKTOP_SCALE);
     defaultCapturedCanvasRef.current = defaultCrop;
     if (!capturedCanvasRef.current) {
@@ -728,7 +829,7 @@ export function CaptureDemo() {
 
   // ---- Choreographed Capture screen phase (2 calm low-key window snaps, GPU 4-quad scrim, zero rAF re-renders -> Editor) ----
   useEffect(() => {
-    if (!autoPlaying || mode !== 'capture') return;
+    if (!autoPlaying || mode !== 'capture' || !desktopReady) return;
     if (
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -1119,7 +1220,7 @@ export function CaptureDemo() {
       ro?.disconnect();
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [autoPlaying, mode, clearDemoVisualRefs, getDemoButtonEl, syncSizeBadge]);
+  }, [autoPlaying, mode, desktopReady, clearDemoVisualRefs, getDemoButtonEl, syncSizeBadge]);
 
   // ---- Choreographed Annotation editor phase (dirty-rect strokes, pre-baked redact/Solstice blits -> loops back to Capture) ----
   useEffect(() => {
@@ -2823,7 +2924,19 @@ export function CaptureDemo() {
             }}
             onKeyDown={onCaptureKeyDown}
           >
-            <canvas ref={captureViewRef} className="enq-capture-canvas" />
+            <canvas
+              ref={captureViewRef}
+              className={`enq-capture-canvas${desktopReady ? ' is-ready' : ''}`}
+            />
+
+            <Skeleton
+              id="enquadre-demo-desktop"
+              loading={!desktopReady}
+              label="Loading interactive capture preview"
+              className="enq-capture-skel-overlay"
+            >
+              {desktopReady ? <span className="enq-skel-done" aria-hidden="true" /> : <DesktopSkeletonSample />}
+            </Skeleton>
 
             {/* Pure GPU-composited 4-quad dim scrim + 4 hairline border edges */}
             <div
@@ -3575,7 +3688,7 @@ export function CaptureDemo() {
 
           </div>
 
-        <DemoCursor cursorRef={demoCursorRef} visible={autoPlaying} />
+        <DemoCursor cursorRef={demoCursorRef} visible={desktopReady && autoPlaying} />
       </div>
 
       <p className="demo-caption">
