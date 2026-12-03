@@ -2858,55 +2858,6 @@ button:disabled {
 
 
 
-/*
- * Route transition (useRouteTransitions in SiteShell.tsx). The page content gets its own
- * view-transition snapshot, so the sidebar stays put while the old content fades and blurs
- * out and the new content fades in from a blur. No movement; exit runs faster than enter.
- */
-#main-content {
-  view-transition-name: page;
-}
-
-::view-transition-old(root),
-::view-transition-new(root),
-::view-transition-group(page) {
-  animation: none;
-}
-
-/* Pages differ in height; keep both snapshots at natural size, clipped to the viewport. */
-::view-transition-image-pair(page) {
-  overflow: clip;
-}
-
-::view-transition-old(page) {
-  animation: page-out 120ms cubic-bezier(0.23, 1, 0.32, 1) both;
-}
-
-::view-transition-new(page) {
-  animation: page-in 180ms cubic-bezier(0.23, 1, 0.32, 1) both;
-}
-
-@keyframes page-out {
-  to {
-    opacity: 0;
-    filter: blur(4px);
-  }
-}
-
-@keyframes page-in {
-  from {
-    opacity: 0;
-    filter: blur(4px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(page),
-  ::view-transition-new(page) {
-    animation: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

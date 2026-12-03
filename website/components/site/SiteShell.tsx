@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   PRIMARY_NAV,
   REPO_URL,
@@ -132,60 +132,8 @@ function SidebarLink({ item, pathname }: { item: NavItem; pathname: string }) {
   );
 }
 
-/**
- * Runs client-side navigations inside a view transition so the old page can fade out
- * while the new one fades in (styles in site.css, "Route transition"). Next swaps the
- * route itself, so internal link clicks are intercepted in the capture phase, before
- * Next's Link sees them; Link skips clicks that are already default-prevented.
- * Browsers without the View Transitions API, reduced-motion users, modified clicks,
- * same-page links and /docs (a separate root layout) fall through to plain navigation.
- */
-function useRouteTransitions(pathname: string) {
-  const router = useRouter();
-  const finishUpdate = useRef<(() => void) | null>(null);
-
-  // The transition's update callback resolves once the new route has committed, so the
-  // browser snapshots the finished page rather than the old one.
-  useLayoutEffect(() => {
-    finishUpdate.current?.();
-    finishUpdate.current = null;
-  }, [pathname]);
-
-  useEffect(() => {
-    const onClick = (event: MouseEvent) => {
-      if (!document.startViewTransition) return;
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-        return;
-      }
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-      const link = (event.target as Element | null)?.closest('a');
-      const href = link?.getAttribute('href');
-      if (!link || !href?.startsWith('/') || href.startsWith('/docs') || link.target) return;
-      const to = normalizePath(href.split('#')[0]);
-      const from = normalizePath(location.pathname);
-      if (to === from) return;
-
-      event.preventDefault();
-      document.startViewTransition(
-        () =>
-          new Promise<void>((resolve) => {
-            finishUpdate.current = resolve;
-            // A stalled route must not freeze the page under the transition snapshot.
-            setTimeout(resolve, 1500);
-            router.push(href);
-          }),
-      );
-    };
-
-    document.addEventListener('click', onClick, true);
-    return () => document.removeEventListener('click', onClick, true);
-  }, [router]);
-}
-
 export function SiteShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() || '/';
-  useRouteTransitions(pathname);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const allNav = [...PRIMARY_NAV, ...RESOURCE_NAV];
