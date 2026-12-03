@@ -9,18 +9,18 @@
 *.webp
 !/assets/**
 !/.github/assets/*.png
-!/docs-site/public/*.png
-!/docs-site/public/logos/*.png
-!/docs-site/app/*.png
+!/website/public/*.png
+!/website/public/logos/*.png
+!/website/app/*.png
 
 # Docs site build output.
-/docs-site/node_modules/
-/docs-site/.next/
-/docs-site/out/
-/docs-site/.source/
-/docs-site/next-env.d.ts
-/docs-site/tsconfig.tsbuildinfo
+/website/node_modules/
+/website/.next/
+/website/out/
+/website/.source/
+/website/next-env.d.ts
+/website/tsconfig.tsbuildinfo
 /dist/
-/docs-site/.taste-skill/
-/docs-site/shots/
+/website/.taste-skill/
+/website/shots/
 /bench/latency/target/
