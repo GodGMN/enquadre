@@ -80,6 +80,10 @@ after curl -s -F file=@{file} https://example.com/upload
 
 full shortcut lists live in the [capture](https://enquadre.micr.dev/docs/capture/) and [editor](https://enquadre.micr.dev/docs/editor/) docs. plain-text `settings.txt` lives in `%LOCALAPPDATA%\Enquadre` (windows), `~/Library/Application Support/Enquadre` (macos), or `~/.config/Enquadre` (linux).
 
+## reporting bugs
+
+open a [bug report](https://github.com/Microck/enquadre/issues/new/choose) and fill in the form. the one thing that makes a bug fixable is the debug log: quit enquadre, start it again with `--debug` (`Enquadre --debug --capture` if a Wayland shortcut starts your captures), reproduce the problem, and attach `debug.jsonl` from the settings folder above. it records timings, event names, image sizes and file paths, never screenshots or clipboard content.
+
 ## build from source
 
 ```bash

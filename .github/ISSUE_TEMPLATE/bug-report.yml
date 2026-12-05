@@ -1,0 +1,82 @@
+name: Bug report
+description: Something in enquadre does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A good report gets fixed fast. Before filing, reproduce the problem with the debug log on:
+
+        1. Quit enquadre from the tray.
+        2. Start it again with `--debug` (for example `Enquadre --debug`, or `Enquadre --debug --capture` if you start captures from a desktop shortcut on Wayland).
+        3. Reproduce the problem, then attach `debug.jsonl` from the settings folder: `%LOCALAPPDATA%\Enquadre` (Windows), `~/Library/Application Support/Enquadre` (macOS) or `~/.config/Enquadre` (Linux).
+
+        The log records timings, event names, image sizes and file paths (which can include your username). It never contains screenshots or clipboard content.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead. "It doesn't work" is not enough to act on.
+      placeholder: |
+        I pressed my capture shortcut. I expected the capture screen, but nothing appeared.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start enquadre
+        2. Press Ctrl+Shift+F9
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Enquadre version
+      description: Shown in Settings, or run `Enquadre --version`.
+      placeholder: "0.1.14"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed it
+      options:
+        - Windows installer
+        - Windows portable zip
+        - macOS dmg
+        - Homebrew
+        - AppImage
+        - Flatpak
+        - tar.xz
+        - Built from source
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS and version
+      placeholder: "Windows 11 24H2, macOS 15.2, Fedora 44..."
+    validations:
+      required: true
+  - type: input
+    id: desktop
+    attributes:
+      label: "Linux only: desktop and session"
+      description: Desktop or compositor, its version, and X11 or Wayland. Include how you start captures (tray, or a shortcut bound to `Enquadre --capture`).
+      placeholder: "niri 26.04 on Wayland, shortcut bound in config.kdl"
+  - type: input
+    id: displays
+    attributes:
+      label: Monitors
+      description: How many, their resolutions and scaling.
+      placeholder: "2 monitors: 2560x1440 at 100%, 3840x2160 at 150%"
+  - type: textarea
+    id: log
+    attributes:
+      label: Debug log
+      description: Drag `debug.jsonl` here, or paste its last 50 lines.
+      render: text
