@@ -23,6 +23,35 @@ pub(crate) const FILE_LIST_MIME_TYPE: &str = "text/uri-list";
 /// Text mime types that we'll accept from other programs.
 pub(crate) const ALLOWED_TEXT_MIME_TYPES: [&str; 2] = ["text/plain;charset=utf-8", "UTF8_STRING"];
 
+/// Mime types to offer for `item`: each image entry's own type, then the text types. Items
+/// without images keep offering the text types, as before images were supported.
+pub(crate) fn mime_types(item: &ClipboardItem) -> Vec<&'static str> {
+    let mut mime_types = Vec::new();
+    for entry in item.entries() {
+        if let ClipboardEntry::Image(image) = entry {
+            let mime_type = image.format.mime_type();
+            if !mime_types.contains(&mime_type) {
+                mime_types.push(mime_type);
+            }
+        }
+    }
+    if mime_types.is_empty() || item.text().is_some() {
+        mime_types.extend(TEXT_MIME_TYPES);
+    }
+    mime_types
+}
+
+/// The bytes of `item` for `mime_type`: an image entry of that type, else the text.
+fn bytes_for(item: &ClipboardItem, mime_type: &str) -> Option<Vec<u8>> {
+    if let Some(format) = ImageFormat::from_mime_type(mime_type) {
+        return item.entries().iter().find_map(|entry| match entry {
+            ClipboardEntry::Image(image) if image.format == format => Some(image.bytes.clone()),
+            _ => None,
+        });
+    }
+    item.text().map(String::into_bytes)
+}
+
 pub(crate) struct Clipboard {
     connection: Connection,
     loop_handle: LoopHandle<'static, WaylandClientStatePtr>,
@@ -179,19 +208,23 @@ impl Clipboard {
         self.self_mime.clone()
     }
 
-    pub fn send(&self, _mime_type: String, fd: OwnedFd) {
-        if let Some(text) = self.contents.as_ref().and_then(|contents| contents.text()) {
-            self.send_internal(fd, text.as_bytes().to_owned());
+    pub fn send(&self, mime_type: String, fd: OwnedFd) {
+        if let Some(bytes) = self
+            .contents
+            .as_ref()
+            .and_then(|contents| bytes_for(contents, &mime_type))
+        {
+            self.send_internal(fd, bytes);
         }
     }
 
-    pub fn send_primary(&self, _mime_type: String, fd: OwnedFd) {
-        if let Some(text) = self
+    pub fn send_primary(&self, mime_type: String, fd: OwnedFd) {
+        if let Some(bytes) = self
             .primary_contents
             .as_ref()
-            .and_then(|contents| contents.text())
+            .and_then(|contents| bytes_for(contents, &mime_type))
         {
-            self.send_internal(fd, text.as_bytes().to_owned());
+            self.send_internal(fd, bytes);
         }
     }
 
