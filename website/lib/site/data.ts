@@ -1,4 +1,4 @@
-export const VERSION = '0.1.14';
+export const VERSION = '0.1.15';
 
 export type PlatformKey = 'windows' | 'macos' | 'linux';
 
@@ -699,9 +699,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
+    version: '0.1.15',
+    date: 'December 6, 2026',
+    label: 'Latest release',
+    changes: [
+      'Added an optional Capture sounds toggle in Settings (off by default) that plays a short shutter click on capture confirmation and a completion chime after copying, saving, or copying text with OCR. Both cues are synthesized on first play, so there are no bundled audio files and no audio runtime overhead while sound is off.',
+      'On Linux, the Copied and Saved notifications follow the Notifications setting, which is off by default, as on Windows. Errors still show.',
+    ],
+  },
+  {
     version: '0.1.14',
     date: 'December 5, 2026',
-    label: 'Latest release',
     changes: [
       'On macOS, enquadre now hides its Dock icon by default and lives in the menu bar. Turn on Show Dock icon in Settings or the menu bar menu to keep it in the Dock.',
       'Added an Ask where to save toggle and Save folder option in Settings so you can save screenshots straight to a chosen folder without a file dialog. Use Save as... or Ctrl+Shift+S (Cmd+Shift+S on macOS) in the editor to pick a different folder for a single image.',
