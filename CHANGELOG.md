@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 0.1.15
+
+- Added an optional Capture sounds toggle in Settings (off by default) that plays a short shutter click on capture confirmation and a completion chime after copying, saving, or copying text with OCR. Both cues are synthesized on first play, so there are no bundled audio files and no audio runtime overhead while sound is off.
 - On Linux, the Copied and Saved notifications follow the Notifications setting, which is off by default, as on Windows. Errors still show.
 
 ### 0.1.14
