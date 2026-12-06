@@ -1,7 +1,7 @@
 //! GPUI editor and save-dialog child processes on macOS and Linux.
 
 use super::capture::{notify, save_to_folder};
-use super::clipboard::Clip;
+use super::clipboard::{Clip, deliver_copy};
 #[cfg(target_os = "linux")]
 use super::clipboard::hold_clipboard_text;
 #[cfg(target_os = "macos")]
@@ -125,9 +125,8 @@ fn hooks() -> editor_ui::Hooks {
             }
             editor_ui::Output::Save { format, ask: false } => match save_to_folder(&image, format) {
                 Ok(path) => {
-                    if reports_to_tray() {
-                        report(Report::Saved(path.to_string_lossy().into_owned()));
-                    } else {
+                    report_saved(&path);
+                    if !reports_to_tray() {
                         standalone_after_capture(cx, None, move |command| {
                             crate::after::run(command, &path)
                         });
@@ -160,8 +159,9 @@ fn hooks() -> editor_ui::Hooks {
 /// else to GPUI's clipboard and, for images, running the after-capture command off the UI thread.
 fn copy_from_child(clip: Clip, cx: &mut gpui::App) -> bool {
     if reports_to_tray() {
-        copy_and_hold(clip);
-        return true;
+        // Both image copies and OCR text copies emit Done on the tray only after the clipboard
+        // write succeeds, so a broken report pipe or failed clipboard write stays silent.
+        return deliver_copy(clip, false);
     }
     let (item, image) = match clip {
         Clip::Text(text) => (gpui::ClipboardItem::new_string(text), None),
@@ -176,6 +176,7 @@ fn copy_from_child(clip: Clip, cx: &mut gpui::App) -> bool {
     };
     let generation = STANDALONE_AFTER.next_generation();
     cx.write_to_clipboard(item);
+    crate::sound::play(crate::sound::Cue::Done);
     if let Some(image) = image {
         standalone_after_capture(cx, Some(generation), move |command| {
             crate::after::run_on_image(command, &image)
@@ -201,9 +202,7 @@ fn save_with_dialog(
             Ok(Ok(Some(path))) => match render::save(&image, &path, format, settings::load().quality) {
                 Ok(()) => {
                     settings::saved(&path);
-                    if reports_to_tray() {
-                        report(Report::Saved(path.to_string_lossy().into_owned()));
-                    }
+                    report_saved(&path);
                     Some(path)
                 }
                 Err(error) => {
@@ -445,6 +444,7 @@ pub(super) fn run_save() {
                     |link| copy_and_hold(Clip::Text(link.to_owned())),
                 );
             }
+            crate::sound::flush();
             crate::debug::shutdown();
             std::process::exit(0)
         });
