@@ -37,10 +37,12 @@ impl SerialTracker {
     }
 
     pub fn update(&mut self, kind: SerialKind, value: u32) {
-        if matches!(kind, SerialKind::KeyPress | SerialKind::MousePress) {
-            self.latest_press = Some(value);
-        }
         self.serials.insert(kind, SerialData::new(value));
+    }
+
+    /// Records the serial of a key or pointer press (not a release) for [`Self::selection_serial`].
+    pub fn record_press(&mut self, value: u32) {
+        self.latest_press = Some(value);
     }
 
     /// The serial a selection request (clipboard or primary) should name: the latest key or

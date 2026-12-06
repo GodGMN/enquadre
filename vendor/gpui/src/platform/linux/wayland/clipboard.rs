@@ -265,6 +265,15 @@ impl Clipboard {
     }
 
     fn send_internal(&self, fd: OwnedFd, bytes: Vec<u8>) {
+        // The write loop yields to the event loop on WouldBlock, which needs a non-blocking
+        // descriptor. Receivers such as wl-paste hand over a blocking pipe, so without this a
+        // payload larger than the pipe buffer (an image) stalls the UI until it is drained.
+        unsafe {
+            let flags = libc::fcntl(fd.as_raw_fd(), libc::F_GETFL);
+            if flags >= 0 {
+                libc::fcntl(fd.as_raw_fd(), libc::F_SETFL, flags | libc::O_NONBLOCK);
+            }
+        }
         let mut written = 0;
         self.loop_handle
             .insert_source(
