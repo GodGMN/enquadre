@@ -597,7 +597,7 @@ impl Render for SettingsView {
                     .flex_col()
                     .gap(px(6.))
                     .px(px(10.))
-                    .when(cfg!(windows), |d| d.pb(px(4.)))
+                    .when(cfg!(any(windows, target_os = "linux")), |d| d.pb(px(4.)))
                     .child(
                         div()
                             .id("command")
@@ -645,10 +645,10 @@ impl Render for SettingsView {
                             .child(self.command_problem.unwrap_or("Runs after every copy or save. {file} is the image; a link it prints is copied.")),
                     ),
             )
-            .when(cfg!(windows), |section| {
+            .when(cfg!(any(windows, target_os = "linux")), |section| {
                 section.child(self.toggle(
                     "notifications",
-                    "Tray notifications",
+                    if cfg!(windows) { "Tray notifications" } else { "Notifications" },
                     notifications,
                     |s| s.notifications = !s.notifications,
                     cx,

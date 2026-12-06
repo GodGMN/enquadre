@@ -55,7 +55,7 @@ pub(super) fn on_copy(clip: Clip, quick: bool) {
     }
     if let Some(image) = image {
         if quick {
-            notify(&format!("Copied {} × {}", image.width(), image.height()));
+            notify_done(&format!("Copied {} × {}", image.width(), image.height()));
         }
         after_capture(
             |command| crate::after::run_on_image(command, &image),

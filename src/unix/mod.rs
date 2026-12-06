@@ -48,7 +48,7 @@ mod tray;
 #[cfg(test)]
 mod capture_tests;
 
-pub(crate) use capture::{direct_save, notify, quick_finish};
+pub(crate) use capture::{direct_save, notify, notify_done, quick_finish};
 #[cfg(target_os = "linux")]
 pub(crate) use capture::selection_finished;
 pub(crate) use clipboard::{Clip, copy_and_hold};
