@@ -759,7 +759,7 @@ fn read_probes(frames: std::sync::Arc<std::sync::Mutex<Vec<Probe>>>, size: std::
     }
 }
 
-/// The pattern rule for one press, shared by every platform's harness. `reference` holds the frames
+/// The Windows pattern rule for one press. `reference` holds the frames
 /// just before the press, `inside` those of the watch window after it, and `at` gives a frame's
 /// time in ms since the press. Returns (`appear`, `frozen`), see `pattern`.
 fn judge(reference: &[Probe], inside: &[Probe], at: impl Fn(&Probe) -> f64, window_ms: f64) -> (Option<f64>, Option<f64>) {
@@ -775,8 +775,25 @@ fn judge(reference: &[Probe], inside: &[Probe], at: impl Fn(&Probe) -> f64, wind
     // the freeze can be from before the press. As for `appear`, there is no 15 ms rule: it would
     // discard the self-test's own change, shown one refresh (about 4 ms) later.
     let frames: Vec<&Probe> = reference.last().into_iter().chain(inside).collect();
-    let frozen = (1..frames.len()).rev().find(|&i| (frames[i].moving - frames[i - 1].moving).abs() > 1.0)
-        .map(|i| at(frames[i]))
+    let transition = (1..frames.len()).rev().find(|&i| (frames[i].moving - frames[i - 1].moving).abs() > 1.0);
+    // A capture can retain the last pre-key level. Require a live reference and a sampled,
+    // unchanged plateau lasting at least 300 ms before assigning its first observed frame.
+    // A lone identical frame or an already stalled pattern cannot establish this case.
+    let matching = || {
+        let first = inside.first()?;
+        let last = inside.last()?;
+        let live_changes = reference.windows(2)
+            .filter(|pair| (pair[1].moving - pair[0].moving).abs() > 1.0).count();
+        (live_changes >= 2 && at(last) - at(first) >= 300.0
+            && reference.iter().chain(inside).all(|p| (p.still - 128.0).abs() <= 3.0))
+            .then_some(first)
+    };
+    let freeze_frame = transition.map(|i| frames[i]).or_else(matching);
+    let frozen = freeze_frame
+        // Adjacent sub-threshold steps must not disguise a slowly moving square as a freeze.
+        .filter(|first| inside.iter().filter(|p| at(p) >= at(first))
+            .all(|p| (p.moving - first.moving).abs() <= 1.0))
+        .map(at)
         .filter(|&t| t > 0.0 && t < window_ms - 300.0);
     (appear, frozen)
 }
@@ -824,6 +841,72 @@ mod tests {
     fn single_early_frame_after_the_press_is_the_freeze() {
         let inside = [Probe { time: 4, still: 128.0, moving: 0.0 }];
         assert_eq!(judge(&BEFORE, &inside, |p| p.time as f64, 2500.0), (None, Some(4.0)));
+    }
+
+    fn snipaste_trial_8() -> (Vec<Probe>, Vec<Probe>) {
+        // Exact run 8 from Blacksmith diagnostic Actions run 48088521959, in tenth-ms ticks.
+        include_str!("snipaste-trial-8.txt").lines().map(|line| {
+            let fields: Vec<&str> = line.split_whitespace().collect();
+            Probe {
+                time: (fields[2].parse::<f64>().unwrap() * 10.0).round() as i64,
+                still: fields[5].parse().unwrap(), moving: fields[7].parse().unwrap(),
+            }
+        }).partition(|p| p.time < 0)
+    }
+
+    #[test]
+    fn snipaste_trial_8_matching_pre_key_level_is_timed_at_1_point_2_ms() {
+        let (reference, inside) = snipaste_trial_8();
+        assert_eq!(reference.last().unwrap().time, -155);
+        assert_eq!(reference.last().unwrap().moving, 84.0);
+        assert_eq!(inside.last().unwrap().time, 24848);
+        assert!(inside.iter().all(|p| p.moving == 84.0 && p.still == 128.0));
+        assert_eq!(judge(&reference, &inside, |p| p.time as f64 / 10.0, 2500.0), (None, Some(1.2)));
+    }
+
+    #[test]
+    fn matching_level_requires_live_reference_and_sustained_observation() {
+        let (reference, inside) = snipaste_trial_8();
+        for before in [&[][..], &reference[2..], &reference[1..]] {
+            assert_eq!(judge(before, &inside, |p| p.time as f64 / 10.0, 2500.0).1, None);
+        }
+        for after in [&[][..], &inside[..1], &inside[..3]] {
+            assert_eq!(judge(&reference, after, |p| p.time as f64 / 10.0, 2500.0).1, None);
+        }
+    }
+
+    #[test]
+    fn matching_level_rejects_broken_still_probe_and_preexisting_overlay() {
+        let (mut reference, mut inside) = snipaste_trial_8();
+        for level in [0.0, 60.0, 255.0] {
+            inside[4].still = level;
+            assert_eq!(judge(&reference, &inside, |p| p.time as f64 / 10.0, 2500.0).1, None);
+        }
+        inside[4].still = 128.0;
+        reference[0].still = 0.0;
+        assert_eq!(judge(&reference, &inside, |p| p.time as f64 / 10.0, 2500.0).1, None);
+        for p in reference.iter_mut().chain(&mut inside) { p.still = 0.0; }
+        assert_eq!(judge(&reference, &inside, |p| p.time as f64 / 10.0, 2500.0).1, None);
+    }
+
+    #[test]
+    fn matching_level_does_not_hide_later_motion_or_slow_drift() {
+        let (reference, mut inside) = snipaste_trial_8();
+        for (i, p) in inside.iter_mut().enumerate() { p.moving += i as f64 * 0.5; }
+        assert_eq!(judge(&reference, &inside, |p| p.time as f64 / 10.0, 2500.0).1, None);
+        let (_, mut inside) = snipaste_trial_8();
+        inside.last_mut().unwrap().moving += 23.0;
+        assert_eq!(judge(&reference, &inside, |p| p.time as f64 / 10.0, 2500.0).1, None);
+    }
+
+    #[test]
+    fn freeze_cutoff_and_positive_time_are_strict() {
+        for tick in [0, 2200, 2499] {
+            let inside = [Probe { time: tick, still: 128.0, moving: 0.0 }];
+            assert_eq!(judge(&BEFORE, &inside, |p| p.time as f64, 2500.0).1, None);
+        }
+        let inside = [Probe { time: 2199, still: 128.0, moving: 0.0 }];
+        assert_eq!(judge(&BEFORE, &inside, |p| p.time as f64, 2500.0).1, Some(2199.0));
     }
 }
 

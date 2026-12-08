@@ -49,6 +49,75 @@ def sha256(value, label):
             f"{label}: missing SHA-256")
 
 
+def environment_identity(environment, platform):
+    """Keep physical hosts exact; normalize only the explicit Blacksmith VM contract."""
+    if "vm" not in environment:
+        return environment
+    vm = environment["vm"]
+    require(platform == "windows" and vm["schema"] == 1
+            and vm["provider"] == "blacksmith"
+            and vm["runner_label"] == "blacksmith-4vcpu-windows-2025",
+            "unsupported ephemeral VM provider contract")
+    for section, fields in (("cpu", ("Name", "NumberOfLogicalProcessors")),
+                            ("os", ("Caption", "Version", "BuildNumber")),
+                            ("gpu", ("Name", "DriverVersion"))):
+        require(all(environment[section].get(field) for field in fields),
+                f"VM: incomplete {section} identity")
+    require(environment["cpu"]["NumberOfLogicalProcessors"] == 4,
+            "VM: runner CPU count differs")
+    memory = environment["memory"]
+    require(type(memory) is int and memory > 0, "VM: invalid usable RAM")
+    # Windows reserves a few MiB at boot. Record the rounded 64-MiB RAM class,
+    # then compare raw usable RAM within 64 KiB in environments_match below.
+    quantum = 64 * 1024**2
+    memory_class = ((memory + quantum // 2) // quantum) * quantum
+    configured = vm["configured_memory_bytes"]
+    require(configured is None or type(configured) is int and configured > 0,
+            "VM: invalid configured RAM")
+    require(isinstance(vm["image"], dict) and isinstance(vm["runner"], dict),
+            "VM: missing image or runner metadata")
+    require(environment["desktop"] and environment["observer_sha256"],
+            "VM: missing desktop or observer identity")
+    for observer in environment["observer_sha256"]:
+        sha256(observer, "VM observer")
+    # These are the audit's TSV columns. Preserve every topology column except
+    # the adapter LUID, which identifies an adapter only within the current boot.
+    columns = {"dpi": 4, "monitor": 7, "path": 12, "mode-matches": 2,
+               "monitor-pin": 7, "adapter": 8, "dxgi": 8, "selected-output": 6}
+    display = {}
+    for line in environment["display"]:
+        parts = line.split("\t")
+        tag = parts[0]
+        require(tag in columns and len(parts) == columns[tag] and tag not in display
+                and all(parts), "VM: incomplete or ambiguous display topology")
+        display[tag] = parts
+    require(set(display) == set(columns) and display["mode-matches"][1] == "1",
+            "VM: missing display topology")
+    require(display["path"][4].split("/")[0] == display["path"][5].split("/")[0]
+            and display["adapter"][1] == display["dxgi"][1] == display["selected-output"][2],
+            "VM: inconsistent adapter links")
+    for tag, indexes in (("path", (4, 5)), ("adapter", (1,)),
+                         ("dxgi", (1,)), ("selected-output", (2,))):
+        for index in indexes:
+            luid, separator, identifier = display[tag][index].partition("/")
+            require(re.fullmatch(r"[0-9a-fA-F]{8}:[0-9a-fA-F]{8}", luid),
+                    "VM: invalid adapter LUID")
+            display[tag][index] = "boot-local" + separator + identifier
+    identity = dict(environment)
+    identity.update(memory=memory_class, display=sorted(display.values()), vm={
+        key: vm[key] for key in ("schema", "provider", "runner_label",
+                                 "configured_memory_bytes", "image")
+    })
+    return identity
+
+
+def environments_match(reference, measured, platform):
+    left = environment_identity(reference, platform)
+    right = environment_identity(measured, platform)
+    return bool(left) and left == right and (
+        "vm" not in reference or abs(reference["memory"] - measured["memory"]) <= 64 * 1024)
+
+
 def samples(rows, count, label):
     require(isinstance(rows, list) and len(rows) == count,
             f"{label}: expected {count} trials")
@@ -112,7 +181,7 @@ def measurements(tool, platform, name):
 
 
 def compare_platform(platform, reference, measured):
-    require(reference["environment"] and reference["environment"] == measured["environment"],
+    require(environments_match(reference["environment"], measured["environment"], platform),
             f"{platform}: machine, OS, display or harness differs")
     require(reference["qualified"] is True, f"{platform}: baseline is not qualified")
     missing = set(ROSTER[platform]) - set(reference["competitors"])

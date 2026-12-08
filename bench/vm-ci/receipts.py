@@ -6,7 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from gate import EXCLUSIONS, METRICS_BY_PLATFORM, measurements, require
+from gate import EXCLUSIONS, METRICS_BY_PLATFORM, environments_match, measurements, require
 
 
 def load(path):
@@ -37,6 +37,10 @@ def run_receipt(folder, platform, excluded):
     require((folder / "complete.txt").is_file() and (folder / "cleanup.txt").is_file(),
             f"{folder}: missing completion or cleanup receipt")
     environment = load(folder / "environment.json")
+    metadata = folder / "runner-environment.json"
+    if metadata.is_file():
+        require("vm" not in environment, f"{folder}: duplicate VM metadata")
+        environment["vm"] = load(metadata)
     hashes = environment.pop("hashes")
     windows = platform == "windows"
     if windows:
@@ -88,7 +92,8 @@ def main():
     excluded = EXCLUSIONS.get(args.platform, {}).get(args.tool, set())
     reads = [run_receipt(folder, args.platform, excluded) for folder in args.runs]
     environment, executable, _ = reads[0]
-    require(all(identity == environment and app == executable for identity, app, _ in reads),
+    require(all(environments_match(environment, identity, args.platform) and app == executable
+                for identity, app, _ in reads),
             "The repeated runs use different environments or executables")
     files = inventory(args.installed) if args.installed else load(args.installed_inventory)
     require(any(file["sha256"] == executable for file in files),
@@ -101,7 +106,8 @@ def main():
     }
     metrics = measurements(tool, args.platform, args.tool)
     with args.output.open("x", encoding="utf-8") as output:
-        json.dump({"environment": environment, "tool": tool, "metrics": metrics}, output, indent=2)
+        json.dump({"environment": environment, "run_environments": [env for env, _, _ in reads],
+                   "tool": tool, "metrics": metrics}, output, indent=2)
         output.write("\n")
 
 
