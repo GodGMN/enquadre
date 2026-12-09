@@ -34,7 +34,7 @@ measured on one setup per platform using the code released in 0.1.16. see [bench
 
 | platform | capture | first press | idle ram | download | next fastest / lightest |
 | --- | --- | --- | --- | --- | --- |
-| windows | **67.6 ms** | **83.1 ms** | **1.4 MiB** | **1.80 MB** | snipaste (`96.6 ms`) / xerahs (`4.6 MiB`) |
+| windows | **46.1 ms** | **45.0 ms** | **1.4 MiB** | **1.95 MB** | snipaste (`60.7 ms`) / lightshot (`3.0 MiB`) |
 | macos | **45.8 ms** | **73.2 ms** | **11.4 MiB** | **2.05 MB** | cleanshot x (`68.6 ms`) / shottr (`62.8 MiB`) |
 | linux | **47.2 ms** | **42.7 ms** | **6.7 MiB** | **3.48 MB** | ksnip (`148.3 ms`) / flameshot (`31.7 MiB`) |
 

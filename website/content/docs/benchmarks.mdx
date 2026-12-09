@@ -9,21 +9,21 @@ Each platform was measured the same way: a test program fills the screen with it
 
 | Tool | Shortcut to frozen capture (median) | First press | Memory at idle | Download |
 | --- | ---: | ---: | ---: | ---: |
-| enquadre 0.1.16 | 67.6 ms | 83.1 ms | 1.4 MiB | 1.80 MB |
-| Snipaste 2.11.3 | 96.6 ms | 148.0 ms | 10.5 MiB | 19.5 MB |
-| Snow Shot 1.6.8 | 142.1 ms | 246.2 ms | 18.4 MiB | 79.5 MB |
-| Flameshot 15.0.0 | 156.3 ms | 391.6 ms | 17.2 MiB | 55.7 MB |
-| ShareX 22.5.0 | 214.9 ms | 948.9 ms | 24.8 MiB | 233 MB |
-| Greenshot 1.3.328 | 216.3 ms | 589.4 ms | 9.0 MiB | 4.03 MB |
-| Snagit 13.1.2 | 220.5 ms | 197.8 ms | 156.4 MiB | 106 MB |
-| Lightshot 5.5.0.7 | 247.6 ms | 200.6 ms | 10.0 MiB | 2.79 MB |
-| XerahS 0.35.0 | 271.9 ms | 1150.7 ms | 4.6 MiB | 243 MB |
-| ShareX 21.0.0 | 285.5 ms | 535.8 ms | 68.7 MiB | 209 MB |
-| ksnip 1.10.1 | 344.0 ms | 430.4 ms | 10.0 MiB | 15.0 MB |
-| PicPick 7.7.0 | 975.3 ms | 1197.0 ms | 55.8 MiB | 92.1 MB |
-| PixPin 3.6.6 | 1107.8 ms | 940.9 ms | 16.0 MiB | 80.2 MB |
+| enquadre 0.1.16 | 46.1 ms | 45.0 ms | 1.4 MiB | 1.95 MB |
+| Snipaste 2.11.3 | 60.7 ms | 82.4 ms | 21.4 MiB | 19.5 MB |
+| Snow Shot 1.6.8 | 74.8 ms | 81.0 ms | 10.2 MiB | 79.5 MB |
+| Snagit 13.1.2 | 104.5 ms | 121.2 ms | 120.7 MiB | 106 MB |
+| Flameshot 15.0.0 | 112.9 ms | 157.8 ms | 12.2 MiB | 55.7 MB |
+| PixPin 3.6.6 | 115.4 ms | 136.6 ms | 17.3 MiB | 80.2 MB |
+| Lightshot 5.5.0.7 | 142.8 ms | 396.3 ms | 3.0 MiB | 2.79 MB |
+| XerahS 0.35.0 | 177.5 ms | 864.8 ms | 4.1 MiB | 251 MB |
+| Greenshot 1.3.328 | 178.4 ms | 258.1 ms | 18.5 MiB | 4.03 MB |
+| ShareX 22.5.0 | 195.3 ms | 772.1 ms | 44.4 MiB | 233 MB |
+| ShareX 21.0.0 | 246.1 ms | 530.6 ms | 28.3 MiB | 209 MB |
+| ksnip 1.10.1 | 285.3 ms | 266.5 ms | 24.3 MiB | 15.0 MB |
+| PicPick 7.7.0 | 578.8 ms | 645.0 ms | 48.4 MiB | 92.1 MB |
 
-Measured on Windows 11 Pro (Lenovo Yoga, Snapdragon X Elite, 2944 × 1840 display). [Tested builds and run record](https://github.com/Microck/enquadre/tree/main/bench/release-016).
+Measured on Windows Server 2025 x64 (AMD EPYC 4565P, 4 vCPU, 1920 × 1080 display). [Baseline receipts and gate](https://github.com/Microck/enquadre/tree/main/bench/vm-ci).
 
 ## macOS
 
@@ -51,19 +51,19 @@ Measured in a Debian 13 Arm64 VM on X11 (1920 × 1080). Spectacle starts on dema
 
 | Tool | Warm editor open | Memory while editing | Memory after close | Installed folder |
 | --- | ---: | ---: | ---: | ---: |
-| enquadre 0.1.16 | 24.4 ms | 22.1 MiB | 9.6 MiB | 3.85 MiB |
-| ksnip 1.10.1 | 139.3 ms | 205.8 MiB | 205.7 MiB | 37.7 MiB |
-| PicPick 7.7.0 | 346.2 ms | 122.3 MiB | 122.3 MiB | 190 MiB |
-| ShareX 22.5.0 | 352.6 ms | 426.9 MiB | 304.9 MiB | 517 MiB |
-| Snagit 13.1.2 | 546.6 ms | 599.1 MiB | 599.0 MiB | 174 MiB |
-| XerahS 0.35.0 | 554.7 ms | 359.7 MiB | 205.5 MiB | 564 MiB |
-| ShareX 21.0.0 | 710.6 ms | 147.0 MiB | 145.2 MiB | 517 MiB |
-| Greenshot 1.3.328 | 975.6 ms | 135.7 MiB | 134.3 MiB | 9.41 MiB |
-| Lightshot 5.5.0.7 | - | 31.6 MiB | 10.9 MiB | 4.05 MiB |
-| Flameshot 15.0.0 | - | 70.9 MiB | 28.5 MiB | 95.0 MiB |
-| Snipaste 2.11.3 | - | 87.9 MiB | 46.5 MiB | 46.9 MiB |
-| Snow Shot 1.6.8 | - | 97.9 MiB | 41.7 MiB | 144 MiB |
-| PixPin 3.6.6 | - | 148.0 MiB | 62.5 MiB | 150 MiB |
+| enquadre 0.1.16 | 34.4 ms | 10.3 MiB | 1.7 MiB | 3.92 MiB |
+| ksnip 1.10.1 | 45.4 ms | 58.7 MiB | 58.7 MiB | 37.7 MiB |
+| Greenshot 1.3.328 | 162.5 ms | 30.8 MiB | 29.8 MiB | 9.41 MiB |
+| Snagit 13.1.2 | 175.5 ms | 213.3 MiB | 213.2 MiB | 174 MiB |
+| ShareX 21.0.0 | 221.2 ms | 124.6 MiB | 124.7 MiB | 517 MiB |
+| PicPick 7.7.0 | 314.9 ms | 73.0 MiB | 73.1 MiB | 190 MiB |
+| ShareX 22.5.0 | 356.7 ms | 143.4 MiB | 137.8 MiB | 517 MiB |
+| XerahS 0.35.0 | 510.3 ms | 154.8 MiB | 148.7 MiB | 543 MiB |
+| Lightshot 5.5.0.7 | - | 11.3 MiB | 3.4 MiB | 4.05 MiB |
+| Flameshot 15.0.0 | - | 31.9 MiB | 15.2 MiB | 95.0 MiB |
+| Snipaste 2.11.3 | - | 39.1 MiB | 23.2 MiB | 46.9 MiB |
+| Snow Shot 1.6.8 | - | 40.2 MiB | 13.4 MiB | 144 MiB |
+| PixPin 3.6.6 | - | 62.6 MiB | 30.2 MiB | 150 MiB |
 
 For standalone editors, timing starts on mouse release and ends at the first composed frame showing the captured image and editor controls. Warm time is the median of ten trials after the first trial. Each standalone editor completed all 11 trials. Private working set is sampled three seconds after open and close. Overlay editors have no separate editor-open time.
 

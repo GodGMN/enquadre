@@ -254,7 +254,7 @@ export function SpeedRace({ compact = false }: { compact?: boolean }) {
 
       <p className="docs-caption">
         {platform === 'windows'
-          ? 'Windows 11 Pro · Snapdragon X Elite'
+          ? 'Windows Server 2025 · AMD EPYC 4565P x64'
           : platform === 'macos'
             ? 'macOS Arm64 · Apple Silicon VM'
             : 'Debian 13 VM · X11'}
