@@ -155,6 +155,9 @@ pub(crate) struct SoftwareRenderer {
     #[cfg(target_os = "windows")]
     pixels: Option<surface::WindowBitmap>,
     transparent: bool,
+    /// Size and transparency of the frame the compositor holds, if any.
+    #[cfg(all(not(target_os = "windows"), feature = "wayland"))]
+    presented: Option<(Size<DevicePixels>, bool)>,
     atlas: Arc<SoftwareAtlas>,
     glyphs: raster::GlyphCorrection,
 }
@@ -166,6 +169,8 @@ impl SoftwareRenderer {
             size,
             transparent,
             pixels: Default::default(),
+            #[cfg(all(not(target_os = "windows"), feature = "wayland"))]
+            presented: None,
             atlas: Arc::default(),
             glyphs: raster::GlyphCorrection::from_env(),
         }
@@ -201,6 +206,13 @@ impl SoftwareRenderer {
     #[cfg(not(target_os = "windows"))]
     pub(crate) fn update_transparency(&mut self, transparent: bool) {
         self.transparent = transparent;
+    }
+
+    /// Whether the compositor already shows a frame of the current size. Re-presenting
+    /// an unchanged scene would rasterize the whole window again for the same pixels.
+    #[cfg(all(not(target_os = "windows"), feature = "wayland"))]
+    pub(crate) fn has_presented_frame(&self) -> bool {
+        self.presented == Some((self.size, self.transparent))
     }
 
     #[cfg(not(target_os = "windows"))]
@@ -329,6 +341,10 @@ impl SoftwareRenderer {
         let presented = self.surface.present(bitmap);
         #[cfg(not(target_os = "windows"))]
         let presented = self.surface.present(&self.pixels, width, height);
+        #[cfg(all(not(target_os = "windows"), feature = "wayland"))]
+        {
+            self.presented = presented.is_ok().then_some((self.size, self.transparent));
+        }
         if let Err(error) = presented {
             log::error!("Unable to present software frame: {error:#}");
         }
