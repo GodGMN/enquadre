@@ -17,4 +17,4 @@ Competitor numbers are only comparable with enquadre's when both came from the s
 
 Otherwise reuse its stored results and re-measure only enquadre. Note in the run's `run-record.md` which harness version and machine each reused number came from.
 
-Machines: Windows Arm64 is the Lenovo Yoga self-hosted runner (`yoga-bench`); Windows x64 is `blacksmith-4vcpu-windows-2025` (dispatched via `micr-dev/enquadre-blacksmith-probe`, running enquadre only against `bench/vm-ci/blacksmith-x64-baseline.json.gz`); macOS and Linux run serially in OSMates VMs on `macbook-lan` (`osmates-bench`).
+Machines: Windows x64 is `blacksmith-4vcpu-windows-2025` (dispatched via `micr-dev/enquadre-blacksmith-probe`, running enquadre only against `bench/vm-ci/blacksmith-x64-baseline.json.gz`); macOS and Linux run serially in OSMates VMs on `macbook-lan` (`osmates-bench`).

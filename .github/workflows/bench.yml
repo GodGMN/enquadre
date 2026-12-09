@@ -1,11 +1,9 @@
 # Native cross-platform benchmark CI gate for Enquadre.
 #
-# - Builds release-shaped ARM64 artifacts on GitHub-hosted runners in parallel.
-# - Measures Windows natively on Yoga (self-hosted, serialized per host) in parallel with
-#   macOS then Linux strictly serially in OSMates VMs on the shared MacBook.
-# - Compares Enquadre against the committed full-roster competitor baseline in
-#   bench/vm-ci/baseline.json.gz and fails visibly on any missing receipt, environment/hash
-#   mismatch, or lost metric lead across all 26 enforced cells.
+# - Builds release-shaped x64 (Windows) and ARM64 (macOS, Linux) artifacts on GitHub-hosted runners.
+# - Measures Windows x64 (Enquadre only) on Blacksmith via org dispatch against
+#   bench/vm-ci/blacksmith-x64-baseline.json.gz, and macOS then Linux strictly serially in
+#   OSMates VMs on the shared MacBook against bench/vm-ci/baseline.json.gz.
 name: bench
 
 on:
@@ -61,63 +59,6 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Test benchmark gate and committed baseline
         run: python3 -m unittest discover -s bench/vm-ci -p 'test_*.py' -v
-
-  build-windows-arm64:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    needs: evaluator
-    runs-on: windows-11-arm
-    timeout-minutes: 60
-    env:
-      VERSION: ${{ needs.evaluator.outputs.version }}
-    steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install stable --profile minimal --target aarch64-pc-windows-msvc
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo build --profile dist --locked --target aarch64-pc-windows-msvc
-      - name: Package installer and record installed inventory
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $prefix = "enquadre-$env:VERSION-windows-arm64"
-          $exe = (Resolve-Path target/aarch64-pc-windows-msvc/dist/Enquadre.exe).Path
-          New-Item -ItemType Directory -Force bench-dist | Out-Null
-          Copy-Item $exe bench-dist/Enquadre.exe
-          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) { choco install nsis -y --no-progress }
-          $env:PATH += ";${env:ProgramFiles(x86)}\NSIS"
-          $setup = (Join-Path (Resolve-Path bench-dist).Path "$prefix-Setup.exe")
-          makensis -V3 "-DVERSION=$env:VERSION" "-DARCH=arm64" "-DEXE=$exe" "-DLICENSE=$((Resolve-Path LICENSE).Path)" `
-            "-DICON=$((Resolve-Path assets/logo/enquadre.ico).Path)" "-DOUTPUT=$setup" `
-            packaging/windows/installer.nsi
-          $installDir = Join-Path $env:RUNNER_TEMP 'enquadre-installed'
-          New-Item -ItemType Directory -Force $installDir | Out-Null
-          $proc = Start-Process -FilePath $setup -ArgumentList "/S", "/D=$installDir" -Wait -PassThru
-          if ($proc.ExitCode -ne 0) { throw "Silent NSIS install failed ($($proc.ExitCode))" }
-          $exeHash = (Get-FileHash -LiteralPath $exe).Hash.ToLower()
-          $installedExeHash = (Get-FileHash -LiteralPath (Join-Path $installDir 'Enquadre.exe')).Hash.ToLower()
-          if ($exeHash -ne $installedExeHash) { throw 'Installed Enquadre.exe hash differs from built binary' }
-          $files = @(Get-ChildItem -LiteralPath $installDir -Recurse -File | Sort-Object FullName | ForEach-Object {
-            [ordered]@{
-              path   = $_.FullName.Substring($installDir.Length + 1).Replace('\', '/')
-              bytes  = [int64]$_.Length
-              sha256 = (Get-FileHash -LiteralPath $_.FullName).Hash.ToLower()
-            }
-          })
-          $files | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath bench-dist/installed-inventory.json
-          [ordered]@{
-            commit         = $env:GITHUB_SHA
-            version        = $env:VERSION
-            package_file   = "$prefix-Setup.exe"
-            package_sha256 = (Get-FileHash -LiteralPath $setup).Hash.ToLower()
-            exe_sha256     = $exeHash
-          } | ConvertTo-Json | Set-Content -LiteralPath bench-dist/metadata.json
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: bench-windows-arm64
-          path: bench-dist/*
-          if-no-files-found: error
-          retention-days: 7
 
   build-windows-x64:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
@@ -270,34 +211,6 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  bench-windows:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    needs: [evaluator, build-windows-arm64]
-    runs-on: [self-hosted, Windows, ARM64, yoga-bench]
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: bench-windows-arm64
-          path: bench-artifact
-      - name: Run native Yoga Windows benchmark
-        shell: pwsh
-        run: |
-          & bench/vm-ci/run-yoga.ps1 `
-            -ArtifactDir bench-artifact `
-            -OutputDir bench-out `
-            -ExpectedCommit $env:GITHUB_SHA
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: always()
-        with:
-          name: bench-receipt-windows
-          path: bench-out/**
-          if-no-files-found: ignore
-          retention-days: 14
-
   bench-unix:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     needs: [evaluator, build-macos-arm64, build-linux-arm64]
@@ -332,7 +245,7 @@ jobs:
 
   gate:
     if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    needs: [evaluator, bench-windows, bench-unix]
+    needs: [evaluator, bench-unix]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -342,18 +255,14 @@ jobs:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         continue-on-error: true
         with:
-          name: bench-receipt-windows
-          path: receipts
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        continue-on-error: true
-        with:
           name: bench-receipt-unix
           path: receipts
-      - name: Evaluate cross-platform benchmark gate
+      - name: Evaluate macOS and Linux benchmark gate
         run: |
           python3 bench/vm-ci/summarize.py \
             --baseline bench/vm-ci/baseline.json.gz \
             --receipts-dir receipts \
+            --platforms macos linux \
             --commit "$GITHUB_SHA" \
             --candidate-out candidate.json \
             --report-out gate-report.json
