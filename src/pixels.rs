@@ -1,11 +1,73 @@
 use image::RgbaImage;
-use std::{mem::size_of, ptr::{null, null_mut}};
+use std::{mem::size_of, ptr::{NonNull, null, null_mut}};
 use windows_sys::Win32::{
-    Foundation::{HWND, RECT},
+    Foundation::{HWND, POINT, RECT, SIZE},
     Graphics::Gdi::*,
     System::{DataExchange::*, LibraryLoader::GetModuleHandleW, Memory::*},
     UI::WindowsAndMessaging::*,
 };
+
+/// A GDI surface whose already-drawn pixels become the layered window's content in one call.
+pub struct CaptureFrame {
+    pub dc: HDC,
+    bitmap: HBITMAP,
+    bytes: *mut u8,
+    len: usize,
+}
+
+impl CaptureFrame {
+    pub fn new(width: u32, height: u32) -> Option<Self> {
+        unsafe {
+            let dc = CreateCompatibleDC(null_mut());
+            if dc.is_null() {
+                return None;
+            }
+            let mut bits = null_mut();
+            let bitmap = CreateDIBSection(dc, &info(width, height), DIB_RGB_COLORS, &mut bits, null_mut(), 0);
+            let frame = Self { dc, bitmap, bytes: bits.cast(), len: width as usize * height as usize * 4 };
+            if frame.bytes.is_null() || bitmap.is_null() || SelectObject(dc, bitmap).is_null() {
+                return None;
+            }
+            Some(frame)
+        }
+    }
+
+    pub fn pixels_mut(&mut self) -> &mut [u8] {
+        // The DIB owns this mapping. Finish any drawing queued against it before writing.
+        unsafe {
+            GdiFlush();
+            std::slice::from_raw_parts_mut(self.bytes, self.len)
+        }
+    }
+}
+
+impl Drop for CaptureFrame {
+    fn drop(&mut self) {
+        unsafe {
+            DeleteDC(self.dc);
+            if !self.bitmap.is_null() {
+                DeleteObject(self.bitmap);
+            }
+        }
+    }
+}
+
+pub fn present_capture_frame(hwnd: HWND, dc: HDC, bounds: RECT, dirty: Option<&RECT>) -> bool {
+    let at = POINT { x: bounds.left, y: bounds.top };
+    let origin = POINT::default();
+    let size = SIZE { cx: bounds.right - bounds.left, cy: bounds.bottom - bounds.top };
+    let update = UPDATELAYEREDWINDOWINFO {
+        cbSize: size_of::<UPDATELAYEREDWINDOWINFO>() as u32,
+        pptDst: if dirty.is_some() { null() } else { &at },
+        psize: if dirty.is_some() { null() } else { &size },
+        hdcSrc: dc,
+        pptSrc: &origin,
+        dwFlags: ULW_OPAQUE,
+        prcDirty: dirty.map_or(null(), std::ptr::from_ref),
+        ..Default::default()
+    };
+    unsafe { UpdateLayeredWindowIndirect(hwnd, &update) != 0 }
+}
 
 const CF_DIB: u32 = 8;
 
@@ -27,7 +89,7 @@ fn info(width: u32, height: u32) -> BITMAPINFO {
 /// Owns the DIB section after capture. GDI has finished writing before the pixels are exposed.
 pub struct Screenshot {
     bitmap: HBITMAP,
-    bytes: std::ptr::NonNull<u8>,
+    bytes: NonNull<u8>,
     len: usize,
 }
 
@@ -74,7 +136,8 @@ pub fn capture(cursor: bool) -> Option<(RECT, Screenshot)> {
         if !memory.is_null() && !bitmap.is_null() {
             let old = SelectObject(memory, bitmap);
             if !old.is_null() {
-                if BitBlt(
+                let blit_span = crate::debug::span("win.capture_bitblt");
+                let copied = BitBlt(
                     memory,
                     0,
                     0,
@@ -84,8 +147,9 @@ pub fn capture(cursor: bool) -> Option<(RECT, Screenshot)> {
                     x,
                     y,
                     SRCCOPY | CAPTUREBLT,
-                ) != 0
-                {
+                ) != 0;
+                drop(blit_span);
+                if copied {
                     let len = width as usize * height as usize * 4;
                     let bounds = RECT {
                         left: x,
@@ -105,6 +169,7 @@ pub fn capture(cursor: bool) -> Option<(RECT, Screenshot)> {
                     if cursor {
                         draw_cursor(memory, x, y);
                     }
+                    let _flush_span = crate::debug::span("win.capture_gdi_flush");
                     GdiFlush();
                     let pixels = Screenshot {
                         bitmap,

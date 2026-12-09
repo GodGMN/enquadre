@@ -37,50 +37,6 @@ use crate::*;
 
 pub(crate) struct WindowsWindow(pub Rc<WindowsWindowInner>);
 
-pub(crate) enum WindowsRenderer {
-    DirectX(DirectXRenderer),
-    Software(SoftwareRenderer),
-}
-
-impl WindowsRenderer {
-    pub(crate) fn resize(&mut self, size: Size<DevicePixels>) {
-        match self {
-            Self::DirectX(renderer) => renderer.resize(size),
-            Self::Software(renderer) => renderer.update_drawable_size(size),
-        }
-    }
-
-    pub(crate) fn handle_device_lost(&mut self, devices: &DirectXDevices) {
-        if let Self::DirectX(renderer) = self {
-            renderer.handle_device_lost(devices);
-        }
-    }
-
-    fn draw(&mut self, scene: &Scene) -> Result<()> {
-        match self {
-            Self::DirectX(renderer) => renderer.draw(scene),
-            Self::Software(renderer) => {
-                renderer.draw(scene);
-                Ok(())
-            }
-        }
-    }
-
-    fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
-        match self {
-            Self::DirectX(renderer) => renderer.sprite_atlas(),
-            Self::Software(renderer) => renderer.sprite_atlas().clone(),
-        }
-    }
-
-    fn gpu_specs(&self) -> Result<GpuSpecs> {
-        match self {
-            Self::DirectX(renderer) => renderer.gpu_specs(),
-            Self::Software(renderer) => Ok(renderer.gpu_specs()),
-        }
-    }
-}
-
 pub struct WindowsWindowState {
     pub origin: Point<Pixels>,
     pub logical_size: Size<Pixels>,
@@ -100,7 +56,7 @@ pub struct WindowsWindowState {
     pub system_key_handled: bool,
     pub hovered: bool,
 
-    pub(crate) renderer: WindowsRenderer,
+    pub(crate) renderer: SoftwareRenderer,
     pub(crate) replay_on_expose: bool,
 
     pub click_state: ClickState,
@@ -132,14 +88,12 @@ pub(crate) struct WindowsWindowInner {
 impl WindowsWindowState {
     fn new(
         hwnd: HWND,
-        directx_devices: Option<&DirectXDevices>,
         window_params: &CREATESTRUCTW,
         current_cursor: Option<HCURSOR>,
         display: WindowsDisplay,
         min_size: Option<Size<Pixels>>,
         appearance: WindowAppearance,
-        disable_direct_composition: bool,
-    ) -> Result<Self> {
+    ) -> Self {
         let scale_factor = {
             let monitor_dpi = unsafe { GetDpiForWindow(hwnd) } as f32;
             monitor_dpi / USER_DEFAULT_SCREEN_DPI as f32
@@ -158,18 +112,11 @@ impl WindowsWindowState {
         };
         let border_offset = WindowBorderOffset::default();
         let restore_from_minimized = None;
-        let renderer = if let Some(devices) = directx_devices {
-            WindowsRenderer::DirectX(
-                DirectXRenderer::new(hwnd, devices, disable_direct_composition)
-                    .context("Creating DirectX renderer")?,
-            )
-        } else {
-            WindowsRenderer::Software(SoftwareRenderer::new(
-                Surface::Windows(hwnd),
-                size(DevicePixels(window_params.cx), DevicePixels(window_params.cy)),
-                false,
-            ))
-        };
+        let renderer = SoftwareRenderer::new(
+            Surface::Windows(hwnd),
+            size(DevicePixels(window_params.cx), DevicePixels(window_params.cy)),
+            false,
+        );
         let callbacks = Callbacks::default();
         let input_handler = None;
         let ime_enabled = true;
@@ -183,7 +130,7 @@ impl WindowsWindowState {
         let fullscreen = None;
         let initial_placement = None;
 
-        Ok(Self {
+        Self {
             origin,
             logical_size,
             fullscreen_restore_bounds,
@@ -209,7 +156,7 @@ impl WindowsWindowState {
             fullscreen,
             initial_placement,
             hwnd,
-        })
+        }
     }
 
     #[inline]
@@ -275,14 +222,12 @@ impl WindowsWindowInner {
     fn new(context: &mut WindowCreateContext, hwnd: HWND, cs: &CREATESTRUCTW) -> Result<Rc<Self>> {
         let state = RefCell::new(WindowsWindowState::new(
             hwnd,
-            context.directx_devices.as_ref(),
             cs,
             context.current_cursor,
             context.display,
             context.min_size,
             context.appearance,
-            context.disable_direct_composition,
-        )?);
+        ));
 
         Ok(Rc::new_cyclic(|this| Self {
             hwnd,
@@ -420,8 +365,6 @@ struct WindowCreateContext {
     main_receiver: flume::Receiver<Runnable>,
     platform_window_handle: HWND,
     appearance: WindowAppearance,
-    disable_direct_composition: bool,
-    directx_devices: Option<DirectXDevices>,
 }
 
 impl WindowsWindow {
@@ -439,8 +382,6 @@ impl WindowsWindow {
             validation_number,
             main_receiver,
             platform_window_handle,
-            disable_direct_composition,
-            directx_devices,
         } = creation_info;
         register_window_class(icon);
         let hide_title_bar = params
@@ -457,7 +398,7 @@ impl WindowsWindow {
                 .unwrap_or(""),
         );
 
-        let (mut dwexstyle, dwstyle) = if params.kind == WindowKind::PopUp {
+        let (dwexstyle, dwstyle) = if params.kind == WindowKind::PopUp {
             (WS_EX_TOOLWINDOW, WINDOW_STYLE(0x0))
         } else {
             let mut dwstyle = WS_SYSMENU;
@@ -472,10 +413,6 @@ impl WindowsWindow {
 
             (WS_EX_APPWINDOW, dwstyle)
         };
-        if !disable_direct_composition {
-            dwexstyle |= WS_EX_NOREDIRECTIONBITMAP;
-        }
-
         let hinstance = get_module_handle();
         let display = if let Some(display_id) = params.display_id {
             // if we obtain a display_id, then this ID must be valid.
@@ -499,8 +436,6 @@ impl WindowsWindow {
             main_receiver,
             platform_window_handle,
             appearance,
-            disable_direct_composition,
-            directx_devices,
         };
         let creation_result = unsafe {
             CreateWindowExW(
@@ -911,19 +846,19 @@ impl PlatformWindow for WindowsWindow {
     }
 
     fn draw(&self, scene: &Scene) {
-        self.0.state.borrow_mut().renderer.draw(scene).log_err();
+        self.0.state.borrow_mut().renderer.draw(scene);
     }
 
     fn present_cached_scene(&self) -> bool {
-        let mut state = self.0.state.borrow_mut();
-        match &mut state.renderer {
-            WindowsRenderer::Software(renderer) => renderer.present_cached(),
-            _ => false,
-        }
+        self.0.state.borrow_mut().renderer.present_cached()
+    }
+
+    fn release_idle_frame(&self) {
+        self.0.state.borrow_mut().renderer.release_idle_frame();
     }
 
     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
-        self.0.state.borrow().renderer.sprite_atlas()
+        self.0.state.borrow().renderer.sprite_atlas().clone()
     }
 
     fn get_raw_handle(&self) -> HWND {
@@ -931,7 +866,7 @@ impl PlatformWindow for WindowsWindow {
     }
 
     fn gpu_specs(&self) -> Option<GpuSpecs> {
-        self.0.state.borrow().renderer.gpu_specs().log_err()
+        Some(self.0.state.borrow().renderer.gpu_specs())
     }
 
     fn completed_frame(&self) {

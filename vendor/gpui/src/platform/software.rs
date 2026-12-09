@@ -128,7 +128,10 @@ impl Texture {
 pub(crate) struct SoftwareRenderer {
     surface: Surface,
     size: Size<DevicePixels>,
+    #[cfg(not(target_os = "windows"))]
     pixels: Vec<u32>,
+    #[cfg(target_os = "windows")]
+    pixels: Option<surface::WindowBitmap>,
     transparent: bool,
     atlas: Arc<SoftwareAtlas>,
     glyphs: raster::GlyphCorrection,
@@ -140,7 +143,7 @@ impl SoftwareRenderer {
             surface,
             size,
             transparent,
-            pixels: Vec::new(),
+            pixels: Default::default(),
             atlas: Arc::default(),
             glyphs: raster::GlyphCorrection::from_env(),
         }
@@ -149,27 +152,28 @@ impl SoftwareRenderer {
     pub(crate) fn update_drawable_size(&mut self, size: Size<DevicePixels>) {
         #[cfg(target_os = "windows")]
         if self.size != size {
-            self.pixels.clear();
-            if size.width.0 <= 1 || size.height.0 <= 1 {
-                self.pixels = Vec::new();
-            }
+            self.pixels = None;
         }
         self.size = size;
     }
 
     #[cfg(target_os = "windows")]
     pub(crate) fn has_frame(&self) -> bool {
-        !self.pixels.is_empty()
+        self.pixels.is_some()
     }
 
     #[cfg(target_os = "windows")]
     pub(crate) fn present_cached(&mut self) -> bool {
-        self.has_frame()
-            && self.surface.present(
-                &self.pixels,
-                self.size.width.0 as usize,
-                self.size.height.0 as usize,
-            ).is_ok()
+        self.pixels.as_ref().is_some_and(|bitmap| self.surface.present(bitmap).is_ok())
+    }
+
+    #[cfg(target_os = "windows")]
+    pub(crate) fn release_idle_frame(&mut self) {
+        // DWM owns the displayed frame once the presentation loop goes idle. A
+        // hidden window still needs its prepared frame for its first paint.
+        if self.surface.is_visible() {
+            self.pixels = None;
+        }
     }
 
     #[cfg(not(target_os = "windows"))]
@@ -201,12 +205,30 @@ impl SoftwareRenderer {
         if width == 0 || height == 0 {
             return;
         }
-        self.pixels.resize(width * height, 0);
-        self.pixels
-            .fill(if self.transparent { 0 } else { 0xff000000 });
+        #[cfg(target_os = "windows")]
+        let bitmap = {
+            if self.pixels.is_none() {
+                match surface::WindowBitmap::new(width as i32, height as i32) {
+                    Ok(bitmap) => self.pixels = Some(bitmap),
+                    Err(error) => {
+                        log::error!("Unable to allocate software frame: {error:#}");
+                        return;
+                    }
+                }
+            }
+            self.pixels.as_mut().expect("software frame allocated")
+        };
+        #[cfg(target_os = "windows")]
+        let pixels = bitmap.pixels_mut();
+        #[cfg(not(target_os = "windows"))]
+        let pixels = {
+            self.pixels.resize(width * height, 0);
+            self.pixels.as_mut_slice()
+        };
+        pixels.fill(if self.transparent { 0 } else { 0xff000000 });
         let storage = self.atlas.0.lock();
         let mut frame = raster::Frame {
-            pixels: &mut self.pixels,
+            pixels,
             width,
             height,
         };
@@ -259,7 +281,11 @@ impl SoftwareRenderer {
             }
         }
         drop(storage);
-        if let Err(error) = self.surface.present(&self.pixels, width, height) {
+        #[cfg(target_os = "windows")]
+        let presented = self.surface.present(bitmap);
+        #[cfg(not(target_os = "windows"))]
+        let presented = self.surface.present(&self.pixels, width, height);
+        if let Err(error) = presented {
             log::error!("Unable to present software frame: {error:#}");
         }
     }

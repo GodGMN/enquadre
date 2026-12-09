@@ -50,12 +50,14 @@ const CLASS: PCWSTR = w!("Enquadre.Window");
 use windows_sys::core::PCWSTR;
 const OVERLAY: usize = 1;
 const COUNTDOWN: usize = 4;
-/// A settings or welcome process exited; the saved shortcuts may have changed.
+/// A settings or welcome process exited; the capture settings may have changed.
 const SETTINGS_CLOSED: u32 = WM_APP + 3;
 /// An update check finished on a worker thread.
 const UPDATE_CHECKED: u32 = WM_APP + 4;
 /// An in-app update install finished on a worker thread.
 const UPDATE_INSTALLED: u32 = WM_APP + 5;
+/// Replace the hidden selection HWND after the previous overlay's resources are released.
+const PREPARE_OVERLAY: u32 = WM_APP + 6;
 thread_local! { static APP: RefCell<App> = RefCell::new(App::default()); }
 
 #[derive(Clone)]
@@ -70,6 +72,8 @@ struct App {
     tray: HWND,
     icon: HICON,
     taskbar_created: u32,
+    capture_settings: settings::Settings,
+    hidden_overlay: HWND,
     window: HWND,
     previous: HWND,
     overlay: Option<Overlay>,
@@ -104,6 +108,20 @@ struct App {
     update_worker: Option<std::thread::JoinHandle<()>>,
 }
 
+fn refresh_capture_settings() {
+    let saved = settings::load();
+    APP.with(|app| app.borrow_mut().capture_settings = saved);
+}
+
+fn update_capture_settings(change: impl FnOnce(&mut settings::Settings)) -> std::io::Result<()> {
+    let saved = settings::update(|saved| {
+        change(saved);
+        saved.clone()
+    })?;
+    APP.with(|app| app.borrow_mut().capture_settings = saved);
+    Ok(())
+}
+
 fn text16(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
 }
@@ -132,10 +150,6 @@ fn cursor_client(hwnd: HWND) -> Point {
         ScreenToClient(hwnd, &mut p);
     }
     Point(p.x, p.y)
-}
-
-fn dip(hwnd: HWND, px: i32) -> i32 {
-    ((unsafe { GetDpiForWindow(hwnd) }.max(96) as i32) * px + 48) / 96
 }
 
 fn alert(owner: HWND, message: &str) {
@@ -168,30 +182,6 @@ unsafe fn window(kind: usize, title: PCWSTR, style: u32, ex: u32, bounds: RECT) 
     }
 }
 
-fn show(hwnd: HWND, previous: HWND) {
-    if hwnd.is_null() {
-        return;
-    }
-    APP.with(|app| {
-        let mut app = app.borrow_mut();
-        app.window = hwnd;
-        app.previous = previous;
-    });
-    unsafe {
-        // Re-assert topmost Z-order so the capture screen covers any open editor window.
-        SetWindowPos(
-            hwnd,
-            HWND_TOPMOST,
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW,
-        );
-        activate(hwnd);
-    }
-}
-
 unsafe fn activate(hwnd: HWND) {
     unsafe {
         if SetForegroundWindow(hwnd) == 0 {
@@ -213,14 +203,14 @@ unsafe fn activate(hwnd: HWND) {
 }
 
 fn close(hwnd: HWND, restore: bool) -> HWND {
-    let previous = APP.with(|app| {
+    let (previous, overlay) = APP.with(|app| {
         let mut app = app.borrow_mut();
         let previous = std::mem::replace(&mut app.previous, null_mut());
         app.window = null_mut();
-        app.overlay = None;
+        let overlay = app.overlay.take();
         // A capture that ends without Edit leaves the prestarted editor unused.
         app.editor = None;
-        previous
+        (previous, overlay)
     });
     unsafe {
         if restore && IsWindow(previous) != 0 {
@@ -231,6 +221,7 @@ fn close(hwnd: HWND, restore: bool) -> HWND {
             SetForegroundWindow(previous);
         }
     }
+    drop(overlay);
     previous
 }
 
@@ -261,9 +252,12 @@ fn monitor_work_area(anchor: POINT) -> Option<RECT> {
 
 /// Logical to physical pixels on the monitor at `p`.
 fn dip_at(p: POINT, px: i32) -> i32 {
+    dip_on_monitor(unsafe { MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST) }, px)
+}
+
+fn dip_on_monitor(monitor: HMONITOR, px: i32) -> i32 {
     let mut dpi = (96u32, 96u32);
     unsafe {
-        let monitor = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST);
         GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi.0, &mut dpi.1);
     }
     (dpi.0.max(96) as i32 * px + 48) / 96
@@ -487,6 +481,10 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
                     end_shortcut_edit();
                     return 0;
                 }
+                PREPARE_OVERLAY => {
+                    prepare_overlay_window();
+                    return 0;
+                }
                 // A notification from a worker thread (after-capture), as a boxed string;
                 // wp != 0 marks an error that shows even when tray notifications are off.
                 NOTIFY => {
@@ -573,9 +571,11 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
         } else {
             match msg {
                 WM_ERASEBKGND => return 1,
-                WM_SETFOCUS | WM_KILLFOCUS | WM_SIZE => repaint(hwnd),
+                WM_SIZE => repaint(hwnd),
                 WM_DISPLAYCHANGE if kind == OVERLAY => {
-                    close(hwnd, true);
+                    if APP.with(|app| app.borrow().window == hwnd) {
+                        close(hwnd, true);
+                    }
                     return 0;
                 }
                 WM_PAINT => {
@@ -621,18 +621,27 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
                     return 1;
                 }
                 WM_CLOSE => {
-                    close(hwnd, true);
+                    if kind == OVERLAY && APP.with(|app| app.borrow().hidden_overlay == hwnd) {
+                        DestroyWindow(hwnd);
+                    } else {
+                        close(hwnd, true);
+                    }
                     return 0;
                 }
                 WM_DESTROY if kind == OVERLAY => {
-                    APP.with(|app| {
+                    let tray = APP.with(|app| {
                         let mut app = app.borrow_mut();
+                        if app.hidden_overlay == hwnd {
+                            app.hidden_overlay = null_mut();
+                        }
                         if app.window == hwnd {
                             app.window = null_mut();
                             app.overlay = None;
                             app.editor = None;
                         }
+                        app.tray
                     });
+                    PostMessageW(tray, PREPARE_OVERLAY, 0, 0);
                     return 0;
                 }
                 _ => {}
@@ -646,75 +655,39 @@ fn paint(hwnd: HWND, kind: usize) {
     let timer = crate::debug::start_frame();
     unsafe {
         let mut ps = PAINTSTRUCT::default();
-        let dc = BeginPaint(hwnd, &mut ps);
-        let mut first = false;
-        let direct = kind == OVERLAY && APP.with(|app| {
-            let app = app.borrow();
-            let Some(o) = &app.overlay else { return false };
-            first = o.first_paint.replace(false);
-            // DWM still cloaks the first paint. It can go straight into the window surface
-            // without allocating another desktop-sized bitmap to hide intermediate drawing.
-            if !first && (o.sel.live().is_some() || (o.sel.loupe && o.sel.cursor.0 >= 0)) {
-                return false;
+        BeginPaint(hwnd, &mut ps);
+        let area = ps.rcPaint;
+        if kind == OVERLAY && area.left < area.right && area.top < area.bottom {
+            let frame = APP.with(|app| {
+                let mut app = app.borrow_mut();
+                let overlay = app.overlay.as_mut()?;
+                let area = RECT {
+                    left: area.left.max(0),
+                    top: area.top.max(0),
+                    right: area.right.min(overlay.width() as i32),
+                    bottom: area.bottom.min(overlay.height() as i32),
+                };
+                if area.left >= area.right || area.top >= area.bottom {
+                    return None;
+                }
+                let dc = overlay.frame.dc;
+                let saved = SaveDC(dc);
+                if saved == 0 {
+                    return None;
+                }
+                IntersectClipRect(dc, area.left, area.top, area.right, area.bottom);
+                overlay.draw_scene(area);
+                RestoreDC(dc, saved);
+                overlay.paint_stats.record_with(timer, || {
+                    format!("{}x{}", area.right - area.left, area.bottom - area.top)
+                });
+                Some((dc, overlay.desktop, area))
+            });
+            if let Some((dc, desktop, area)) = frame {
+                pixels::present_capture_frame(hwnd, dc, desktop, Some(&area));
             }
-            draw_scene(dc, o);
-            true
-        });
-        if !direct {
-            paint_buffered(kind, dc, ps.rcPaint);
         }
         EndPaint(hwnd, &ps);
-        if kind == OVERLAY && crate::debug::enabled() {
-            let area = ps.rcPaint;
-            APP.with(|app| {
-                if let Some(overlay) = app.borrow_mut().overlay.as_mut() {
-                    overlay.paint_stats.record_with(timer, || {
-                        format!(
-                            "{} {}x{} first={first}",
-                            if direct { "direct" } else { "buffered" },
-                            area.right - area.left,
-                            area.bottom - area.top
-                        )
-                    });
-                }
-            });
-        }
-        if first && (crate::tracing() || crate::debug::enabled()) {
-            GdiFlush();
-            crate::trace("first-paint-done");
-        }
-    }
-}
-
-fn draw_scene(dc: HDC, overlay: &Overlay) {
-    paint_overlay(dc, overlay);
-    if !overlay.sel.selected && overlay.sel.loupe {
-        paint_loupe(dc, overlay);
-    }
-}
-
-fn paint_buffered(kind: usize, dc: HDC, area: RECT) {
-    unsafe {
-        // Paint only the invalid area through a buffer of its size: the magnifier invalidates a
-        // small rect per mouse move, and a full-desktop buffer per move would be wasted work.
-        // The viewport origin keeps drawing code in window coordinates.
-        let (width, height) = ((area.right - area.left).max(1), (area.bottom - area.top).max(1));
-        let buffer = CreateCompatibleDC(dc);
-        let bitmap = CreateCompatibleBitmap(dc, width, height);
-        let previous = SelectObject(buffer, bitmap);
-        SetViewportOrgEx(buffer, -area.left, -area.top, null_mut());
-        IntersectClipRect(buffer, area.left, area.top, area.right, area.bottom);
-        APP.with(|app| {
-            if kind == OVERLAY
-                && let Some(o) = &app.borrow().overlay
-            {
-                draw_scene(buffer, o);
-            }
-        });
-        BitBlt(dc, area.left, area.top, width, height, buffer, area.left, area.top, SRCCOPY);
-        SelectObject(buffer, previous);
-        DeleteObject(bitmap);
-        DeleteDC(buffer);
     }
 }
 

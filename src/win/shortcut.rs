@@ -24,8 +24,10 @@ pub(super) fn trigger_of(id: i32) -> settings::Trigger {
 /// Registers the quick shortcuts the settings give a key of their own, replacing earlier
 /// registrations. Returns why one couldn't be registered, if one couldn't.
 fn register_quick(main: (u32, u32)) -> Option<String> {
-    let tray = APP.with(|app| app.borrow().tray);
-    let mut saved = settings::load();
+    let (tray, mut saved) = APP.with(|app| {
+        let app = app.borrow();
+        (app.tray, app.capture_settings.clone())
+    });
     saved.shortcut = Some(main);
     let mut problem = None;
     for (id, trigger, quick, name) in [
@@ -68,6 +70,7 @@ pub(super) fn begin_shortcut_edit() {
 
 /// Takes the shortcuts back after the last shortcut-editing window closes, using the saved keys.
 pub(super) fn end_shortcut_edit() {
+    refresh_capture_settings();
     let last = APP.with(|app| {
         let mut app = app.borrow_mut();
         if app.shortcut_windows == 0 {
@@ -79,7 +82,7 @@ pub(super) fn end_shortcut_edit() {
     if !last {
         return;
     }
-    let key = settings::load().shortcut.unwrap_or(DEFAULT_KEY);
+    let key = APP.with(|app| app.borrow().capture_settings.shortcut.unwrap_or(DEFAULT_KEY));
     // `register` also registers the quick shortcuts, which derive from the main one.
     if !register(key) {
         // The default stands in until Settings gets a shortcut that works. Startup opens

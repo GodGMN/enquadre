@@ -1056,6 +1056,11 @@ impl Window {
                     handle
                         .update(&mut cx, |_, window, _| window.present())
                         .log_err();
+                } else {
+                    #[cfg(target_os = "windows")]
+                    handle
+                        .update(&mut cx, |_, window, _| window.platform_window.release_idle_frame())
+                        .log_err();
                 }
 
                 handle

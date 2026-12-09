@@ -190,8 +190,11 @@ pub(super) struct Frame<'a> {
 }
 
 impl Frame<'_> {
-    /// Shade only covered pixel centers. Storage is native premultiplied ARGB8888.
-    fn shade(&mut self, bounds: Rect, mask: Rect, color: impl Fn(f32, f32) -> Color) {
+    fn covered_pixels(
+        &self,
+        bounds: Rect,
+        mask: Rect,
+    ) -> (std::ops::Range<usize>, std::ops::Range<usize>) {
         let x0 = (bounds[0].max(mask[0]) - 0.5).ceil().max(0.0) as usize;
         let y0 = (bounds[1].max(mask[1]) - 0.5).ceil().max(0.0) as usize;
         let x1 = ((bounds[0] + bounds[2]).min(mask[0] + mask[2]) - 0.5)
@@ -200,8 +203,14 @@ impl Frame<'_> {
         let y1 = ((bounds[1] + bounds[3]).min(mask[1] + mask[3]) - 0.5)
             .ceil()
             .max(0.0) as usize;
-        for y in y0..y1.min(self.height) {
-            for x in x0..x1.min(self.width) {
+        (x0..x1.min(self.width), y0..y1.min(self.height))
+    }
+
+    /// Shade only covered pixel centers. Storage is native premultiplied ARGB8888.
+    fn shade(&mut self, bounds: Rect, mask: Rect, mut color: impl FnMut(f32, f32) -> Color) {
+        let (columns, rows) = self.covered_pixels(bounds, mask);
+        for y in rows {
+            for x in columns.clone() {
                 let c = color(x as f32 + 0.5, y as f32 + 0.5);
                 let a = c[3].clamp(0.0, 1.0);
                 if a == 0.0 {
@@ -223,7 +232,6 @@ impl Frame<'_> {
     pub fn quad(&mut self, q: &Quad) {
         let b = rect(q.bounds);
         let corners = radii(q.corner_radii);
-        let paint = Paint::new(q.background, b);
         let border_color = rgba(q.border_color);
         let widths = [
             q.border_widths.top.0,
@@ -231,7 +239,41 @@ impl Frame<'_> {
             q.border_widths.bottom.0,
             q.border_widths.left.0,
         ];
-        self.shade(b, rect(q.content_mask.bounds), |x, y| {
+        let mask = rect(q.content_mask.bounds);
+        // Square opaque fills need blending only when a sampled center lands on
+        // an edge. Test the outermost covered centers before filling whole rows.
+        #[cfg(target_os = "windows")]
+        if matches!(q.background.tag, BackgroundTag::Solid)
+            && q.background.solid.a == 1.0
+            && corners == [0.0; 4]
+            && widths == [0.0; 4]
+        {
+            let (columns, rows) = self.covered_pixels(b, mask);
+            if columns.is_empty() || rows.is_empty() {
+                return;
+            }
+            let inside = |pixel: usize, origin: f32, extent: f32| {
+                let half = extent * 0.5;
+                let distance = (pixel as f32 + 0.5 - origin - half).abs() - half;
+                distance - 0.5 < -0.5
+            };
+            if inside(columns.start, b[0], b[2])
+                && inside(columns.end - 1, b[0], b[2])
+                && inside(rows.start, b[1], b[3])
+                && inside(rows.end - 1, b[1], b[3])
+            {
+                let [r, g, b, _] = rgba(q.background.solid)
+                    .map(|value| (value.clamp(0.0, 1.0) * 255.0).round() as u32);
+                let pixel = 0xff000000 | r << 16 | g << 8 | b;
+                for y in rows {
+                    let row = y * self.width;
+                    self.pixels[row + columns.start..row + columns.end].fill(pixel);
+                }
+                return;
+            }
+        }
+        let paint = Paint::new(q.background, b);
+        self.shade(b, mask, |x, y| {
             let background = paint.color(x, y);
             let cx = x - b[0] - b[2] * 0.5;
             let cy = y - b[1] - b[3] * 0.5;
@@ -284,14 +326,21 @@ impl Frame<'_> {
         let corners = radii(shadow.corner_radii);
         let color = rgba(shadow.color);
         let margin = 3.0 * sigma;
+        let bounds = [
+            b[0] - margin,
+            b[1] - margin,
+            b[2] + 2.0 * margin,
+            b[3] + 2.0 * margin,
+        ];
+        let mask = rect(shadow.content_mask.bounds);
+        #[cfg(target_os = "windows")]
+        if sigma > 0.0 {
+            self.blur_shadow_rows(bounds, mask, b, corners, color, sigma);
+            return;
+        }
         self.shade(
-            [
-                b[0] - margin,
-                b[1] - margin,
-                b[2] + 2.0 * margin,
-                b[3] + 2.0 * margin,
-            ],
-            rect(shadow.content_mask.bounds),
+            bounds,
+            mask,
             |x, y| {
                 if sigma <= 0.0 {
                     let mut c = color;
@@ -325,6 +374,74 @@ impl Frame<'_> {
         );
     }
 
+    #[cfg(target_os = "windows")]
+    fn blur_shadow_rows(
+        &mut self,
+        bounds: Rect,
+        mask: Rect,
+        b: Rect,
+        corners: [f32; 4],
+        color: Color,
+        sigma: f32,
+    ) {
+        let half_width = b[2] * 0.5;
+        let half_height = b[3] * 0.5;
+        let margin = 3.0 * sigma;
+        let normalizer = (2.0 * PI).sqrt() * sigma;
+        let horizontal_blur = |cx: f32, span: f32| {
+            0.5 * (erf((cx + span) * FRAC_1_SQRT_2 / sigma)
+                - erf((cx - span) * FRAC_1_SQRT_2 / sigma))
+        };
+
+        // Away from the rounded corners, each horizontal Gaussian integral
+        // has the same span for every row and every integration sample.
+        let (columns, _) = self.covered_pixels(bounds, mask);
+        let full_width_blur: Vec<_> = columns.clone().map(|x| {
+            horizontal_blur(x as f32 + 0.5 - b[0] - half_width, half_width)
+        }).collect();
+
+        let mut current_row = f32::NAN;
+        let mut step = 0.0;
+        let mut weights = [0.0; 4];
+        let mut spans = [[0.0; 4]; 2];
+        self.shade(bounds, mask, |x, y| {
+            if current_row != y {
+                current_row = y;
+                let cy = y - b[1] - half_height;
+                let low = cy - half_height;
+                let high = cy + half_height;
+                let start = (-margin).clamp(low, high);
+                let end = margin.clamp(low, high);
+                step = (end - start) * 0.25;
+                let corner_radii = [radius(-1.0, cy, corners), radius(1.0, cy, corners)];
+                for i in 0..4 {
+                    let sample_y = start + step * (i as f32 + 0.5);
+                    weights[i] = (-sample_y * sample_y / (2.0 * sigma * sigma)).exp();
+                    for (side, r) in corner_radii.into_iter().enumerate() {
+                        let delta = (half_height - r - (cy - sample_y).abs()).min(0.0);
+                        spans[side][i] = half_width - r + (r * r - delta * delta).max(0.0).sqrt();
+                    }
+                }
+            }
+
+            let cx = x - b[0] - half_width;
+            let column = x as usize - columns.start;
+            let side = usize::from(cx >= 0.0);
+            let mut alpha = 0.0;
+            for (span, weight) in spans[side].into_iter().zip(weights) {
+                let blur = if span == half_width {
+                    full_width_blur[column]
+                } else {
+                    horizontal_blur(cx, span)
+                };
+                alpha += blur * weight / normalizer * step;
+            }
+            let mut pixel = color;
+            pixel[3] *= alpha;
+            pixel
+        });
+    }
+
     pub fn underline(&mut self, line: &Underline) {
         let b = rect(line.bounds);
         let color = rgba(line.color);
@@ -350,7 +467,36 @@ impl Frame<'_> {
     pub fn poly_sprite(&mut self, sprite: &PolychromeSprite, texture: &Texture) {
         let b = rect(sprite.bounds);
         let corners = radii(sprite.corner_radii);
-        self.shade(b, rect(sprite.content_mask.bounds), |x, y| {
+        let mask = rect(sprite.content_mask.bounds);
+        #[cfg(target_os = "windows")]
+        if texture.opaque
+            && sprite.opacity == 1.0
+            && !sprite.grayscale
+            && corners == [0.0; 4]
+            && b[0].fract() == 0.0
+            && b[1].fract() == 0.0
+            && b[2] == texture.width as f32
+            && b[3] == texture.height as f32
+        {
+            // At 1:1, the destination centers fall exactly on source pixels.
+            let (columns, rows) = self.covered_pixels(b, mask);
+            if !columns.is_empty() {
+                let source_x = (columns.start as f32 - b[0]) as usize;
+                let source_width = columns.len() * 4;
+                for y in rows {
+                    let source_y = (y as f32 - b[1]) as usize;
+                    let source = (source_y * texture.width + source_x) * 4;
+                    let destination = y * self.width + columns.start;
+                    let pixels = &mut self.pixels[destination..destination + columns.len()];
+                    let bytes = &texture.bytes[source..source + source_width];
+                    for (pixel, bytes) in pixels.iter_mut().zip(bytes.chunks_exact(4)) {
+                        *pixel = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+                    }
+                }
+            }
+            return;
+        }
+        self.shade(b, mask, |x, y| {
             let mut color = texture.sample(
                 (x - b[0]) / b[2] * texture.width as f32,
                 (y - b[1]) / b[3] * texture.height as f32,
@@ -727,6 +873,7 @@ mod tests {
             width: 2,
             height: 2,
             kind: AtlasTextureKind::Polychrome,
+            opaque: true,
             bytes: vec![
                 180, 130, 80, 255, 0, 0, 255, 255, 0, 255, 0, 255, 255, 0, 0, 255,
             ],

@@ -23,9 +23,7 @@ pub(crate) const WM_GPUI_CURSOR_STYLE_CHANGED: u32 = WM_USER + 1;
 pub(crate) const WM_GPUI_CLOSE_ONE_WINDOW: u32 = WM_USER + 2;
 pub(crate) const WM_GPUI_TASK_DISPATCHED_ON_MAIN_THREAD: u32 = WM_USER + 3;
 pub(crate) const WM_GPUI_DOCK_MENU_ACTION: u32 = WM_USER + 4;
-pub(crate) const WM_GPUI_FORCE_UPDATE_WINDOW: u32 = WM_USER + 5;
 pub(crate) const WM_GPUI_KEYBOARD_LAYOUT_CHANGED: u32 = WM_USER + 6;
-pub(crate) const WM_GPUI_GPU_DEVICE_LOST: u32 = WM_USER + 7;
 
 const SIZE_MOVE_LOOP_TIMER_ID: usize = 1;
 const AUTO_HIDE_TASKBAR_THICKNESS_PX: i32 = 1;
@@ -42,7 +40,7 @@ impl WindowsWindowInner {
             WM_ACTIVATE => self.handle_activate_msg(wparam),
             WM_CREATE => self.handle_create_msg(handle),
             WM_MOVE => self.handle_move_msg(handle, lparam),
-            WM_SIZE => self.handle_size_msg(wparam, lparam),
+            WM_SIZE => self.handle_size_msg(handle, wparam, lparam),
             WM_GETMINMAXINFO => self.handle_get_min_max_info_msg(lparam),
             WM_ENTERSIZEMOVE | WM_ENTERMENULOOP => self.handle_size_move_loop(handle),
             WM_EXITSIZEMOVE | WM_EXITMENULOOP => self.handle_size_move_loop_exit(handle),
@@ -107,8 +105,6 @@ impl WindowsWindowInner {
             WM_INPUTLANGCHANGE => self.handle_input_language_changed(),
             WM_SHOWWINDOW => self.handle_window_visibility_changed(handle, wparam),
             WM_GPUI_CURSOR_STYLE_CHANGED => self.handle_cursor_changed(lparam),
-            WM_GPUI_FORCE_UPDATE_WINDOW => self.draw_window(handle, true),
-            WM_GPUI_GPU_DEVICE_LOST => self.handle_device_lost(lparam),
             _ => None,
         };
         if let Some(n) = handled {
@@ -168,11 +164,10 @@ impl WindowsWindowInner {
         Some(0)
     }
 
-    fn handle_size_msg(&self, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
+    fn handle_size_msg(&self, handle: HWND, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
         let mut lock = self.state.borrow_mut();
 
-        // Don't resize the renderer when the window is minimized, but record that it was minimized so
-        // that on restore the swap chain can be recreated via `update_drawable_size_even_if_unchanged`.
+        // Suspend frame requests while minimized. The redirection surface may be rebuilt on restore.
         if wparam.0 == SIZE_MINIMIZED as usize {
             lock.restore_from_minimized = lock.callbacks.request_frame.take();
             return Some(0);
@@ -183,15 +178,16 @@ impl WindowsWindowInner {
         let new_size = size(DevicePixels(width), DevicePixels(height));
 
         let scale_factor = lock.scale_factor;
-        let mut should_resize_renderer = false;
-        if lock.restore_from_minimized.is_some() {
+        let restored = lock.restore_from_minimized.is_some();
+        if restored {
             lock.callbacks.request_frame = lock.restore_from_minimized.take();
-        } else {
-            should_resize_renderer = true;
         }
         drop(lock);
 
-        self.handle_size_change(new_size, scale_factor, should_resize_renderer);
+        self.handle_size_change(new_size, scale_factor, true);
+        if restored {
+            self.draw_window(handle, true);
+        }
         Some(0)
     }
 
@@ -205,7 +201,7 @@ impl WindowsWindowInner {
         let mut lock = self.state.borrow_mut();
         lock.logical_size = new_logical_size;
         if should_resize_renderer {
-            lock.renderer.resize(device_size);
+            lock.renderer.update_drawable_size(device_size);
         }
         if let Some(mut callback) = lock.callbacks.resize.take() {
             drop(lock);
@@ -253,11 +249,7 @@ impl WindowsWindowInner {
     fn handle_paint_msg(&self, handle: HWND) -> Option<isize> {
         let replayed = {
             let mut state = self.state.borrow_mut();
-            std::mem::take(&mut state.replay_on_expose)
-                && match &mut state.renderer {
-                    super::window::WindowsRenderer::Software(renderer) => renderer.present_cached(),
-                    _ => false,
-                }
+            std::mem::take(&mut state.replay_on_expose) && state.renderer.present_cached()
         };
         if replayed {
             unsafe { ValidateRect(Some(handle), None).ok().log_err() };
@@ -904,8 +896,7 @@ impl WindowsWindowInner {
         // So we only care about if monitor is disconnected.
         let previous_monitor = self.state.borrow().display;
         if WindowsDisplay::is_connected(previous_monitor.handle) {
-            // we are fine, other display changed
-            return None;
+            return self.draw_window(handle, true);
         }
         // display disconnected
         // in this case, the OS will move our window to another monitor, and minimize it.
@@ -921,7 +912,7 @@ impl WindowsWindowInner {
         }
         let new_display = WindowsDisplay::new_with_handle(new_monitor);
         self.state.borrow_mut().display = new_display;
-        Some(0)
+        self.draw_window(handle, true)
     }
 
     fn handle_hit_test_msg(
@@ -1251,30 +1242,23 @@ impl WindowsWindowInner {
     fn handle_window_visibility_changed(&self, handle: HWND, wparam: WPARAM) -> Option<isize> {
         let replay = {
             let mut state = self.state.borrow_mut();
-            let replay = wparam.0 == 1
-                && matches!(&state.renderer, super::window::WindowsRenderer::Software(renderer) if renderer.has_frame());
+            let replay = wparam.0 == 1 && state.renderer.has_frame();
             state.replay_on_expose = replay;
             replay
         };
         if wparam.0 == 1 && !replay {
-            self.draw_window(handle, false);
+            self.draw_window(handle, true);
         }
         None
-    }
-
-    fn handle_device_lost(&self, lparam: LPARAM) -> Option<isize> {
-        let mut lock = self.state.borrow_mut();
-        let devices = lparam.0 as *const DirectXDevices;
-        let devices = unsafe { &*devices };
-        lock.renderer.handle_device_lost(&devices);
-        Some(0)
     }
 
     #[inline]
     fn draw_window(&self, handle: HWND, force_render: bool) -> Option<isize> {
         let mut request_frame = self.state.borrow_mut().callbacks.request_frame.take()?;
         request_frame(RequestFrameOptions {
-            require_presentation: false,
+            // A real update region needs pixels even when the scene is clean. Internal
+            // paints from the frame clock can release an idle bitmap instead.
+            require_presentation: unsafe { GetUpdateRect(handle, None, false).as_bool() },
             force_render,
         });
         self.state.borrow_mut().callbacks.request_frame = Some(request_frame);

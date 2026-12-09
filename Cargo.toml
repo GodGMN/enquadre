@@ -41,6 +41,8 @@ image = { version = "0.25.9", default-features = false, features = ["png", "jpeg
 # Share image's decoder code between files and buffered image bytes.
 [patch.crates-io]
 image = { path = "vendor/image" }
+# Keep the full OpenEXR decoder while storing its large transfer tables compactly.
+exr = { path = "vendor/exr" }
 # The editor only uses SVG paths; allocate its graphics resources when the scene needs them.
 gpui = { path = "vendor/gpui" }
 

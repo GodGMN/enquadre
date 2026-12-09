@@ -89,6 +89,21 @@ impl PreparedEditor {
         Self { sender, process, parked, region: None }
     }
 
+    /// Prepare a window while the user selects a region that can be sent to the editor.
+    pub(super) fn for_capture(parked: &mut Option<Self>) -> Self {
+        if parked.as_ref().is_some_and(|editor| editor.process.is_finished()) {
+            *parked = None;
+        }
+        if parked.as_ref().and_then(|editor| editor.parked.as_ref())
+            .is_some_and(|seat| seat.ready.load(Ordering::Acquire))
+            && let Some(mut editor) = parked.take()
+        {
+            editor.region = None;
+            return editor;
+        }
+        Self::start(cfg!(target_arch = "aarch64") && parked.is_none())
+    }
+
     pub(super) fn prepare(&mut self, handoff: Handoff, region: Rect) {
         if self.sender.send(EditorInput::Prepare(handoff)).is_ok() {
             self.region = Some(region);
@@ -150,31 +165,6 @@ pub(super) fn spawn_editor(arg: &std::ffi::OsStr) -> Option<std::process::Child>
         }
     }
     Some(child)
-}
-
-/// Starts the editor in the background as a capture begins. Dropping its sender closes
-/// the child pipe, so it exits if the capture finishes without opening the editor.
-pub(super) fn prestart_editor() {
-    APP.with(|app| {
-        let mut app = app.borrow_mut();
-        if app.editor.is_some() {
-            return;
-        }
-        if app.parked_editor.as_ref().is_some_and(|editor| editor.process.is_finished()) {
-            app.parked_editor = None;
-        }
-        if app.parked_editor.as_ref().and_then(|editor| editor.parked.as_ref())
-            .is_some_and(|seat| seat.ready.load(Ordering::Acquire))
-        {
-            if let Some(mut editor) = app.parked_editor.take() {
-                editor.region = None;
-                app.editor = Some(editor);
-            }
-        } else {
-            let reuse = cfg!(target_arch = "aarch64") && app.parked_editor.is_none();
-            app.editor = Some(PreparedEditor::start(reuse));
-        }
-    });
 }
 
 pub(super) fn show_capture_editor(handoff: Option<Handoff>) -> bool {
@@ -356,32 +346,17 @@ fn place_editor(native: HWND, bounds: RECT) {
     }
 }
 
-fn reveal_editor(
-    native: HWND,
-    cx: &mut gpui::AsyncApp,
-    reusable: bool,
-) -> Option<gpui::Task<bool>> {
+fn reveal_editor(native: HWND, cx: &mut gpui::AsyncApp) -> gpui::Task<bool> {
     {
         let visible = crate::debug::span("win.editor_visibility");
         unsafe {
-            if cfg!(target_arch = "aarch64") {
-                // Paint the prepared software frame before the foreground handoff.
-                ShowWindow(native, SW_SHOWNOACTIVATE);
-                InvalidateRect(native, null(), 0);
-                UpdateWindow(native);
-            } else {
-                ShowWindow(native, SW_SHOW);
-            }
+            // Paint the prepared software frame before the foreground handoff.
+            ShowWindow(native, SW_SHOWNOACTIVATE);
+            InvalidateRect(native, null(), 0);
+            UpdateWindow(native);
         }
         visible.finish_with(|| format!("hwnd={}", native as usize));
     }
-    if !reusable {
-        let focus = crate::debug::span("win.editor_activation");
-        unsafe { activate(native) };
-        focus.finish_with(|| format!("foreground={}", unsafe { GetForegroundWindow() == native }));
-        return None;
-    }
-
     let target = native as usize;
     // Keep the editor's message pump free while Windows processes the focus request.
     let foreground = cx.background_executor().spawn(async move {
@@ -394,7 +369,7 @@ fn reveal_editor(
         focus.finish_with(|| format!("requested={requested}"));
         requested
     });
-    Some(cx.spawn(async move |_| {
+    cx.spawn(async move |_| {
         if foreground.await {
             return true;
         }
@@ -404,7 +379,7 @@ fn reveal_editor(
             unsafe { activate(hwnd) };
         }
         false
-    }))
+    })
 }
 
 async fn settle_editor_activation(
@@ -462,10 +437,12 @@ pub(super) fn run_editor(input: async_channel::Receiver<EditorInput>, reusable: 
                         match result {
                             Ok(native) => {
                                 let _show_span = crate::debug::span("win.show_editor");
-                                *pending_activation.borrow_mut() = reveal_editor(native, cx, reusable);
+                                let foreground = reveal_editor(native, cx);
                                 if !reusable {
+                                    foreground.detach();
                                     return;
                                 }
+                                *pending_activation.borrow_mut() = Some(foreground);
                             }
                             Err(error) => {
                                 let previous = restore_editor_focus();

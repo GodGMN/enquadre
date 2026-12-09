@@ -17,6 +17,8 @@ use wayland_client::{
     Connection as WaylandConnection, Dispatch, QueueHandle,
     protocol::{wl_buffer, wl_shm, wl_surface},
 };
+#[cfg(target_os = "windows")]
+use windows::Win32::{Foundation::HWND, Graphics::Gdi::*};
 #[cfg(all(not(target_os = "windows"), feature = "x11"))]
 use x11rb::{
     connection::{Connection, RequestConnection},
@@ -26,7 +28,7 @@ use x11rb::{
 
 pub(crate) enum Surface {
     #[cfg(target_os = "windows")]
-    Windows(windows::Win32::Foundation::HWND),
+    Windows(HWND),
     #[cfg(all(not(target_os = "windows"), feature = "x11"))]
     X11 {
         connection: Rc<XCBConnection>,
@@ -43,6 +45,12 @@ pub(crate) enum Surface {
 }
 
 impl Surface {
+    #[cfg(target_os = "windows")]
+    pub(crate) fn is_visible(&self) -> bool {
+        let Self::Windows(window) = self;
+        unsafe { windows::Win32::UI::WindowsAndMessaging::IsWindowVisible(*window).as_bool() }
+    }
+
     #[cfg(all(not(target_os = "windows"), feature = "x11"))]
     pub(crate) fn x11(
         connection: Rc<XCBConnection>,
@@ -95,43 +103,31 @@ impl Surface {
         }
     }
 
+    #[cfg(target_os = "windows")]
+    pub(crate) fn present(&self, bitmap: &WindowBitmap) -> anyhow::Result<()> {
+        let Self::Windows(window) = self;
+        unsafe {
+            let dc = GetDC(Some(*window));
+            anyhow::ensure!(!dc.is_invalid(), "Could not get the window drawing context");
+            let result = BitBlt(dc, 0, 0, bitmap.width, bitmap.height, Some(bitmap.dc), 0, 0, SRCCOPY);
+            // Finish reading the DIB before the rasterizer can write into it again.
+            let complete = GdiFlush();
+            ReleaseDC(Some(*window), dc);
+            result?;
+            anyhow::ensure!(complete.as_bool(), "Could not present the software bitmap");
+        }
+        Ok(())
+    }
+
+    #[cfg(not(target_os = "windows"))]
     pub(crate) fn present(
         &mut self,
         pixels: &[u32],
         width: usize,
         height: usize,
     ) -> anyhow::Result<()> {
-        #[cfg(not(target_os = "windows"))]
         let bytes: &[u8] = bytemuck::cast_slice(pixels);
         match self {
-            #[cfg(target_os = "windows")]
-            Self::Windows(window) => {
-                use windows::Win32::Graphics::Gdi::{BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, GetDC, ReleaseDC, SetDIBitsToDevice};
-                let width = i32::try_from(width)?;
-                let height = i32::try_from(height)?;
-                let bitmap = BITMAPINFO {
-                    bmiHeader: BITMAPINFOHEADER {
-                        biSize: size_of::<BITMAPINFOHEADER>() as u32,
-                        biWidth: width,
-                        biHeight: -height,
-                        biPlanes: 1,
-                        biBitCount: 32,
-                        biCompression: BI_RGB.0,
-                        ..Default::default()
-                    },
-                    ..Default::default()
-                };
-                unsafe {
-                    let dc = GetDC(Some(*window));
-                    anyhow::ensure!(!dc.is_invalid(), "Could not get the window drawing context");
-                    let rows = SetDIBitsToDevice(
-                        dc, 0, 0, width as u32, height as u32, 0, 0, 0, height as u32,
-                        pixels.as_ptr().cast(), &bitmap, DIB_RGB_COLORS,
-                    );
-                    ReleaseDC(Some(*window), dc);
-                    anyhow::ensure!(rows != 0 && rows != -1, "Could not present the software bitmap");
-                }
-            }
             #[cfg(all(not(target_os = "windows"), feature = "x11"))]
             Self::X11 {
                 connection,
@@ -204,6 +200,65 @@ impl Surface {
             }
         }
         Ok(())
+    }
+}
+
+/// Rasterize directly into the bitmap that GDI blits to the editor window.
+#[cfg(target_os = "windows")]
+pub(crate) struct WindowBitmap {
+    dc: HDC,
+    bitmap: HBITMAP,
+    pixels: std::ptr::NonNull<u32>,
+    width: i32,
+    height: i32,
+}
+
+#[cfg(target_os = "windows")]
+impl WindowBitmap {
+    pub(crate) fn new(width: i32, height: i32) -> anyhow::Result<Self> {
+        let info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: width,
+                biHeight: -height,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        unsafe {
+            let mut bits = std::ptr::null_mut();
+            let bitmap = CreateDIBSection(None, &info, DIB_RGB_COLORS, &mut bits, None, 0)?;
+            let dc = CreateCompatibleDC(None);
+            let frame = Self {
+                dc,
+                bitmap,
+                pixels: std::ptr::NonNull::new(bits.cast()).expect("DIB section has pixels"),
+                width,
+                height,
+            };
+            anyhow::ensure!(!dc.is_invalid(), "Could not create the bitmap drawing context");
+            let previous = SelectObject(dc, HGDIOBJ(bitmap.0));
+            anyhow::ensure!(!previous.is_invalid(), "Could not select the software bitmap");
+            Ok(frame)
+        }
+    }
+
+    pub(crate) fn pixels_mut(&mut self) -> &mut [u32] {
+        // The DIB owns this mapping. Every blit flushes before returning to the rasterizer.
+        unsafe { std::slice::from_raw_parts_mut(self.pixels.as_ptr(), self.width as usize * self.height as usize) }
+    }
+}
+
+#[cfg(target_os = "windows")]
+impl Drop for WindowBitmap {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = DeleteDC(self.dc);
+            let _ = DeleteObject(HGDIOBJ(self.bitmap.0));
+        }
     }
 }
 

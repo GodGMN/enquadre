@@ -68,13 +68,11 @@ pub(super) fn toggle_startup() {
 
 /// Tray menu toggles. During a capture M and W change these through `Selector`.
 pub(super) fn toggle_magnifier() {
-    let on = !settings::load().magnifier;
-    let _ = settings::update(|saved| saved.magnifier = on);
+    let _ = update_capture_settings(|saved| saved.magnifier = !saved.magnifier);
 }
 
 pub(super) fn toggle_snap() {
-    let snap = !settings::load().snap;
-    if let Err(error) = settings::update(|saved| saved.snap = snap) {
+    if let Err(error) = update_capture_settings(|saved| saved.snap = !saved.snap) {
         alert(null_mut(), &format!("Could not save the setting. {error}"));
     }
 }
@@ -421,11 +419,14 @@ pub(super) fn tray_menu(hwnd: HWND) {
     const UPDATE: usize = 14;
     const DELAY: usize = 20; // 20 + seconds
     let previous = unsafe { GetForegroundWindow() };
-    let (shortcut, snap, available_update, updating) = APP.with(|app| {
+    let (shortcut, snap, magnifier, cursor, icon_only, available_update, updating) = APP.with(|app| {
         let app = app.borrow();
         (
             app.shortcut.map(shortcut_name),
-            settings::load().snap,
+            app.capture_settings.snap,
+            app.capture_settings.magnifier,
+            app.capture_settings.cursor,
+            app.capture_settings.icon_only,
             app.available_update.clone(),
             app.updating,
         )
@@ -462,19 +463,19 @@ pub(super) fn tray_menu(hwnd: HWND) {
         AppendMenuW(popup, MF_STRING | check(snap), SNAP, w!("Snap to windows"));
         AppendMenuW(
             popup,
-            MF_STRING | check(settings::load().magnifier),
+            MF_STRING | check(magnifier),
             MAGNIFIER,
             w!("Magnifier"),
         );
         AppendMenuW(
             popup,
-            MF_STRING | check(settings::load().cursor),
+            MF_STRING | check(cursor),
             CURSOR,
             w!("Include cursor"),
         );
         AppendMenuW(
             popup,
-            MF_STRING | check(settings::load().icon_only),
+            MF_STRING | check(icon_only),
             ICON_ONLY,
             w!("Icon-only buttons"),
         );
@@ -571,13 +572,13 @@ pub(super) fn tray_menu(hwnd: HWND) {
             STARTUP => toggle_startup(),
             MAGNIFIER => toggle_magnifier(),
             ICON_ONLY => {
-                let _ = settings::update(|saved| saved.icon_only = !saved.icon_only);
+                let _ = update_capture_settings(|saved| saved.icon_only = !saved.icon_only);
             }
             CURSOR => {
-                let _ = settings::update(|saved| saved.cursor = !saved.cursor);
+                let _ = update_capture_settings(|saved| saved.cursor = !saved.cursor);
             }
             n if (DELAY + 3..=DELAY + 10).contains(&n) => {
-                begin_countdown(settings::load().quick_actions(settings::Trigger::Main), (n - DELAY) as u8);
+                start_delayed_capture((n - DELAY) as u8);
             }
             QUIT => {
                 if !APP.with(|app| app.borrow().updating) {
@@ -626,9 +627,13 @@ pub(super) fn init_tray() -> bool {
             return false;
         }
         dark_menus();
-        let saved = settings::load();
-        let key = saved.shortcut.unwrap_or(DEFAULT_KEY);
-        if !saved.onboarded {
+        refresh_capture_settings();
+        prepare_overlay_window();
+        let (key, onboarded) = APP.with(|app| {
+            let app = app.borrow();
+            (app.capture_settings.shortcut.unwrap_or(DEFAULT_KEY), app.capture_settings.onboarded)
+        });
+        if !onboarded {
             // First launch: the welcome window sets the shortcut (and registers it on close).
             register(key);
             open_shortcut_window("--welcome");

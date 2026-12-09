@@ -505,6 +505,8 @@ pub(crate) trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn present_cached_scene(&self) -> bool {
         false
     }
+    #[cfg(target_os = "windows")]
+    fn release_idle_frame(&self) {}
     fn completed_frame(&self) {}
     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas>;
 

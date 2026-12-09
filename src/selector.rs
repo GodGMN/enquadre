@@ -124,12 +124,13 @@ pub struct Selector {
 impl Selector {
     /// A capture screen of `size` pixels. Snapping and the magnifier start from the saved
     /// settings, and M and W save their changes back.
+    #[cfg(not(windows))]
     pub fn new(size: (i32, i32), targets: Vec<Rect>, last: Option<Rect>, slop: i32) -> Self {
         let saved = settings::load();
         Self::with(size, targets, last, slop, saved.snap, saved.magnifier)
     }
 
-    fn with(size: (i32, i32), targets: Vec<Rect>, last: Option<Rect>, slop: i32, snap: bool, loupe: bool) -> Self {
+    pub(crate) fn with(size: (i32, i32), targets: Vec<Rect>, last: Option<Rect>, slop: i32, snap: bool, loupe: bool) -> Self {
         Self {
             size,
             targets,

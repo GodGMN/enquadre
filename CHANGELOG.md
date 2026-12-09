@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- On Windows, the capture overlay keeps a hidden window ready, caches settings off the hotkey path, and renders the dimmed frame with SSE2 before taking focus, cutting first-press capture time.
+- On Windows x64, the editor uses the software renderer and releases its backing bitmap while idle, reducing editing memory and installed size.
+
 ### 0.1.16
 
 - On Windows, the editor prepares the selected image before you click Edit, so the screenshot appears sooner.

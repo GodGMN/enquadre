@@ -117,6 +117,7 @@ pub enum Buttons {
 }
 
 impl Buttons {
+    #[cfg(not(windows))]
     pub fn saved() -> Self {
         if crate::settings::load().icon_only { Buttons::IconOnly } else { Buttons::Labeled }
     }

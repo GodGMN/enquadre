@@ -1,5 +1,3 @@
-use super::directx_renderer::DrawPrograms;
-use std::sync::Arc;
 use anyhow::{Context, Result};
 use util::ResultExt;
 use windows::Win32::{
@@ -22,33 +20,9 @@ use windows::Win32::{
 };
 use windows::core::Interface;
 
-pub(crate) fn try_to_recover_from_device_lost<T>(
-    mut f: impl FnMut() -> Result<T>,
-    on_success: impl FnOnce(T),
-    on_error: impl FnOnce(),
-) {
-    let result = (0..5).find_map(|i| {
-        if i > 0 {
-            // Add a small delay before retrying
-            std::thread::sleep(std::time::Duration::from_millis(100));
-        }
-        f().log_err()
-    });
-
-    if let Some(result) = result {
-        on_success(result);
-    } else {
-        on_error();
-    }
-}
-
-#[derive(Clone)]
 pub(crate) struct DirectXDevices {
-    pub(crate) adapter: IDXGIAdapter1,
-    pub(crate) dxgi_factory: IDXGIFactory6,
     pub(crate) device: ID3D11Device,
     pub(crate) device_context: ID3D11DeviceContext,
-    pub(crate) draw_programs: Arc<DrawPrograms>,
 }
 
 impl DirectXDevices {
@@ -56,13 +30,9 @@ impl DirectXDevices {
         let debug_layer_available = check_debug_layer_available();
         let dxgi_factory =
             get_dxgi_factory(debug_layer_available).context("Creating DXGI factory")?;
-        let (adapter, device, device_context) = open_adapter(&dxgi_factory, debug_layer_available)
+        let (device, device_context) = open_adapter(&dxgi_factory, debug_layer_available)
             .context("Opening a Direct3D adapter")?;
-        let draw_programs = Arc::new(DrawPrograms::new(&device)?);
         Ok(Self {
-            draw_programs,
-            adapter,
-            dxgi_factory,
             device,
             device_context,
         })
@@ -103,7 +73,7 @@ fn get_dxgi_factory(debug_layer_available: bool) -> Result<IDXGIFactory6> {
 fn open_adapter(
     dxgi_factory: &IDXGIFactory6,
     debug_layer_available: bool,
-) -> Result<(IDXGIAdapter1, ID3D11Device, ID3D11DeviceContext)> {
+) -> Result<(ID3D11Device, ID3D11DeviceContext)> {
     for index in 0.. {
         let adapter: IDXGIAdapter1 = unsafe { dxgi_factory.EnumAdapters(index)?.cast()? };
         if let Some((device, context)) = open_device(&adapter, debug_layer_available).log_err() {
@@ -111,7 +81,7 @@ fn open_adapter(
                 let name = String::from_utf16_lossy(&desc.Description);
                 log::info!("Using GPU: {}", name.trim_matches(char::from(0)));
             }
-            return Ok((adapter, device, context));
+            return Ok((device, context));
         }
     }
     unreachable!()

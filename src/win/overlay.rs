@@ -7,10 +7,9 @@ use super::*;
 pub(super) const ACCENT: [u8; 3] = [0xe0, 0x7a, 0x95];
 
 pub(super) struct Overlay {
-    pub(super) first_paint: std::cell::Cell<bool>,
     pub(super) desktop: RECT,
     pub(super) original: pixels::Screenshot,
-    pub(super) dimmed: Vec<u8>,
+    pub(super) frame: pixels::CaptureFrame,
     /// The selection, highlight, keys and buttons (shared with the other platforms).
     pub(super) sel: Selector,
     /// Where the action bar is, and the scale of the monitor it is on (set by `place_actions`).
@@ -22,9 +21,37 @@ pub(super) struct Overlay {
     pub(super) paint_stats: crate::debug::FrameStats,
 }
 
-/// Dim two BGRA pixels at a time because size-optimized builds do not vectorize the byte loop.
-/// The BI_RGB blit ignores alpha, so all eight channels can use the same scale.
-fn dim_desktop(original: &[u8]) -> Vec<u8> {
+/// Size-optimized builds do not vectorize this full-screen loop. SSE2 is baseline on x64.
+#[cfg(target_arch = "x86_64")]
+fn dim_row(original: &[u8], dimmed: &mut [u8]) {
+    use std::arch::x86_64::*;
+
+    let (source, tail) = original.as_chunks::<16>();
+    let (destination, rest) = dimmed.as_chunks_mut::<16>();
+    unsafe {
+        let zero = _mm_setzero_si128();
+        let factor = _mm_set1_epi16(230);
+        let one = _mm_set1_epi16(1);
+        let scale = |channels| {
+            let products = _mm_mullo_epi16(channels, factor);
+            // This computes floor(x / 255) exactly over the range of the products.
+            _mm_srli_epi16::<8>(_mm_add_epi16(_mm_add_epi16(products, one), _mm_srli_epi16::<8>(products)))
+        };
+        for (input, output) in source.iter().zip(destination) {
+            let bytes = _mm_loadu_si128(input.as_ptr().cast());
+            let low = scale(_mm_unpacklo_epi8(bytes, zero));
+            let high = scale(_mm_unpackhi_epi8(bytes, zero));
+            _mm_storeu_si128(output.as_mut_ptr().cast(), _mm_packus_epi16(low, high));
+        }
+    }
+    for (&channel, dst) in tail.iter().zip(rest) {
+        *dst = (u16::from(channel) * 230 / 255) as u8;
+    }
+}
+
+/// Dim two BGRA pixels at a time. BI_RGB ignores alpha, so every channel uses the same scale.
+#[cfg(not(target_arch = "x86_64"))]
+fn dim_row(original: &[u8], dimmed: &mut [u8]) {
     // Four 16-bit lanes hold the products without carrying into neighboring channels.
     const LOW_BYTES: u64 = 0x00ff_00ff_00ff_00ff;
     fn scale(lanes: u64) -> u64 {
@@ -34,33 +61,69 @@ fn dim_desktop(original: &[u8]) -> Vec<u8> {
     }
 
     let (pairs, last_pixel) = original.as_chunks::<8>();
-    let mut blocks = Vec::with_capacity(original.len().div_ceil(8));
-    blocks.extend(pairs.iter().map(|pair| {
+    let (blocks, tail) = dimmed.as_chunks_mut::<8>();
+    for (pair, block) in pairs.iter().zip(blocks) {
         let word = u64::from_ne_bytes(*pair);
-        (scale(word & LOW_BYTES) | (scale((word >> 8) & LOW_BYTES) << 8)).to_ne_bytes()
-    }));
-    let mut dimmed = blocks.into_flattened();
-    dimmed.extend(last_pixel.iter().map(|&c| (u16::from(c) * 230 / 255) as u8));
-    dimmed
+        *block = (scale(word & LOW_BYTES) | (scale((word >> 8) & LOW_BYTES) << 8)).to_ne_bytes();
+    }
+    for (&channel, dst) in last_pixel.iter().zip(tail) {
+        *dst = (u16::from(channel) * 230 / 255) as u8;
+    }
 }
 
 impl Overlay {
-    pub(super) fn new(desktop: RECT, original: pixels::Screenshot, targets: Vec<RECT>, last: Option<RECT>, slop: i32) -> Self {
+    pub(super) fn new(desktop: RECT, original: pixels::Screenshot, targets: Vec<RECT>, last: Option<RECT>, slop: i32, saved: &settings::Settings) -> Option<Self> {
         let size = (desktop.right - desktop.left, desktop.bottom - desktop.top);
-        let dim_span = crate::debug::span("win.dim_desktop");
-        let dimmed = dim_desktop(&original);
-        dim_span.finish_with(|| format!("{}x{}", size.0, size.1));
-        Self {
-            first_paint: std::cell::Cell::new(true),
+        let frame = pixels::CaptureFrame::new(size.0 as u32, size.1 as u32)?;
+        let buttons = if saved.icon_only { chrome::Buttons::IconOnly } else { chrome::Buttons::Labeled };
+        Some(Self {
             desktop,
             original,
-            dimmed,
-            sel: Selector::new(size, targets.into_iter().map(to_rect).collect(), last.map(to_rect), slop),
+            frame,
+            sel: Selector::with(size, targets.into_iter().map(to_rect).collect(), last.map(to_rect), slop, saved.snap, saved.magnifier),
             actions: RECT::default(),
             bar_scale: 1.,
-            buttons: chrome::Buttons::saved(),
+            buttons,
             quick: settings::QuickActions::default(),
             paint_stats: crate::debug::FrameStats::new("win.paint"),
+        })
+    }
+
+    pub(super) fn draw_scene(&mut self, area: RECT) {
+        let live = self.sel.live().map(from_rect);
+        self.draw_background(area, live);
+        if let Some(live) = live {
+            paint_selection(self.frame.dc, self, live);
+        }
+        if !self.sel.selected && self.sel.loupe {
+            paint_loupe(self.frame.dc, self);
+        }
+    }
+
+    fn draw_background(&mut self, area: RECT, live: Option<RECT>) {
+        let _span = crate::debug::span("win.draw_background");
+        let stride = self.width() as usize * 4;
+        let left = area.left as usize * 4;
+        let right = area.right as usize * 4;
+        let mut clear = RECT::default();
+        if let Some(live) = live {
+            unsafe { IntersectRect(&mut clear, &area, &live) };
+        }
+        let pixels = self.frame.pixels_mut();
+        for y in area.top..area.bottom {
+            let start = y as usize * stride;
+            let row = start + left..start + right;
+            let original_row = &self.original[row.clone()];
+            let output_row = &mut pixels[row];
+            if y >= clear.top && y < clear.bottom {
+                let clear_left = clear.left as usize * 4 - left;
+                let clear_right = clear.right as usize * 4 - left;
+                dim_row(&original_row[..clear_left], &mut output_row[..clear_left]);
+                output_row[clear_left..clear_right].copy_from_slice(&original_row[clear_left..clear_right]);
+                dim_row(&original_row[clear_right..], &mut output_row[clear_right..]);
+            } else {
+                dim_row(original_row, output_row);
+            }
         }
     }
 
@@ -172,15 +235,40 @@ pub(super) fn from_rect(r: Rect) -> RECT {
 /// Timer on the tray window that fires the capture once the countdown window is gone.
 pub(super) const CAPTURE_TIMER: usize = 8;
 
+/// Keep a hidden HWND ready without retaining an old full-screen layered bitmap.
+pub(super) fn prepare_overlay_window() {
+    if APP.with(|app| !app.borrow().hidden_overlay.is_null()) {
+        return;
+    }
+    let hwnd = unsafe {
+        window(
+            OVERLAY,
+            w!("Enquadre selection"),
+            WS_POPUP,
+            WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED,
+            rect(0, 0, 1, 1),
+        )
+    };
+    APP.with(|app| app.borrow_mut().hidden_overlay = hwnd);
+}
+
 /// A shortcut was pressed, or Capture chosen in the tray (which counts as the main shortcut):
 /// wait out the saved delay, then capture.
 pub(super) fn start_capture(trigger: settings::Trigger) {
-    let saved = settings::load();
-    begin_countdown(saved.quick_actions(trigger), saved.delay);
+    let (quick, delay) = APP.with(|app| {
+        let app = app.borrow();
+        (app.capture_settings.quick_actions(trigger), app.capture_settings.delay)
+    });
+    begin_countdown(quick, delay);
+}
+
+pub(super) fn start_delayed_capture(seconds: u8) {
+    let quick = APP.with(|app| app.borrow().capture_settings.quick_actions(settings::Trigger::Main));
+    begin_countdown(quick, seconds);
 }
 
 /// Captures after `seconds`, counting down by the pointer; at 0, captures at once.
-pub(super) fn begin_countdown(quick: settings::QuickActions, seconds: u8) {
+fn begin_countdown(quick: settings::QuickActions, seconds: u8) {
     if !idle() || APP.with(|app| app.borrow().countdown.is_some()) {
         return;
     }
@@ -253,7 +341,7 @@ pub(super) fn capture(quick: settings::QuickActions) {
         return;
     }
     let previous = unsafe { GetForegroundWindow() };
-    let cursor = settings::load().cursor;
+    let cursor = APP.with(|app| app.borrow().capture_settings.cursor);
     let capture_span = crate::debug::span("win.capture_desktop");
     let Some((desktop, original)) = pixels::capture(cursor) else {
         capture_span.finish_with(|| "failed".into());
@@ -268,15 +356,8 @@ pub(super) fn capture(quick: settings::QuickActions) {
         )
     });
     crate::trace("capture-done");
-    let hwnd = unsafe {
-        window(
-            OVERLAY,
-            w!("Enquadre selection"),
-            WS_POPUP,
-            WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
-            desktop,
-        )
-    };
+    prepare_overlay_window();
+    let hwnd = APP.with(|app| std::mem::take(&mut app.borrow_mut().hidden_overlay));
     if hwnd.is_null() {
         alert(null_mut(), "Could not open the selection overlay.");
         return;
@@ -285,37 +366,70 @@ pub(super) fn capture(quick: settings::QuickActions) {
     let targets = snap_targets(desktop);
     targets_span.finish_with(|| format!("targets={}", targets.len()));
     crate::trace("snap-targets-done");
-    APP.with(|app| {
-        let mut app = app.borrow_mut();
+    let overlay = APP.with(|app| {
+        let app = app.borrow();
         // R repeats the last region only on the same desktop layout: coordinates mean nothing
         // across a change.
         let same = |d: &RECT| (d.left, d.top, d.right, d.bottom) == (desktop.left, desktop.top, desktop.right, desktop.bottom);
         let last = app.last_region.filter(|(d, _)| same(d)).map(|(_, r)| r);
-        let mut overlay = Overlay::new(desktop, original, targets, last, dip(hwnd, 3));
+        let slop = unsafe { dip_on_monitor(MonitorFromRect(&desktop, MONITOR_DEFAULTTONEAREST), 3) };
+        let mut overlay = Overlay::new(desktop, original, targets, last, slop, &app.capture_settings)?;
         // The pointer may already be over a snap target when the window opens.
         // Paint its highlight and magnifier on the first frame, even if the mouse stays still.
-        let Point(x, y) = cursor_client(hwnd);
-        overlay.sel.pointer_move((x, y), None);
+        let mut pointer = POINT::default();
+        unsafe { GetCursorPos(&mut pointer) };
+        overlay.sel.pointer_move((pointer.x - desktop.left, pointer.y - desktop.top), None);
         overlay.sel.instant = quick.any();
         overlay.quick = quick;
-        app.overlay = Some(overlay);
+        Some(overlay)
     });
-    // Keep the full-screen popup out of composition until its first opaque bitmap is ready.
-    let cloak = |value: i32| unsafe {
-        DwmSetWindowAttribute(hwnd, DWMWA_CLOAK as u32, (&value as *const i32).cast(), size_of::<i32>() as u32)
+    let Some(mut overlay) = overlay else {
+        unsafe { DestroyWindow(hwnd) };
+        alert(null_mut(), "Could not open the selection overlay.");
+        return;
     };
     {
-        let _show_span = crate::debug::span("win.show_overlay");
-        cloak(1);
-        show(hwnd, previous);
-        unsafe {
-            UpdateWindow(hwnd);
-            GdiFlush();
+        let _span = crate::debug::span("win.prepare_overlay_frame");
+        let area = rect(0, 0, overlay.width() as i32, overlay.height() as i32);
+        overlay.draw_scene(area);
+        let submit_span = crate::debug::span("win.submit_overlay_frame");
+        let submitted = pixels::present_capture_frame(hwnd, overlay.frame.dc, desktop, None);
+        drop(submit_span);
+        if !submitted {
+            unsafe { DestroyWindow(hwnd) };
+            alert(null_mut(), "Could not open the selection overlay.");
+            return;
         }
-        cloak(0);
+    }
+    APP.with(|app| {
+        let mut app = app.borrow_mut();
+        app.window = hwnd;
+        app.previous = previous;
+        app.overlay = Some(overlay);
+    });
+    let shown = {
+        let _show_span = crate::debug::span("win.show_overlay");
+        unsafe {
+            // Submit the complete frame before Win32 negotiates a foreground-window change.
+            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW | SWP_NOACTIVATE) != 0
+        }
+    };
+    if !shown {
+        close(hwnd, true);
+        alert(null_mut(), "Could not open the selection overlay.");
+        return;
     }
     crate::trace("window-shown");
-    prestart_editor();
+    {
+        let _focus_span = crate::debug::span("win.focus_overlay");
+        unsafe {
+            ValidateRect(hwnd, null());
+            if GetForegroundWindow() != hwnd {
+                activate(hwnd);
+            }
+        }
+    }
 }
 
 /// Visible top-level windows front to back, then the monitors, as overlay-relative rects. Taken
@@ -503,15 +617,8 @@ pub(super) fn selection_action(hwnd: HWND, action: Action) {
     }
 }
 
-pub(super) fn paint_overlay(dc: HDC, overlay: &Overlay) {
-    let bounds = rect(0, 0, overlay.width() as i32, overlay.height() as i32);
-    let (width, height) = (overlay.width(), overlay.height());
-    pixels::draw(dc, bounds, width, height, &overlay.dimmed);
-    // The live area: the selection while dragging or chosen, else the snapped window.
-    let Some(live) = overlay.sel.live().map(from_rect) else {
-        return;
-    };
-    pixels::draw_region(dc, live, width, &overlay.original);
+fn paint_selection(dc: HDC, overlay: &Overlay, live: RECT) {
+    let width = overlay.width();
     // Sized for the monitor holding the area's top-left corner, where the badge goes.
     let scale = overlay.scale_at(Point(live.left, live.top));
     // Outline just outside the area, so it never covers captured pixels.
@@ -672,8 +779,12 @@ pub(super) fn respond(hwnd: HWND, response: Response, before: Point) {
         Response::Redraw => {
             APP.with(|app| {
                 let mut app = app.borrow_mut();
-                let App { overlay, editor, previous, .. } = &mut *app;
-                if let Some(overlay) = overlay.as_mut().filter(|o| o.sel.selected) {
+                let App { overlay, editor, parked_editor, previous, .. } = &mut *app;
+                let Some(overlay) = overlay.as_mut() else { return };
+                if !overlay.sel.instant && (overlay.sel.dragging || overlay.sel.selected) {
+                    editor.get_or_insert_with(|| PreparedEditor::for_capture(parked_editor));
+                }
+                if overlay.sel.selected {
                     overlay.place_actions();
                     // Prepare the selected crop once while the action bar is open. If
                     // the selection changes later, Edit sends its current crop.
@@ -748,6 +859,9 @@ pub(super) fn overlay_key(hwnd: HWND, key: u32) {
         Some((overlay.sel.key(key, mods), before))
     });
     if let Some((response, before)) = event {
+        if response == Response::Redraw && matches!(key, Key::Magnifier | Key::Snap) {
+            refresh_capture_settings();
+        }
         respond(hwnd, response, before);
     }
 }
@@ -759,5 +873,7 @@ fn desktop_dimming_matches_each_channel_including_the_last_pixel() {
         .collect();
     pixels.extend_from_slice(&[17, 51, 128, 255]);
     let expected: Vec<_> = pixels.iter().map(|&c| (u16::from(c) * 230 / 255) as u8).collect();
-    assert_eq!(dim_desktop(&pixels), expected);
+    let mut dimmed = vec![0; pixels.len()];
+    dim_row(&pixels, &mut dimmed);
+    assert_eq!(dimmed, expected);
 }
