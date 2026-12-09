@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- On Linux, the editor paints its frames on several cores and uses the software renderer's fast paths, so dragging an arrow or rectangle over a 2560×1440 screenshot takes about 35 ms per frame instead of 250 ms.
 - On Windows, the capture overlay keeps a hidden window ready, caches settings off the hotkey path, and renders the dimmed frame with SSE2 before taking focus, cutting first-press capture time.
 - On Windows x64, the editor uses the software renderer and releases its backing bitmap while idle, reducing editing memory and installed size.
 
