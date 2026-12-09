@@ -16,11 +16,12 @@ def main():
     parser.add_argument("--commit", required=True)
     parser.add_argument("--candidate-out", type=Path, required=True)
     parser.add_argument("--report-out", type=Path, required=True)
+    parser.add_argument("--platforms", nargs="+", default=list(PLATFORMS))
     args = parser.parse_args()
 
     platforms = {}
     missing = []
-    for platform in PLATFORMS:
+    for platform in args.platforms:
         path = args.receipts_dir / f"{platform}-candidate.json"
         if not path.is_file():
             missing.append(platform)
@@ -38,7 +39,7 @@ def main():
     try:
         if missing:
             raise ValueError(f"Missing platform candidate receipt(s): {', '.join(missing)}")
-        report = evaluate(load_json(args.baseline), candidate, args.commit)
+        report = evaluate(load_json(args.baseline), candidate, args.commit, platforms=args.platforms)
     except (ValueError, KeyError, TypeError, OSError) as error:
         report = {"commit": args.commit, "passed": False, "error": str(error)}
 

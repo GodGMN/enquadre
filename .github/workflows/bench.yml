@@ -119,6 +119,63 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  build-windows-x64:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: evaluator
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.evaluator.outputs.version }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --target x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build --profile dist --locked --target x86_64-pc-windows-msvc
+      - name: Package installer and record installed inventory
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $prefix = "enquadre-$env:VERSION-windows-x64"
+          $exe = (Resolve-Path target/x86_64-pc-windows-msvc/dist/Enquadre.exe).Path
+          New-Item -ItemType Directory -Force bench-dist | Out-Null
+          Copy-Item $exe bench-dist/Enquadre.exe
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) { choco install nsis -y --no-progress }
+          $env:PATH += ";${env:ProgramFiles(x86)}\NSIS"
+          $setup = (Join-Path (Resolve-Path bench-dist).Path "$prefix-Setup.exe")
+          makensis -V3 "-DVERSION=$env:VERSION" "-DARCH=x64" "-DEXE=$exe" "-DLICENSE=$((Resolve-Path LICENSE).Path)" `
+            "-DICON=$((Resolve-Path assets/logo/enquadre.ico).Path)" "-DOUTPUT=$setup" `
+            packaging/windows/installer.nsi
+          $installDir = Join-Path $env:RUNNER_TEMP 'enquadre-installed'
+          New-Item -ItemType Directory -Force $installDir | Out-Null
+          $proc = Start-Process -FilePath $setup -ArgumentList "/S", "/D=$installDir" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Silent NSIS install failed ($($proc.ExitCode))" }
+          $exeHash = (Get-FileHash -LiteralPath $exe).Hash.ToLower()
+          $installedExeHash = (Get-FileHash -LiteralPath (Join-Path $installDir 'Enquadre.exe')).Hash.ToLower()
+          if ($exeHash -ne $installedExeHash) { throw 'Installed Enquadre.exe hash differs from built binary' }
+          $files = @(Get-ChildItem -LiteralPath $installDir -Recurse -File | Sort-Object FullName | ForEach-Object {
+            [ordered]@{
+              path   = $_.FullName.Substring($installDir.Length + 1).Replace('\', '/')
+              bytes  = [int64]$_.Length
+              sha256 = (Get-FileHash -LiteralPath $_.FullName).Hash.ToLower()
+            }
+          })
+          $files | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath bench-dist/installed-inventory.json
+          [ordered]@{
+            commit         = $env:GITHUB_SHA
+            version        = $env:VERSION
+            package_file   = "$prefix-Setup.exe"
+            package_sha256 = (Get-FileHash -LiteralPath $setup).Hash.ToLower()
+            exe_sha256     = $exeHash
+          } | ConvertTo-Json | Set-Content -LiteralPath bench-dist/metadata.json
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: bench-windows-x64
+          path: bench-dist/*
+          if-no-files-found: error
+          retention-days: 7
+
   build-macos-arm64:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     needs: evaluator
@@ -307,4 +364,64 @@ jobs:
           path: |
             candidate.json
             gate-report.json
+          retention-days: 30
+
+  bench-windows-x64:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: [evaluator, build-windows-x64]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Dispatch Enquadre-only Blacksmith Windows x64 benchmark and evaluate gate
+        env:
+          GH_TOKEN: ${{ secrets.BLACKSMITH_DISPATCH_TOKEN }}
+          RUNNER_REPO: ${{ vars.BLACKSMITH_RUNNER_REPO || 'micr-dev/enquadre-blacksmith-probe' }}
+          SOURCE_REPO: ${{ github.repository }}
+          SOURCE_RUN_ID: ${{ github.run_id }}
+          COMMIT_SHA: ${{ github.sha }}
+          VERSION: ${{ needs.evaluator.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "BLACKSMITH_DISPATCH_TOKEN is not configured; skipping org Blacksmith x64 dispatch."
+            exit 0
+          fi
+          before=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          gh workflow run qualify-ci.yml -R "$RUNNER_REPO" --ref main \
+            -f source_repo="$SOURCE_REPO" \
+            -f source_run_id="$SOURCE_RUN_ID" \
+            -f commit="$COMMIT_SHA" \
+            -f version="$VERSION"
+          run_id=""
+          for _ in $(seq 1 30); do
+            sleep 5
+            run_id=$(gh run list -R "$RUNNER_REPO" --workflow qualify-ci.yml --created ">=$before" -L 1 --json databaseId --jq '.[0].databaseId // ""')
+            [ -n "$run_id" ] && break
+          done
+          if [ -z "$run_id" ]; then
+            echo "Timed out waiting for Blacksmith qualify-ci.yml run to start" >&2
+            exit 1
+          fi
+          echo "Watching Blacksmith Enquadre-only run: https://github.com/$RUNNER_REPO/actions/runs/$run_id"
+          gh run watch "$run_id" -R "$RUNNER_REPO" --exit-status
+          mkdir -p receipts-x64
+          gh run download "$run_id" -R "$RUNNER_REPO" -n bench-receipt-windows-x64 -D receipts-x64
+          python3 bench/vm-ci/summarize.py \
+            --baseline bench/vm-ci/blacksmith-x64-baseline.json.gz \
+            --receipts-dir receipts-x64 \
+            --platforms windows \
+            --commit "$COMMIT_SHA" \
+            --candidate-out candidate-x64.json \
+            --report-out gate-report-x64.json
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: bench-gate-report-windows-x64
+          path: |
+            candidate-x64.json
+            gate-report-x64.json
+          if-no-files-found: ignore
           retention-days: 30

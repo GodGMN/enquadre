@@ -312,6 +312,19 @@ class GateTests(unittest.TestCase):
                 derived = measurements(entry, platform, name)
                 self.assertTrue(derived)
 
+    def test_committed_blacksmith_x64_baseline_covers_full_windows_roster(self):
+        baseline_path = Path(__file__).with_name("blacksmith-x64-baseline.json.gz")
+        baseline = load_json(baseline_path)
+        self.assertEqual(baseline["schema"], 1)
+        self.assertEqual(set(baseline["platforms"]), {"windows"})
+        ref = baseline["platforms"]["windows"]
+        self.assertTrue(ref["qualified"])
+        self.assertEqual(ref["environment"]["vm"]["runner_label"], "blacksmith-4vcpu-windows-2025")
+        self.assertEqual(set(ref["competitors"]), set(ROSTER["windows"]))
+        for name, entry in ref["competitors"].items():
+            derived = measurements(entry, "windows", name)
+            self.assertTrue(derived)
+
 
 if __name__ == "__main__":
     unittest.main()

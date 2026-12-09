@@ -204,13 +204,16 @@ def compare_platform(platform, reference, measured):
     return rows
 
 
-def evaluate(baseline, candidate, commit):
+def evaluate(baseline, candidate, commit, platforms=PLATFORMS):
     require(re.fullmatch(r"[0-9a-f]{40}", commit), "expected a full source commit")
     require(candidate["commit"] == commit, "candidate belongs to another commit")
     require(baseline["schema"] == candidate["schema"] == 1, "unsupported receipt schema")
-    require(set(candidate["platforms"]) == set(PLATFORMS), "all three platforms are required")
+    expected = tuple(platforms)
+    require(expected and set(expected) <= set(PLATFORMS), "unsupported platform list")
+    require(set(candidate["platforms"]) == set(expected),
+            "all three platforms are required" if expected == PLATFORMS else f"expected platforms {list(expected)}")
     report = {"commit": commit, "passed": True, "platforms": {}}
-    for platform in PLATFORMS:
+    for platform in expected:
         reference = baseline["platforms"][platform]
         measured = candidate["platforms"][platform]
         require(measured["artifact_commit"] == commit, f"{platform}: wrong artifact source")
