@@ -2,9 +2,14 @@
 
 ## [Unreleased]
 
-- On Linux, the editor paints its frames on several cores and uses the software renderer's fast paths, so dragging an arrow or rectangle over a 2560×1440 screenshot takes about 35 ms per frame instead of 250 ms.
-- On Windows, the capture overlay keeps a hidden window ready, caches settings off the hotkey path, and renders the dimmed frame with SSE2 before taking focus, cutting first-press capture time.
-- On Windows x64, the editor uses the software renderer and releases its backing bitmap while idle, reducing editing memory and installed size.
+- The Linux editor redraws faster while annotating and avoids redrawing unchanged frames on Wayland.
+
+### 0.1.17
+
+- On Linux, screenshots appear sooner in the editor, and window controls now sit in its header.
+- Windows HDR screenshots now preserve normal brightness instead of appearing overexposed.
+- On Windows, the capture overlay keeps a hidden window ready and prepares the dimmed frame before taking focus, reducing first-press capture time.
+- On Windows x64, the editor uses a software renderer and releases its backing bitmap while idle, reducing editing memory and installed size.
 
 ### 0.1.16
 
